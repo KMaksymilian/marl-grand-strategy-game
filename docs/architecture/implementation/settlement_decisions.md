@@ -69,7 +69,7 @@ immediately. The domain also owns staffing, storage order and trade checks.
 | Recipe | `UnknownRecipe` for an ID absent from the building's blueprint. |
 | Storage order | `InvalidStorageOrder` with the engine's `StorageOrderError` (`StorageOrder::validate`) |
 | Offers (market and caravans) | `LabourIsNotTradable`, `ZeroUnits`, `DuplicateOffer` |
-| Caravans | `EmptyOrder`, `TradeWithSelf`, `UnknownSettlement`, `NothingToCarry` (no goods and a zero purchase budget; the engine would skip it), `InsufficientStock`, `InsufficientGold` (see funding order) |
+| Caravans | `EmptyOrder`, `TradeWithSelf`, `UnknownSettlement`, `TradeBlocked` (the receiver's `nation_id` is at war with this settlement's nation or under an embargo with it), `NothingToCarry` (no goods and a zero purchase budget; the engine would skip it), `InsufficientStock`, `InsufficientGold` (see funding order) |
 | Market after caravans | `InsufficientStock`, `InsufficientGold`: a `PublishMarketOffers` may not reserve goods or gold already committed to caravans of this turn |
 | Same target twice | `Conflict { with_index }`: the earlier accepted action wins |
 | Exhausted IDs | `ProjectIdsExhausted` |

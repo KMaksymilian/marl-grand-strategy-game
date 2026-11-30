@@ -1,16 +1,15 @@
 # Settlement happiness, demographics and income
 
-[settlement_happiness.toml](../../../settlement_happiness.toml) defines the base
-score, needs weight, happiness bands, conquest and capital loss effects, and
-gold income. The population allocation supplies the same fulfilment fraction to
-the consumption report and to happiness. At the default weight of 80, half
-fulfilment is neutral, complete fulfilment adds 40 points, and zero fulfilment
-subtracts 40. Before the first allocation the adjustment is neutral.
+[settlement_happiness.toml](../../../settlement_happiness.toml) defines the
+happiness bands, conquest and capital loss effects, and gold income. The
+population allocation supplies the same fulfilment fraction to the consumption
+report and to happiness. Express that fraction as a percentage to get the
+base score. Before the first allocation, the base score is 50.
 
 The owner's tax rate, war weariness, conquest and capital loss, decrees and
 completed monuments also apply. The rules are installed once during setup.
 The final score is clamped to 0–100. Its whole part selects the demographic
-band. Population changes use the opening headcount and take effect at the end
+band. Growth starts at 55 with the default bands. Population changes use the opening headcount and take effect at the end
 of the turn. Fractions of a person are rounded down. Production uses its
 staffing, recipe, resources and site modifiers.
 

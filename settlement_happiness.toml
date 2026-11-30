@@ -1,6 +1,4 @@
 # Happiness points, except rates explicitly stated in basis points.
-base_happiness = 50
-needs_happiness_weight = 80
 max_monument_happiness = 20
 tax_neutral_percentage_points = 10
 conquest_initial_penalty = 20

@@ -60,6 +60,9 @@ fn queue_nation_action(simulation: &mut Simulation, action: NationAction) {
 #[test]
 fn unmet_needs_lower_happiness_and_income_uses_opening_population() {
     let mut settlement = Settlement::new(CAPITAL, 1_000_000, 1_000, needs());
+    for (resource, amount) in settlement.needs_per_turn() {
+        settlement.deposit(resource, amount / 4);
+    }
     settlement.deposit_gold(u32::MAX);
     let world = world(settlement);
     assert_eq!(score(&world, CAPITAL), 50.0);
@@ -68,17 +71,17 @@ fn unmet_needs_lower_happiness_and_income_uses_opening_population() {
     let settlement = &turn.settlements[&CAPITAL];
     let happiness = settlement.happiness.as_ref().unwrap();
 
-    assert_eq!(settlement.consumption.satisfaction_percent, 0.0);
-    assert_eq!(happiness.score, 10.0);
-    assert_eq!(happiness.gold_income, 200);
-    assert_eq!(happiness.gold_credited, 200);
+    assert_eq!(settlement.consumption.satisfaction_percent, 0.25);
+    assert_eq!(happiness.score, 25.0);
+    assert_eq!(happiness.gold_income, 500);
+    assert_eq!(happiness.gold_credited, 500);
     assert_eq!(happiness.demographics.opening_population, 1_000);
     assert_eq!(happiness.demographics.closing_population, 980);
     assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 980);
-    assert_eq!(score(simulation.world(), CAPITAL), 10.0);
+    assert_eq!(score(simulation.world(), CAPITAL), 25.0);
     assert_eq!(
         simulation.settlement(CAPITAL).unwrap().gold(),
-        u64::from(u32::MAX) + 200
+        u64::from(u32::MAX) + 500
     );
     assert_eq!(
         simulation.world().nation(HOME_NATION).unwrap().treasury(),
@@ -87,10 +90,10 @@ fn unmet_needs_lower_happiness_and_income_uses_opening_population() {
 }
 
 #[test]
-fn fulfilled_needs_raise_happiness_and_grow_population_in_the_same_turn() {
+fn partially_fulfilled_needs_can_grow_population_in_the_same_turn() {
     let mut settlement = Settlement::new(CAPITAL, 100_000, 200, needs());
     for (resource, amount) in settlement.needs_per_turn() {
-        settlement.deposit(resource, amount);
+        settlement.deposit(resource, amount * 3 / 5);
     }
     let mut simulation = Simulation::new(world(settlement)).unwrap();
     queue_nation_action(&mut simulation, NationAction::SetTaxRate { rate: 0.05 });
@@ -98,18 +101,18 @@ fn fulfilled_needs_raise_happiness_and_grow_population_in_the_same_turn() {
     let report = &turn.settlements[&CAPITAL];
     let happiness = report.happiness.as_ref().unwrap();
 
-    assert_eq!(report.consumption.satisfaction_percent, 1.0);
-    assert_eq!(happiness.score, 95.0);
-    assert_eq!(happiness.demographics.grew, 4);
-    assert_eq!(happiness.demographics.closing_population, 204);
-    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 204);
+    assert_eq!(report.consumption.satisfaction_percent, 0.6);
+    assert_eq!(happiness.score, 65.0);
+    assert_eq!(happiness.demographics.grew, 2);
+    assert_eq!(happiness.demographics.closing_population, 202);
+    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 202);
     assert!(report.inventory.is_balanced());
 }
 
 #[test]
 fn low_happiness_preserves_yield_for_default_and_selected_recipes() {
     for has_alternative in [false, true] {
-        for (fish_stock, expected_score) in [(0, 10.0), (12, 48.4), (25, 90.0)] {
+        for (fish_stock, expected_score) in [(0, 0.0), (12, 48.0), (25, 100.0)] {
             let needs = Arc::new(NeedRegistry::new(vec![NeedTier {
                 min_population: 1,
                 needs_per_capita: HashMap::from([(material("fish"), 1)]),
@@ -193,7 +196,7 @@ fn conquest_cools_down_separately_from_the_nations_capital_loss() {
     assert_eq!(score(&world, RIVAL), 50.0);
 
     let mut simulation = Simulation::new(world).unwrap();
-    for expected in [70.0, 75.0, 80.0, 85.0, 90.0] {
+    for expected in [80.0, 85.0, 90.0, 95.0, 100.0] {
         let turn = simulation.step().unwrap();
         assert_eq!(
             turn.settlements[&CAPITAL].happiness.as_ref().unwrap().score,
@@ -205,7 +208,7 @@ fn conquest_cools_down_separately_from_the_nations_capital_loss() {
                 .as_ref()
                 .unwrap()
                 .score,
-            80.0
+            90.0
         );
     }
 }
@@ -230,7 +233,7 @@ fn an_active_decree_adds_happiness_to_the_score_after_the_base_tax() {
             .as_ref()
             .unwrap()
             .score,
-        85.0
+        95.0
     );
     let active_turn = simulation.step().unwrap();
     assert_eq!(

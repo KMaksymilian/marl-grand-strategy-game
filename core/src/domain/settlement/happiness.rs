@@ -70,8 +70,6 @@ struct HappinessBand {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawHappinessRules {
-    base_happiness: u32,
-    needs_happiness_weight: u32,
     max_monument_happiness: u32,
     tax_neutral_percentage_points: u32,
     conquest_initial_penalty: u32,
@@ -126,11 +124,6 @@ impl HappinessRules {
         rules
             .bands
             .sort_unstable_by_key(|band| band.minimum_happiness);
-        if rules.base_happiness > MAX_HAPPINESS || rules.needs_happiness_weight > MAX_HAPPINESS {
-            return Err(HappinessRulesError::Invalid(
-                "base happiness and needs weight must be in 0–100",
-            ));
-        }
         if rules.conquest_recovery_per_turn == 0 || rules.gold_happiness_baseline == 0 {
             return Err(HappinessRulesError::Invalid(
                 "conquest recovery and the gold happiness baseline must be positive",
@@ -179,12 +172,9 @@ impl HappinessRules {
             0
         };
         let monument_points = inputs.monument_happiness.min(rules.max_monument_happiness);
-        let needs_points = (decimal_factor(inputs.needs_satisfaction.clamp(0.0, 1.0), 0)
-            - points(1) / points(2))
-            * points(rules.needs_happiness_weight);
-        let score = points(rules.base_happiness)
-            + needs_points
-            + points(rules.tax_neutral_percentage_points)
+        let needs_points =
+            decimal_factor(inputs.needs_satisfaction.clamp(0.0, 1.0), 0) * points(MAX_HAPPINESS);
+        let score = needs_points + points(rules.tax_neutral_percentage_points)
             - decimal_factor(inputs.tax_rate, 0) * points(MAX_HAPPINESS)
             + decimal_factor(inputs.monument_multiplier, 1) * points(monument_points)
             + decimal_factor(inputs.decree_happiness, 0)

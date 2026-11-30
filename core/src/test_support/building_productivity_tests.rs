@@ -38,10 +38,10 @@ fn definition(workers: u32, input: u32, output: u32) -> Arc<BuildingDefinition> 
             "Workshop",
             1,
             workers,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), input)],
-                outputs: vec![(material("stone"), output)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), input)],
+                vec![(material("stone"), output)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),

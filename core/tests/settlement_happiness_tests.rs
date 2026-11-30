@@ -2,7 +2,9 @@ mod common;
 
 use common::material;
 use simulation_core::buildings::Building;
-use simulation_core::buildings::definition::{BuildingBehavior, BuildingDefinition, CycleRecipe};
+use simulation_core::buildings::definition::{
+    BuildingBehavior, BuildingDefinition, ProductionRecipe,
+};
 use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::{BuildingId, NationId, SettlementId};
 use simulation_core::nation::decree::DecreeId;
@@ -108,8 +110,8 @@ fn population_growth_is_capped_by_whole_surplus_rations() {
 }
 
 #[test]
-fn production_loss_below_thirty_changes_yield_only_in_both_production_models() {
-    for cycle_recipe in [false, true] {
+fn production_loss_below_thirty_changes_yield_for_default_and_selected_recipes() {
+    for has_alternative in [false, true] {
         for (weariness, expected_score, expected_loss, expected_output) in
             [(20, 30.0, 0, 100), (21, 29.0, 2_000, 80)]
         {
@@ -117,39 +119,35 @@ fn production_loss_below_thirty_changes_yield_only_in_both_production_models() {
             settlement.deposit(material("wood"), 100);
             let mut world = world(settlement);
             world.set_war_weariness(HOME_NATION, weariness).unwrap();
-            let legacy_recipe = BuildingBehavior::Production {
+            let mut recipes = vec![ProductionRecipe {
+                id: "planks".into(),
                 inputs: vec![(material("wood"), 100)],
                 outputs: vec![(material("planks"), 100)],
-            };
-            let behaviors = if cycle_recipe {
-                vec![]
-            } else {
-                vec![legacy_recipe]
-            };
+            }];
+            if has_alternative {
+                recipes.insert(
+                    0,
+                    ProductionRecipe {
+                        id: "coal".into(),
+                        inputs: vec![(material("wood"), 100)],
+                        outputs: vec![(material("coal"), 50)],
+                    },
+                );
+            }
             let definition = BuildingDefinition::new(
                 "workshop",
                 "Workshop",
                 3,
                 25,
-                behaviors,
+                vec![BuildingBehavior::Production { recipes }],
                 ProjectCost::default(),
             )
             .unwrap();
-            let definition = if cycle_recipe {
-                definition
-                    .with_cycle_production(
-                        25,
-                        vec![CycleRecipe {
-                            inputs: vec![(material("wood"), 4)],
-                            outputs: vec![(material("planks"), 4)],
-                        }],
-                    )
-                    .unwrap()
-            } else {
-                definition
-            };
             let mut building =
                 Building::new(BuildingId(1), Position { x: 1, y: 0 }, Arc::new(definition));
+            if has_alternative {
+                assert!(building.select_recipe("planks"));
+            }
             building.set_target_load(1.0).unwrap();
             world
                 .add_building(CAPITAL, building, &mut PathFinder::new(4, 1))

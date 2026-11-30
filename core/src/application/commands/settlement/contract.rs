@@ -80,6 +80,11 @@ pub enum SettlementAction {
     },
     /// Warehouse admission order: every material exactly once, without Labour.
     SetStorageOrder { order: Vec<ResourceType> },
+    /// Select the named per-turn recipe for an owned building. The selection persists.
+    SetBuildingRecipe {
+        building_id: BuildingId,
+        recipe_id: String,
+    },
     /// Replace all published market offers. Offers stay published until replaced
     /// or cleared; submitting nothing keeps the previous offers.
     PublishMarketOffers { offers: Vec<OfferSpec> },
@@ -102,6 +107,7 @@ impl SettlementAction {
             Self::Upgrade { .. } => ActionKind::Upgrade,
             Self::CancelProject { .. } => ActionKind::CancelProject,
             Self::SetBuildingWorkers { .. } => ActionKind::SetBuildingWorkers,
+            Self::SetBuildingRecipe { .. } => ActionKind::SetBuildingRecipe,
             Self::SetStorageOrder { .. } => ActionKind::SetStorageOrder,
             Self::PublishMarketOffers { .. } => ActionKind::PublishMarketOffers,
             Self::ClearMarketOffers => ActionKind::ClearMarketOffers,
@@ -125,11 +131,12 @@ pub enum ActionKind {
     ClearMarketOffers,
     OrderCaravan,
     Demolish,
+    SetBuildingRecipe,
 }
 
 impl ActionKind {
     /// Every kind in a fixed order, e.g. for a fixed-size mask vector.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Construct,
         Self::Upgrade,
         Self::CancelProject,
@@ -139,6 +146,7 @@ impl ActionKind {
         Self::ClearMarketOffers,
         Self::OrderCaravan,
         Self::Demolish,
+        Self::SetBuildingRecipe,
     ];
 }
 
@@ -238,6 +246,10 @@ mod tests {
             },
             SettlementAction::Demolish {
                 building_id: BuildingId(4),
+            },
+            SettlementAction::SetBuildingRecipe {
+                building_id: BuildingId(2),
+                recipe_id: "mixed".into(),
             },
         ]
     }

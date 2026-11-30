@@ -45,6 +45,9 @@ Each province rolls independently for each ore. Its representative biome is the
 most frequent biome among its land tiles. Water tiles are excluded. Ties follow
 the columns of this table, from left to right. An all-water province has no focus.
 
+The bundled resource catalogue defines the following default probabilities.
+The generator reads the rules from the catalogue.
+
 | Ore | Desert | Grassland | Forest | Rainforest | Hills | Taiga | Tundra | Snow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Coal | 0 | 0 | 25 | 10 | 5 | 30 | 0 | 0 |
@@ -54,11 +57,36 @@ the columns of this table, from left to right. An all-water province has no focu
 
 A successful roll chooses an unoccupied land focus in the source province.
 The `[deposits]` table in `resources.toml` sets `max_veins` for the whole map and
-`max_vein_tiles` for each vein, including its focus. An ore entry can set a
-smaller `max_vein_tiles`. The bundled limits are 100 veins and 16 tiles, with
-smaller limits for iron (14), copper (10) and tin (8). A zero vein count disables
+`max_vein_tiles` for each vein, including its focus. Any material with a
+`[resources.deposit]` table participates in standard generation. Its
+`probabilities` map names land biomes and their integer percent chances (0–100),
+with omitted biomes treated as zero. The optional `max_vein_tiles` sets a
+smaller per-material maximum. Unknown biomes, ocean, invalid chances, and zero
+vein sizes are rejected when loading the catalogue. The bundled limits are
+100 veins and 16 tiles, with smaller limits for iron (14), copper (10) and
+tin (8). A zero vein count disables
 generation. If successful rolls exceed the count limit, seeded selection samples
 across the map before growth begins.
+
+For example, adding the following resource enables silver deposits without
+changing generator code.
+
+```toml
+[[resources]]
+id = "silver_ore"
+name = "Silver ore"
+tier = 1
+category = "metal"
+
+[resources.deposit]
+max_vein_tiles = 6
+probabilities = { hills = 10, snow = 15 }
+```
+
+The map legend lists the resource names from the catalogue for all deposits
+present on the map. `deposit_colors.toml` supplies RGB colors by canonical
+resource ID. Unspecified colors are derived deterministically from the ID, and
+the same resolved color is used for both the map and its legend.
 
 Focuses are placed before growth. Each vein expands through randomly selected
 cardinally adjacent land tiles. Province and biome boundaries permit growth,

@@ -106,6 +106,20 @@ impl<'a> CommandDispatch<'a> {
                     workers: *workers,
                 })
             }
+            SettlementAction::SetBuildingRecipe {
+                building_id,
+                recipe_id,
+            } => {
+                self.world
+                    .settlement_mut(id)
+                    .expect("settlement checked")
+                    .set_building_recipe(*building_id, recipe_id)
+                    .map_err(building_error)?;
+                Ok(ActionEffect::BuildingRecipeSet {
+                    building_id: *building_id,
+                    recipe_id: recipe_id.clone(),
+                })
+            }
             SettlementAction::SetStorageOrder { order } => {
                 self.world
                     .settlement_mut(id)
@@ -115,7 +129,10 @@ impl<'a> CommandDispatch<'a> {
                 Ok(ActionEffect::StorageOrderSet)
             }
             SettlementAction::PublishMarketOffers { offers } => {
-                let offers = resolve_offers(offers)?;
+                let offers = offers
+                    .iter()
+                    .map(|offer| (offer.resource.clone(), offer.to_offer()))
+                    .collect();
                 self.world
                     .settlement_mut(id)
                     .expect("settlement checked")
@@ -221,6 +238,13 @@ fn building_error(error: BuildingCommandError) -> ActionError {
         BuildingCommandError::MissingBuilding(building_id) => {
             ActionError::UnknownBuilding { building_id }
         }
+        BuildingCommandError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        } => ActionError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        },
         BuildingCommandError::WorkersAboveCapacity {
             building_id,
             workers,
@@ -255,6 +279,7 @@ pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
         TradeCommandError::UnknownMaterial(resource) => ActionError::UnknownMaterial { resource },
         TradeCommandError::LabourIsNotTradable => ActionError::LabourIsNotTradable,
         TradeCommandError::ZeroUnits(resource) => ActionError::ZeroUnits { resource },
+        TradeCommandError::DuplicateOffer(resource) => ActionError::DuplicateOffer { resource },
         TradeCommandError::EmptyOrder => ActionError::EmptyOrder,
         TradeCommandError::NothingToCarry => ActionError::NothingToCarry,
         TradeCommandError::TradeWithSelf => ActionError::TradeWithSelf,

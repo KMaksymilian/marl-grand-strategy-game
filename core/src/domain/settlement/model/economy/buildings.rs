@@ -21,7 +21,6 @@ pub struct BuildingManager {
 #[derive(Default)]
 pub(crate) struct BuildingRequests {
     pub demands: Vec<DemandRequest>,
-    pub recipes: HashMap<BuildingId, usize>,
     pub sites: HashMap<BuildingId, SiteEvaluation>,
 }
 
@@ -142,43 +141,14 @@ impl BuildingManager {
     pub(crate) fn generate_requests(
         &self,
         evaluate_site: impl Fn(&Building) -> Option<SiteEvaluation>,
-        available: impl Fn(&ResourceType) -> u32,
     ) -> BuildingRequests {
         let mut plan = BuildingRequests::default();
-        let mut eligible: Vec<_> = self
-            .buildings
-            .iter()
-            .filter_map(|building| evaluate_site(building).map(|site| (building, site)))
-            .collect();
-        eligible.sort_unstable_by_key(|(building, _)| building.instance_id());
-        let mut alternative_requests = HashMap::<ResourceType, u32>::new();
-        for (building, site) in eligible {
-            let id = building.instance_id();
-            let demand = if let Some(production) = building.definition().cycle_production() {
-                let has_alternatives = production.recipes.len() > 1;
-                let selection = building.preferred_cycle_recipe(|resource| {
-                    let stock = available(resource);
-                    if has_alternatives {
-                        stock - alternative_requests.get(resource).copied().unwrap_or(0)
-                    } else {
-                        stock
-                    }
-                });
-                if let Some((recipe, _)) = selection {
-                    plan.recipes.insert(id, recipe);
-                }
-                let demand = building.calculate_cycle_demand(selection);
-                if has_alternatives {
-                    for (resource, &amount) in &demand {
-                        if resource != &ResourceType::Labour {
-                            *alternative_requests.entry(resource.clone()).or_default() += amount;
-                        }
-                    }
-                }
-                demand
-            } else {
-                building.calculate_demand()
+        for building in &self.buildings {
+            let Some(site) = evaluate_site(building) else {
+                continue;
             };
+            let id = building.instance_id();
+            let demand = building.calculate_demand();
             if !demand.is_empty() {
                 plan.sites.insert(id, site);
                 plan.demands.push(DemandRequest {
@@ -194,7 +164,6 @@ impl BuildingManager {
         &mut self,
         allocations: &AllocationResult,
         sites: &HashMap<BuildingId, SiteEvaluation>,
-        recipes: &HashMap<BuildingId, usize>,
         turn_modifier: Option<&ProductionModifier>,
     ) -> (HashMap<ResourceType, u64>, HashMap<ResourceType, u64>) {
         let mut all_produced = HashMap::new();
@@ -207,7 +176,6 @@ impl BuildingManager {
                 grants,
                 sites.get(&id).copied().unwrap_or_default(),
                 &self.production_modifier_strategies,
-                recipes.get(&id).copied(),
                 turn_modifier,
             );
 
@@ -398,10 +366,10 @@ mod tests {
             .unwrap();
 
         // Building 2 wants 10 Labour + 10 Wood (via Production behavior).
-        let prod_behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let prod_behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
         let def2 = create_test_definition("lumber", 10, vec![prod_behavior]);
         manager
             .construct_building(
@@ -412,7 +380,7 @@ mod tests {
 
         // Act
         let requests = manager
-            .generate_requests(|_| Some(SiteEvaluation::default()), |_| 0)
+            .generate_requests(|_| Some(SiteEvaluation::default()))
             .demands;
 
         // Assert
@@ -444,10 +412,10 @@ mod tests {
         // Arrange
         let mut manager = BuildingManager::new();
 
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
 
         let def = create_test_definition("stone_maker", 10, vec![behavior]);
 
@@ -481,8 +449,7 @@ mod tests {
         allocations.insert(AllocationRecipient::Building(BuildingId(2)), b2_grants);
 
         // Act
-        let (produced, returned) =
-            manager.process_allocations(&allocations, &HashMap::new(), &HashMap::new(), None);
+        let (produced, returned) = manager.process_allocations(&allocations, &HashMap::new(), None);
 
         // Assert
         // Both buildings worked at 100% capacity (10 labour, enough wood).

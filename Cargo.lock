@@ -8,7 +8,9 @@ version = "0.1.0"
 dependencies = [
  "macroquad",
  "rand 0.10.2",
+ "serde",
  "simulation_core",
+ "toml",
 ]
 
 [[package]]

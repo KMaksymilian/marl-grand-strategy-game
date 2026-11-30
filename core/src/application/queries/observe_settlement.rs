@@ -358,9 +358,6 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
     };
     LastTurnObservation {
         satisfaction_percent: report.consumption.satisfaction_percent,
-        food_required: report.consumption.food_required,
-        food_eaten: report.consumption.food_eaten,
-        people_unfed: report.consumption.people_unfed,
         happiness: report.happiness.clone(),
         missing_needs: report.consumption.missing_resources.clone(),
         produced: report.inventory.produced.clone(),

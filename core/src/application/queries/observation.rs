@@ -172,14 +172,8 @@ pub struct KnownMarketOffer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LastTurnObservation {
-    /// Share of the population's needs met, in percent.
+    /// Share of the population's needs met, from 0.0 to 1.0.
     pub satisfaction_percent: f32,
-    #[serde(default)]
-    pub food_required: u64,
-    #[serde(default)]
-    pub food_eaten: u64,
-    #[serde(default)]
-    pub people_unfed: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub happiness: Option<crate::domain::settlement::turn_report::HappinessTurnReport>,
     pub missing_needs: Vec<ResourceType>,

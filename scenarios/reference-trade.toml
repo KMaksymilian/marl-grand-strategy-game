@@ -1,0 +1,53 @@
+seed = 2026
+turn_limit = 500
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]]
+elevation = 0.5
+moisture = 0.45
+
+[[settlements]]
+province = 0
+capital = { x = 0, y = 0 }
+
+[settlements.start]
+population = 80
+warehouse_capacity_display_units = 500
+materials_display_units = { wood = 100, grain = 100 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 1, y = 0 }
+workers = 25
+
+[[settlements]]
+province = 1
+capital = { x = 5, y = 0 }
+gold = 5000
+
+[settlements.start]
+population = 100
+warehouse_capacity_display_units = 500
+materials_display_units = { wood = 100, bread = 20, beer = 10 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "bakery"
+position = { x = 4, y = 0 }
+workers = 25
+
+# These are regular settlement actions. Offer quantities are inventory units.
+[[opening_decisions]]
+settlement_id = 0
+actions = [
+    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 1000, price_per_unit = 2 }] },
+]
+
+[[opening_decisions]]
+settlement_id = 1
+actions = [
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+]

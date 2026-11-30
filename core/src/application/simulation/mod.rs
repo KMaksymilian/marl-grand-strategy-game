@@ -156,6 +156,14 @@ impl Simulation {
 
     /// Advances one global turn and returns the outcomes of submitted decisions.
     pub fn step(&mut self) -> Result<SimulationTurnReport, SimulationError> {
+        self.step_with_decisions(Vec::new())
+    }
+
+    /// Advances a turn with an additional batch whose settlement IDs were checked by the caller.
+    pub(crate) fn step_with_decisions(
+        &mut self,
+        decisions: Vec<SettlementDecision>,
+    ) -> Result<SimulationTurnReport, SimulationError> {
         let current_turn = self.current_turn();
         let report = turn_coordinator::run_turn(
             &mut self.world,
@@ -163,6 +171,7 @@ impl Simulation {
             &mut self.pending_decisions,
             &mut self.pending_nation_decisions,
             current_turn,
+            decisions,
         )?;
         self.world.set_completed_turn(report.turn);
         self.last_reports = report.settlements.clone();

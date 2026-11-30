@@ -20,6 +20,7 @@ pub(super) fn run_turn(
     pending_decisions: &mut BTreeMap<SettlementId, Vec<SettlementDecision>>,
     pending_nation_decisions: &mut BTreeMap<NationId, Vec<NationDecision>>,
     current_turn: u64,
+    batch: Vec<SettlementDecision>,
 ) -> Result<SimulationTurnReport, SimulationError> {
     let turn = current_turn
         .checked_add(1)
@@ -59,6 +60,12 @@ pub(super) fn run_turn(
     let mut execution = Vec::new();
     let mut decisions = Vec::new();
     let mut pending = std::mem::take(pending_decisions);
+    for decision in batch {
+        pending
+            .entry(decision.settlement_id)
+            .or_default()
+            .push(decision);
+    }
     for &id in &ids {
         execution.push(PhaseExecution {
             phase: TurnPhase::Decisions,
@@ -219,6 +226,9 @@ mod tests {
     #[test]
     fn all_settlements_are_validated_before_decisions_or_economic_mutations() {
         use super::super::{SettlementAction, SettlementDecision};
+        use crate::application::turn_contract::{
+            TURN_CONTRACT_VERSION, TurnContractError, TurnRequestV1, step,
+        };
         use crate::domain::buildings::definition::BuildingDefinition;
         use crate::domain::ids::ProjectId;
         use crate::domain::settlement::{Settlement, projects::ProjectCost};
@@ -284,6 +294,21 @@ mod tests {
                 );
             }
         }
+        let error = step(
+            &mut simulation,
+            1,
+            TurnRequestV1 {
+                version: TURN_CONTRACT_VERSION,
+                turn: 0,
+                decisions: vec![SettlementDecision::new(
+                    SettlementId(1),
+                    vec![SettlementAction::ClearMarketOffers],
+                )],
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(error, TurnContractError::Simulation(_)));
+        assert_eq!(simulation.pending_decisions[&SettlementId(1)].len(), 1);
         simulation
             .world
             .set_tile_province(Position { x: 1, y: 0 }, 20)

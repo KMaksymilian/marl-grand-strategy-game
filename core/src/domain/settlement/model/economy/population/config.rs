@@ -42,8 +42,7 @@ struct RawNeeds {
 #[serde(deny_unknown_fields)]
 struct RawTier {
     min_population: u32,
-    #[serde(default)]
-    materials: BTreeMap<String, u32>,
+    inventory_units_per_resident_per_turn: BTreeMap<String, u32>,
 }
 
 impl NeedRegistry {
@@ -70,7 +69,7 @@ impl NeedRegistry {
         let mut cumulative_materials = HashMap::new();
         for tier in raw.tiers {
             let mut needs_per_capita = HashMap::new();
-            for (id, amount) in tier.materials {
+            for (id, amount) in tier.inventory_units_per_resident_per_turn {
                 let resource = resources
                     .resolve(&id)
                     .ok_or_else(|| invalid(format!("unknown need material {id:?}")))?;

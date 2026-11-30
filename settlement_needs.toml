@@ -1,21 +1,21 @@
-# Integer product units per resident per turn. Unlocked tiers accumulate.
+# Unlocked tiers accumulate. 100 inventory units equal one displayed unit.
 
 [[tiers]]
 min_population = 1
-materials = { wood = 20 }
+inventory_units_per_resident_per_turn = { wood = 20 }
 
 [[tiers]]
 min_population = 100
-materials = { grain = 75, bread = 25, beer = 5 }
+inventory_units_per_resident_per_turn = { grain = 75, bread = 25, beer = 5 }
 
 [[tiers]]
 min_population = 250
-materials = { fish = 10, meat = 5, tools = 5 }
+inventory_units_per_resident_per_turn = { fish = 10, meat = 5, tools = 5 }
 
 [[tiers]]
 min_population = 500
-materials = { dates = 5, furniture = 3 }
+inventory_units_per_resident_per_turn = { dates = 5, furniture = 3 }
 
 [[tiers]]
 min_population = 800
-materials = { smoked_fish = 5, date_syrup = 5 }
+inventory_units_per_resident_per_turn = { smoked_fish = 5, date_syrup = 5 }

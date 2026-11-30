@@ -37,8 +37,8 @@ impl std::error::Error for SettlementStartError {}
 #[serde(deny_unknown_fields)]
 struct RawStart {
     population: u32,
-    warehouse_capacity: u32,
-    materials: BTreeMap<String, u32>,
+    warehouse_capacity_display_units: u32,
+    materials_display_units: BTreeMap<String, u32>,
 }
 
 impl SettlementStart {
@@ -58,7 +58,7 @@ impl SettlementStart {
     ) -> Result<Self, SettlementStartError> {
         let raw: RawStart = toml::from_str(source).map_err(SettlementStartError::Parse)?;
         let invalid = |message: &str| SettlementStartError::Invalid(message.to_owned());
-        let capacity = material_units_from_display(raw.warehouse_capacity)
+        let capacity = material_units_from_display(raw.warehouse_capacity_display_units)
             .filter(|&amount| amount > 0)
             .ok_or_else(|| invalid("invalid starting warehouse capacity"))?;
         if raw.population == 0 {
@@ -66,7 +66,7 @@ impl SettlementStart {
         }
 
         let mut stock = BTreeMap::new();
-        for (name, amount) in raw.materials {
+        for (name, amount) in raw.materials_display_units {
             let resource = resources
                 .resolve(&name)
                 .ok_or_else(|| invalid(&format!("unknown starting material {name:?}")))?;

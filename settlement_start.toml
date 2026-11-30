@@ -1,8 +1,8 @@
 # Product stock and capacity are displayed units, converted to integer stock at load.
 population = 1000
-warehouse_capacity = 10000
+warehouse_capacity_display_units = 10000
 
-[materials]
+[materials_display_units]
 wood = 600
 stone = 300
 grain = 1750

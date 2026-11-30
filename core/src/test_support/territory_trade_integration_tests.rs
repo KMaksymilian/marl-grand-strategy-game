@@ -33,15 +33,16 @@ fn scenario(capacity: u32) -> (World, HashMap<SettlementId, Point>, PathFinder) 
     priority.swap(0, 1);
     buyer.set_storage_order(priority).unwrap();
     buyer
-        .order_caravan(
+        .order_caravan_with_usage(
             SettlementId(2),
             HashMap::from([(material("stone"), TradeOffer::buy(4, 2))]),
+            crate::domain::settlement::CaravanUsage::default(),
         )
         .unwrap();
     let mut seller = Settlement::new(SettlementId(2), 100, 0, Arc::default());
     seller.deposit(material("stone"), 4);
     seller
-        .publish_trade_offers(HashMap::from([(material("stone"), TradeOffer::sell(4, 2))]))
+        .publish_trade_offers(vec![(material("stone"), TradeOffer::sell(4, 2))])
         .unwrap();
     // Deliberately reverse insertion order and use non-default capitals.
     world
@@ -139,10 +140,10 @@ fn visiting_caravan_records_prefunded_market_offers_even_without_a_trade() {
         world
             .settlement_mut(market)
             .unwrap()
-            .publish_trade_offers(HashMap::from([(
+            .publish_trade_offers(vec![(
                 crate::test_support::material("stone"),
                 TradeOffer::sell(6, price),
-            )]))
+            )])
             .unwrap();
         let mut simulation = simulation_core::simulation::Simulation::new(world).unwrap();
 

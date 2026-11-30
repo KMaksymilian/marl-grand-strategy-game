@@ -129,7 +129,10 @@ impl<'a> CommandDispatch<'a> {
                 Ok(ActionEffect::StorageOrderSet)
             }
             SettlementAction::PublishMarketOffers { offers } => {
-                let offers = resolve_offers(offers)?;
+                let offers = offers
+                    .iter()
+                    .map(|offer| (offer.resource.clone(), offer.to_offer()))
+                    .collect();
                 self.world
                     .settlement_mut(id)
                     .expect("settlement checked")
@@ -276,6 +279,7 @@ pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
         TradeCommandError::UnknownMaterial(resource) => ActionError::UnknownMaterial { resource },
         TradeCommandError::LabourIsNotTradable => ActionError::LabourIsNotTradable,
         TradeCommandError::ZeroUnits(resource) => ActionError::ZeroUnits { resource },
+        TradeCommandError::DuplicateOffer(resource) => ActionError::DuplicateOffer { resource },
         TradeCommandError::EmptyOrder => ActionError::EmptyOrder,
         TradeCommandError::NothingToCarry => ActionError::NothingToCarry,
         TradeCommandError::TradeWithSelf => ActionError::TradeWithSelf,

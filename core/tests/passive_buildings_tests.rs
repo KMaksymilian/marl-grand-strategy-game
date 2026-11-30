@@ -405,6 +405,73 @@ fn configured_market_capacity_is_enforced_and_demolition_trims_funded_offers() {
 }
 
 #[test]
+fn demolished_market_funds_offers_in_agent_publication_order() {
+    for resources in [["wood", "stone", "grain"], ["stone", "wood", "grain"]] {
+        let configuration =
+            Configuration::from_toml(include_str!("../../configuration.toml")).unwrap();
+        let market = catalog().get_blueprint("market").unwrap();
+        let mut world = World::new(
+            Map::new(8, 1, vec![Area::new(0.5, 0.5); 8], vec![1; 8]),
+            vec![Province::new(1)],
+        );
+        world.set_base_trade_limits(configuration.economy.trade_limits);
+        let mut settlement = Settlement::new(OWNER, 2_000, 1, Arc::default());
+        for resource in resources {
+            settlement.deposit(material(resource), 450);
+        }
+        world.add_settlement_at(1, position(0), settlement).unwrap();
+        world
+            .add_building(
+                OWNER,
+                Building::new(BuildingId(0), position(1), market),
+                &mut PathFinder::new(8, 1),
+            )
+            .unwrap();
+        let offers = resources
+            .map(|resource| OfferSpec {
+                resource: material(resource),
+                side: OfferSide::Sell,
+                units: 450,
+                price_per_unit: 1,
+            })
+            .to_vec();
+        let mut simulation = Simulation::new(world).unwrap();
+        simulation
+            .queue_decision(SettlementDecision::new(
+                OWNER,
+                vec![SettlementAction::PublishMarketOffers {
+                    offers: offers.clone(),
+                }],
+            ))
+            .unwrap();
+        let report = simulation.step().unwrap();
+        assert!(report.decisions[0].results[0].is_applied());
+        assert_eq!(
+            simulation.observe(OWNER).unwrap().trade.market_offers,
+            offers
+        );
+        simulation
+            .queue_decision(SettlementDecision::new(
+                OWNER,
+                vec![SettlementAction::Demolish {
+                    building_id: BuildingId(0),
+                }],
+            ))
+            .unwrap();
+        let report = simulation.step().unwrap();
+        assert!(report.decisions[0].results[0].is_applied());
+        let reserved = &report.settlements[&OWNER].trade.market_reserved;
+        assert_eq!(reserved[&material(resources[0])], 450);
+        assert_eq!(reserved[&material(resources[1])], 350);
+        assert!(!reserved.contains_key(&material(resources[2])));
+        assert_eq!(
+            simulation.observe(OWNER).unwrap().trade.market_offers,
+            offers
+        );
+    }
+}
+
+#[test]
 fn agent_construction_uses_configured_cost_and_turns() {
     let mut world = World::new(
         Map::new(3, 1, vec![Area::new(0.5, 0.5); 3], vec![1; 3]),

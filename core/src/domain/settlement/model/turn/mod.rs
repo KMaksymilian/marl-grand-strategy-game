@@ -506,10 +506,7 @@ mod tests {
             .unwrap();
         settlement.inventory_manager.main.add(material("grain"), 10);
         settlement
-            .publish_trade_offers(HashMap::from([(
-                material("grain"),
-                TradeOffer::sell(10, 1),
-            )]))
+            .publish_trade_offers(vec![(material("grain"), TradeOffer::sell(10, 1))])
             .unwrap();
         add_building(
             &mut settlement,

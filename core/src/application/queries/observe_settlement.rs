@@ -289,9 +289,8 @@ fn projects(settlement: &Settlement) -> Vec<ProjectObservation> {
 }
 
 fn market_offers(settlement: &Settlement) -> Vec<OfferSpec> {
-    let mut offers: Vec<_> = settlement
-        .market_offers()
-        .iter()
+    settlement
+        .market_offers_in_priority_order()
         .map(|(resource, offer)| match offer {
             TradeOffer::Sell(sell) => OfferSpec {
                 resource: resource.clone(),
@@ -306,9 +305,7 @@ fn market_offers(settlement: &Settlement) -> Vec<OfferSpec> {
                 price_per_unit: buy.get_maximum_price_per_unit(),
             },
         })
-        .collect();
-    offers.sort_by(|a, b| a.resource.cmp(&b.resource));
-    offers
+        .collect()
 }
 
 fn known_market(snapshot: &InformationSnapshot) -> KnownMarketObservation {

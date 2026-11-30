@@ -10,7 +10,7 @@ use crate::domain::economy::ResourceType;
 use crate::domain::economy::allocation::{AllocationEngine, AllocationRecipient, AllocationResult};
 use crate::domain::ids::BuildingId;
 use crate::domain::nation::taxation::tax_amount;
-use crate::domain::settlement::happiness::{DemographicInputs, HappinessOutcome, HappinessRules};
+use crate::domain::settlement::happiness::{HappinessOutcome, HappinessRules};
 use crate::domain::settlement::turn_report::HappinessTurnReport;
 use crate::domain::spatial::ConstructionSpace;
 use crate::domain::spatial::site::SiteEvaluation;
@@ -261,38 +261,8 @@ impl Settlement {
         happiness: HappinessOutcome,
         report: &mut TurnReport,
     ) {
-        let food_in_storage: u64 = self
-            .population_manager
-            .registry
-            .food_items()
-            .iter()
-            .map(|resource| {
-                report
-                    .inventory
-                    .closing_stock
-                    .get(resource)
-                    .copied()
-                    .unwrap_or(0)
-            })
-            .sum();
-        let unmet_food = report
-            .consumption
-            .food_required
-            .saturating_sub(report.consumption.food_eaten);
         let opening_population = self.population();
-        let demographics = rules.demographics(
-            &happiness,
-            DemographicInputs {
-                opening_population,
-                unfed_people: report.consumption.people_unfed,
-                surplus_food: food_in_storage.saturating_sub(unmet_food),
-                food_units_per_person: self
-                    .population_manager
-                    .registry
-                    .food_units_per_person()
-                    .unwrap_or(0),
-            },
-        );
+        let demographics = rules.demographics(&happiness, opening_population);
         let gold_income = rules.gross_gold_income(opening_population, &happiness);
         self.gold_inventory.add(gold_income);
         self.population_manager.population = demographics.closing_population;

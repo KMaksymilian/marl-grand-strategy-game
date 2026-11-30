@@ -1,8 +1,7 @@
 # Settlement happiness, demographics and income
 
 [settlement_happiness.toml](../../../settlement_happiness.toml) defines the base
-score, happiness bands, conquest and capital loss effects, starvation and gold
-income. The world supplies the owner's base tax rate, war weariness, conquest
+score, happiness bands, conquest and capital loss effects and gold income. The world supplies the owner's base tax rate, war weariness, conquest
 and capital-loss timers, active decrees and completed monument effects.
 Happiness is clamped to 0–100. The floored score selects the band. Consumption
 fulfilment remains a separate report of how much of the requested stock was used.
@@ -10,10 +9,9 @@ fulfilment remains a separate report of how much of the requested stock was used
 The turn uses one happiness snapshot before production. Below 30, the
 production yield is multiplied by 0.8 through the shared modifier pipeline.
 The penalty applies after input allocation. Population changes use the opening
-headcount and take effect at the end of the turn. Starvation and emigration are
-reported independently. Growth is limited by food left in the warehouse after
-accounting for any unmet ration. Fractions of a person are rounded down for
-population change.
+headcount and take effect at the end of the turn. The happiness band determines
+whether the population grows, emigrates or stays level. Fractions of a person
+are rounded down.
 
 Gold income uses the opening population and unrounded, clamped happiness.
 The final amount is floored once. A population of 1,000 at happiness 50 earns

@@ -51,18 +51,9 @@ impl HappinessOutcome {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct DemographicInputs {
-    pub opening_population: u32,
-    pub unfed_people: u32,
-    pub surplus_food: u64,
-    pub food_units_per_person: u32,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct DemographicOutcome {
     pub opening_population: u32,
-    pub starved: u32,
     pub emigrated: u32,
     pub grew: u32,
     pub closing_population: u32,
@@ -86,7 +77,6 @@ struct RawHappinessRules {
     conquest_recovery_per_turn: u32,
     capital_loss_penalty: u32,
     capital_loss_duration: u32,
-    starvation_basis_points: u32,
     gold_per_person_basis_points: u32,
     gold_happiness_baseline: u32,
     bands: Vec<HappinessBand>,
@@ -143,11 +133,6 @@ impl HappinessRules {
         if rules.conquest_recovery_per_turn == 0 || rules.gold_happiness_baseline == 0 {
             return Err(HappinessRulesError::Invalid(
                 "conquest recovery and the gold happiness baseline must be positive",
-            ));
-        }
-        if rules.starvation_basis_points > BASIS_POINTS_PER_UNIT {
-            return Err(HappinessRulesError::Invalid(
-                "starvation cannot exceed 100%",
             ));
         }
         if rules
@@ -219,32 +204,20 @@ impl HappinessRules {
     pub fn demographics(
         &self,
         happiness: &HappinessOutcome,
-        inputs: DemographicInputs,
+        opening_population: u32,
     ) -> DemographicOutcome {
-        let opening = inputs.opening_population;
-        let starved = apply_rate(
-            inputs.unfed_people.min(opening),
-            self.0.starvation_basis_points,
-        );
-        let survivors = opening - starved;
         let rate = happiness.population_change_basis_points;
-        let change = apply_rate(opening, rate.unsigned_abs());
+        let change = apply_rate(opening_population, rate.unsigned_abs());
         let (emigrated, grew) = if rate < 0 {
-            (change.min(survivors), 0)
+            (change.min(opening_population), 0)
         } else {
-            let food_room = inputs
-                .surplus_food
-                .checked_div(u64::from(inputs.food_units_per_person))
-                .unwrap_or(0);
-            (0, u64::from(change).min(food_room) as u32)
+            (0, change.min(u32::MAX - opening_population))
         };
-        let grew = grew.min(u32::MAX - survivors);
         DemographicOutcome {
-            opening_population: opening,
-            starved,
+            opening_population,
             emigrated,
             grew,
-            closing_population: survivors - emigrated + grew,
+            closing_population: opening_population - emigrated + grew,
         }
     }
 
@@ -352,57 +325,31 @@ mod tests {
     }
 
     #[test]
-    fn growth_is_capped_by_food_and_starvation_uses_the_unfed_count() {
+    fn happiness_bands_determine_growth_and_emigration() {
         let rules = rules();
-        let inputs = DemographicInputs {
-            opening_population: 1000,
-            unfed_people: 109,
-            surplus_food: 19,
-            food_units_per_person: 2,
-        };
         assert_eq!(
-            rules.demographics(&score(&rules, 55.0), inputs),
+            rules.demographics(&score(&rules, 55.0), 1_000),
             DemographicOutcome {
-                opening_population: 1000,
-                starved: 10,
+                opening_population: 1_000,
                 emigrated: 0,
-                grew: 9,
-                closing_population: 999,
+                grew: 10,
+                closing_population: 1_010,
             }
         );
         assert_eq!(
-            rules.demographics(&score(&rules, 29.0), inputs),
+            rules.demographics(&score(&rules, 29.0), 1_000),
             DemographicOutcome {
-                opening_population: 1000,
-                starved: 10,
+                opening_population: 1_000,
                 emigrated: 20,
                 grew: 0,
-                closing_population: 970,
+                closing_population: 980,
             }
         );
         assert_eq!(
             rules
-                .demographics(
-                    &score(&rules, 80.0),
-                    DemographicInputs {
-                        surplus_food: 100,
-                        ..inputs
-                    }
-                )
-                .grew,
-            20
-        );
-        assert_eq!(
-            rules
-                .demographics(
-                    &score(&rules, 80.0),
-                    DemographicInputs {
-                        food_units_per_person: 0,
-                        ..inputs
-                    }
-                )
-                .grew,
-            0
+                .demographics(&score(&rules, 80.0), u32::MAX)
+                .closing_population,
+            u32::MAX
         );
     }
 
@@ -429,10 +376,6 @@ mod tests {
             ("minimum_happiness = 30", "minimum_happiness = 0"),
             ("minimum_happiness = 80", "minimum_happiness = 101"),
             ("minimum_happiness = 0", "minimum_happiness = 1"),
-            (
-                "starvation_basis_points = 1000",
-                "starvation_basis_points = 10001",
-            ),
             (
                 "gold_happiness_baseline = 50",
                 "gold_happiness_baseline = 0",

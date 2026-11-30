@@ -6,7 +6,6 @@ conquest_initial_penalty = 20
 conquest_recovery_per_turn = 5
 capital_loss_penalty = 10
 capital_loss_duration = 10
-starvation_basis_points = 1000
 gold_per_person_basis_points = 10000
 gold_happiness_baseline = 50
 

@@ -38,7 +38,6 @@ impl std::error::Error for SettlementStartError {}
 struct RawStart {
     population: u32,
     warehouse_capacity: u32,
-    food_turns: u32,
     materials: BTreeMap<String, u32>,
 }
 
@@ -62,10 +61,8 @@ impl SettlementStart {
         let capacity = material_units_from_display(raw.warehouse_capacity)
             .filter(|&amount| amount > 0)
             .ok_or_else(|| invalid("invalid starting warehouse capacity"))?;
-        if raw.population == 0 || raw.food_turns == 0 || needs.food_units_per_person().is_none() {
-            return Err(invalid(
-                "starting population, food duration and diet must be configured",
-            ));
+        if raw.population == 0 {
+            return Err(invalid("starting population must be positive"));
         }
 
         let mut stock = BTreeMap::new();
@@ -79,13 +76,6 @@ impl SettlementStart {
             if stock.insert(resource, amount).is_some() {
                 return Err(invalid(&format!("duplicate starting material {name:?}")));
             }
-        }
-        for (resource, one_turn) in needs.starting_food(raw.population) {
-            let slot = stock.entry(resource).or_default();
-            *slot = one_turn
-                .checked_mul(raw.food_turns)
-                .and_then(|amount| slot.checked_add(amount))
-                .ok_or_else(|| invalid("starting food exceeds supported range"))?;
         }
         if stock.values().map(|&units| u64::from(units)).sum::<u64>() > u64::from(capacity) {
             return Err(invalid("starting stock exceeds warehouse capacity"));

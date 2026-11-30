@@ -144,8 +144,8 @@ The handler reports the effect after the command succeeds.
 ## Design notes and open questions
 
 - **Market before population (intended).** Market and caravan reservations take
-  goods from the warehouse before population and building allocation. Offering all
-  food can starve the settlement in that turn; that is the agent's choice.
+  goods from the warehouse before population and building allocation. Reserving
+  a product the population needs can leave that need partially fulfilled.
 - **Workers versus project labour (open).** `InsufficientWorkers` and the mask
   compare building staff with the population only. A project whose catalog cost
   includes `Labour` competes for the same labour in allocation, so a building can

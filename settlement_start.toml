@@ -1,5 +1,14 @@
-# Material stock and capacity are displayed units, converted to integer stock at load.
+# Product stock and capacity are displayed units, converted to integer stock at load.
 population = 1000
 warehouse_capacity = 10000
-food_turns = 5
-materials = { wood = 600, stone = 300 }
+
+[materials]
+wood = 600
+stone = 300
+grain = 1750
+bread = 1000
+fish = 500
+meat = 750
+dates = 500
+smoked_fish = 250
+date_syrup = 250

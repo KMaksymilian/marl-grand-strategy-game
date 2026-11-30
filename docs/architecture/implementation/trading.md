@@ -34,7 +34,7 @@ Child modules add methods to their owning types rather than extra service object
 | Method | Contract |
 | --- | --- |
 | `deposit_gold(amount)`, `gold()` | Seed/read treasury currency. |
-| `publish_trade_offers(offers)` | Reject labour, remove previous purchase progress and replace persistent templates. |
+| `publish_trade_offers(offers)` | Reject labour and duplicate resources, remove previous purchase progress and replace persistent templates in publication order. Earlier offers keep priority if market capacity falls. |
 | `clear_trade_offers()`, `market_offers()` | Clear/read published templates. |
 | `order_caravan(receiver_id, offers)` | Reject self-trade, empty open demand and labour; queue a normalized one-shot order. Registry membership/routes are checked later by World. |
 | `cancel_caravan_orders()`, `caravan_orders()` | Cancel or read orders waiting for end-of-turn realization. Canceling restores their held resources. Travelling cargo has its own lifecycle. |

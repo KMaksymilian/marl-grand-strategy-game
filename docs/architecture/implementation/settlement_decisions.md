@@ -22,10 +22,11 @@ pub struct SettlementDecision {
 | `SettlementAction` | Parameters | Meaning and constraints |
 | --- | --- | --- |
 | `Construct` | `building_type`, `position` | Build a catalog building on an empty land tile of the own province. The simulation assigns the `ProjectId`; the cost comes from the catalog. |
-| `Upgrade` | `building_id`, `building_type` | Replace an own building's definition with another catalog building. No upgrade paths are enforced yet. |
+| `Upgrade` | `building_id`, `building_type` | Replace an own building's definition with another catalog building. Configured upgrade paths and placement caps are enforced. |
 | `CancelProject` | `project_id` | Stop an own active project; no refund. |
 | `SetBuildingWorkers` | `building_id`, `workers` | Requested staff in `0..=max_workers`. Zero switches the building off; recipe inputs scale with the staff. |
 | `Demolish` | `building_id` | Remove an owned completed building and its effects without a refund. |
+| `SetBuildingRecipe` | `building_id`, `recipe_id` | Select a named recipe from the owned building's blueprint before its next production. The setting persists until the agent explicitly selects another recipe or the building is upgraded. |
 | `SetStorageOrder` | `order` | Every material exactly once, no `Labour`. |
 | `PublishMarketOffers` | `offers` | Replace all market offers. Offers persist until replaced or cleared. |
 | `ClearMarketOffers` | none | Remove all market offers; the market book stays empty and visiting caravans find nothing to trade. |
@@ -65,6 +66,7 @@ immediately. The domain also owns staffing, storage order and trade checks.
 | Placement | `InvalidPosition` (off the map), `OutsideOwnProvince`, `OceanTile`, `TileOccupied` (building or construction site) |
 | Upgrades | `SameBuildingType`, `BuildingAlreadyUpgrading` (active upgrade project) |
 | Workers | `WorkersAboveCapacity` (`workers > max_workers`), `InsufficientWorkers` (all buildings would request more staff than the population; reductions are always allowed), `UnsupportedWorkerCount` (count no `f32` load expresses; unreachable because definitions reject `max_workers` above `BuildingDefinition::MAX_WORKERS` = 2^24) |
+| Recipe | `UnknownRecipe` for an ID absent from the building's blueprint. |
 | Storage order | `InvalidStorageOrder` with the engine's `StorageOrderError` (`StorageOrder::validate`) |
 | Offers (market and caravans) | `LabourIsNotTradable`, `ZeroUnits`, `DuplicateOffer` |
 | Caravans | `EmptyOrder`, `TradeWithSelf`, `UnknownSettlement`, `NothingToCarry` (no goods and a zero purchase budget; the engine would skip it), `InsufficientStock`, `InsufficientGold` (see funding order) |
@@ -72,8 +74,9 @@ immediately. The domain also owns staffing, storage order and trade checks.
 | Same target twice | `Conflict { with_index }`: the earlier accepted action wins |
 | Exhausted IDs | `ProjectIdsExhausted` |
 
-Conflict targets: one tile per construction, one upgrade and one staff change per
-building, one cancellation per project, one storage order, and one market action
+Conflict targets: one tile per construction, one upgrade, one staff change and
+one recipe selection per building, one cancellation per project, one storage
+order, and one market action
 (`PublishMarketOffers` or `ClearMarketOffers`). Several caravans are allowed.
 
 Ownership: building and project IDs are looked up only in the deciding
@@ -117,6 +120,7 @@ Effects such as new staff apply to the same turn's allocation.
 | `CancelProject` | `cancel_project`; releases a site or upgrade lock | `ProjectCanceled { project_id }` |
 | `SetBuildingWorkers` | `set_building_staff`: activates the building and sets the exact load | `WorkersSet { building_id, workers }` |
 | `Demolish` | `demolish_building`: frees the site and removes passive effects | `BuildingDemolished { building_id }` |
+| `SetBuildingRecipe` | `set_building_recipe` | `BuildingRecipeSet { building_id, recipe_id }` |
 | `SetStorageOrder` | `set_storage_order` | `StorageOrderSet` |
 | `PublishMarketOffers` | `publish_trade_offers` | `MarketOffersPublished` |
 | `ClearMarketOffers` | `clear_trade_offers` | `MarketOffersCleared` |

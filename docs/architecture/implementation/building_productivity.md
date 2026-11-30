@@ -44,7 +44,7 @@ productivity = numerator / denominator
 ```text
 work = min(granted_workers / max_workers, remaining_input / base_input, ...)
 consumed_input = ceil(base_input * work)
-yield_factor = max(0, apply_modifiers_in_registration_order(location_productivity))
+yield_factor = max(0, apply_modifiers_in_registration_order(location_productivity * site_efficiency))
 produced_output = floor(base_output * work * yield_factor)
 ```
 
@@ -62,5 +62,9 @@ factor, such as capping its value. The same calculator applies all operations in
 the order their strategies were registered. For a starting factor of 1,
 adding 0.2 then multiplying by 1.5 yields 1.8. Reversing them yields 1.7.
 The rules apply after allocation and leave recipe input consumption unchanged.
+Recipe quantities are full-turn amounts at full staffing. The site efficiency
+from the building's placement specification is multiplied into the A* factor
+before the registered strategies. Alternative recipes use the agent's persistent
+selection from the same blueprint.
 Register terrain rules when configuring a settlement. For a temporary effect
 such as a decree, the strategy should return a modifier only while it applies.

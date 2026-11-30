@@ -8,6 +8,7 @@
 //! live offers, caravans and any tile outside the own province. Returned
 //! caravans supply dated foreign-market snapshots.
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
+use crate::domain::buildings::effects::StatType;
 use crate::domain::buildings::passive::{
     PassiveBuildingEffects, PassiveBuildingRules, TradeLimitBonuses,
 };
@@ -53,7 +54,7 @@ pub struct SettlementObservation {
     pub trade_partners: Vec<TradePartner>,
     /// Building types available for construction and upgrades, ascending ID.
     pub building_types: Vec<BuildingTypeObservation>,
-    /// Policy of the owning nation; every settlement belongs to one (§5.3).
+    /// Policy of the owning nation; every settlement belongs to one (Â§5.3).
     pub nation: NationPolicyObservation,
 }
 
@@ -81,7 +82,7 @@ pub struct InventoryObservation {
 pub struct WorkforceObservation {
     /// Workers available each turn (the population).
     pub available: u32,
-    /// Staff requested by all active buildings for the next turn.
+    /// Combined staffing targets of active buildings, including unselected recipes.
     pub requested: u64,
     /// Staff the buildings actually received in the last allocation.
     pub employed: u64,
@@ -95,10 +96,13 @@ pub struct BuildingObservation {
     pub position: Position,
     pub active: bool,
     pub max_workers: u32,
-    /// Staff requested from the next allocation (zero when inactive).
+    /// Staffing target counted against the workforce budget (zero when inactive).
     pub requested_workers: u32,
     /// Staff received in the last allocation.
     pub current_workers: u32,
+    /// Current named recipe. Alternative recipes require an explicit selection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_recipe_id: Option<String>,
     /// Output multiplier from travel distance, in 0..=1.
     pub location_productivity: f64,
 }
@@ -195,7 +199,7 @@ pub struct LastTurnObservation {
     pub unfunded_caravan_orders: usize,
     pub completed_projects: Vec<ProjectId>,
     pub failed_projects: Vec<ProjectId>,
-    /// Materials the owning nation took from last turn's production (§6).
+    /// Materials the owning nation took from last turn's production (Â§6).
     pub production_tax: ResourceTotals,
 }
 
@@ -238,7 +242,7 @@ pub struct TradePartner {
     pub nation_id: NationId,
 }
 
-/// The owning nation's policy as seen by one of its settlements (§5.3).
+/// The owning nation's policy as seen by one of its settlements (Â§5.3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NationPolicyObservation {
@@ -270,16 +274,27 @@ pub struct BuildingTypeObservation {
     pub biome_efficiencies:
         Option<std::collections::BTreeMap<crate::domain::world::terrain::biome::Biome, u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cycles_per_turn: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passive_rules: Option<PassiveBuildingRules>,
-    /// Quantities per cycle when a cycle rate is present, otherwise per fully staffed turn.
+    /// Quantities per fully staffed turn.
     pub recipes: Vec<RecipeObservation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_modifiers: Vec<StatModifierObservation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatModifierObservation {
+    pub stat: StatType,
+    pub base_amount: u32,
+    pub per_worker_amount: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecipeObservation {
+    /// Named recipe ID for the set_building_recipe action; optional when reading older observations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub inputs: ResourceAmounts,
     pub outputs: ResourceAmounts,
 }

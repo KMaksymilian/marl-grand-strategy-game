@@ -1,6 +1,6 @@
 //! Treasury, market offers and caravan orders.
 use super::super::Settlement;
-use super::super::trading::CaravanOrder;
+use super::super::trading::{CaravanOrder, MarketOffers};
 use crate::domain::buildings::passive::TradeLimitBonuses;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::SettlementId;
@@ -18,6 +18,7 @@ pub enum TradeCommandError {
     UnknownSender(SettlementId),
     UnknownReceiver(SettlementId),
     EmptyOrder,
+    DuplicateOffer(ResourceType),
     UnknownMaterial(ResourceType),
     MarketCapacityExceeded,
     CaravanCapacityExceeded,
@@ -98,42 +99,10 @@ impl Settlement {
         usage
     }
 
-    fn market_fits(
-        offers: &HashMap<ResourceType, TradeOffer>,
-        limits: Option<TradeLimitBonuses>,
-    ) -> bool {
-        limits.is_none_or(|limits| {
-            offers
-                .values()
-                .filter(|offer| offer.remaining_units() > 0)
-                .count()
-                <= limits.offer_slots as usize
-                && offer_units(offers) <= u64::from(limits.open_offer_units)
-        })
-    }
-
     pub(in crate::domain::settlement) fn fundable_market_offers(
         &self,
     ) -> HashMap<ResourceType, TradeOffer> {
-        let offers = self.trade.market_offers.clone();
-        let Some(limits) = self.trade_limits() else {
-            return offers;
-        };
-        let mut sorted: Vec<_> = offers.into_iter().collect();
-        sorted.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-        let mut remaining = limits.open_offer_units;
-        sorted
-            .into_iter()
-            .filter_map(|(resource, mut offer)| {
-                let units = offer.remaining_units().min(remaining);
-                if units == 0 {
-                    return None;
-                }
-                remaining -= units;
-                Some((resource, offer.take_share(units)))
-            })
-            .take(limits.offer_slots as usize)
-            .collect()
+        self.trade.market_offers.fundable(self.trade_limits())
     }
 
     pub fn deposit_gold(&mut self, amount: u32) {
@@ -144,14 +113,15 @@ impl Settlement {
     /// funded within current trade limits and available stock at the start of each turn.
     pub fn publish_trade_offers(
         &mut self,
-        offers: HashMap<ResourceType, TradeOffer>,
+        offers: Vec<(ResourceType, TradeOffer)>,
     ) -> Result<(), TradeCommandError> {
-        self.validate_offers(&offers)?;
-        if !Self::market_fits(&offers, self.trade_limits()) {
+        let mut offers = MarketOffers::new(offers)?;
+        self.validate_offers(offers.as_map())?;
+        if !offers.fits(self.trade_limits()) {
             return Err(TradeCommandError::MarketCapacityExceeded);
         }
         if !self.trade.orders.is_empty() {
-            let (goods, gold) = TradeBook::funding_demand(&offers);
+            let (goods, gold) = TradeBook::funding_demand(offers.as_map());
             let escrowed: std::collections::HashSet<_> = self
                 .trade
                 .escrowed_goods()
@@ -174,24 +144,16 @@ impl Settlement {
                 });
             }
         }
-        self.trade.market_offers = Self::without_progress(offers);
+        offers.reset_progress();
+        self.trade.market_offers = offers;
         Ok(())
     }
 
     pub fn clear_trade_offers(&mut self) {
-        self.trade.market_offers.clear();
+        self.trade.market_offers = MarketOffers::default();
     }
 
-    /// Funds a caravan immediately from stock and gold left after the published market.
-    /// Use the world-level command to require a registered receiver.
-    pub fn order_caravan(
-        &mut self,
-        receiver_id: SettlementId,
-        offers: HashMap<ResourceType, TradeOffer>,
-    ) -> Result<(), TradeCommandError> {
-        self.order_caravan_with_usage(receiver_id, offers, CaravanUsage::default())
-    }
-
+    /// Reserves a caravan using active usage supplied by the world.
     pub(crate) fn order_caravan_with_usage(
         &mut self,
         receiver_id: SettlementId,
@@ -327,7 +289,14 @@ impl Settlement {
     }
 
     pub fn market_offers(&self) -> &HashMap<ResourceType, TradeOffer> {
-        &self.trade.market_offers
+        self.trade.market_offers.as_map()
+    }
+
+    /// Published market offers in descending capacity priority.
+    pub fn market_offers_in_priority_order(
+        &self,
+    ) -> impl Iterator<Item = (&ResourceType, &TradeOffer)> {
+        self.trade.market_offers.iter()
     }
 
     /// Funded market state; empty between turns because it is drained every turn.

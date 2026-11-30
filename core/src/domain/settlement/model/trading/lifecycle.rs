@@ -263,10 +263,10 @@ mod tests {
         settlement.deposit(material("wood"), 5);
         settlement.deposit_gold(20);
         settlement
-            .publish_trade_offers(HashMap::from([
+            .publish_trade_offers(vec![
                 (material("wood"), TradeOffer::sell(8, 2)),
                 (material("stone"), TradeOffer::buy(4, 3)),
-            ]))
+            ])
             .unwrap();
         for _ in 0..2 {
             let report = turn(&mut settlement);
@@ -286,21 +286,23 @@ mod tests {
         let mut settlement = Settlement::new(SettlementId(1), 50, 0, Arc::default());
         settlement.deposit(material("grain"), 10);
         settlement
-            .publish_trade_offers(HashMap::from([(material("grain"), TradeOffer::sell(6, 1))]))
+            .publish_trade_offers(vec![(material("grain"), TradeOffer::sell(6, 1))])
             .unwrap();
         for (receiver, amount) in [(2, 3), (3, 1)] {
             settlement
-                .order_caravan(
+                .order_caravan_with_usage(
                     SettlementId(receiver),
                     HashMap::from([(material("grain"), TradeOffer::sell(amount, 1))]),
+                    crate::domain::settlement::CaravanUsage::default(),
                 )
                 .unwrap();
         }
         assert_eq!(settlement.inventory().amount(material("grain")), 6);
         assert_eq!(
-            settlement.order_caravan(
+            settlement.order_caravan_with_usage(
                 SettlementId(4),
                 HashMap::from([(material("grain"), TradeOffer::sell(1, 1))]),
+                crate::domain::settlement::CaravanUsage::default(),
             ),
             Err(TradeCommandError::InsufficientStock {
                 resource: material("grain"),
@@ -338,14 +340,15 @@ mod tests {
         };
         settlement.set_base_trade_limits(Some(limits));
         settlement
-            .publish_trade_offers(HashMap::from([(wood.clone(), TradeOffer::sell(10, 1))]))
+            .publish_trade_offers(vec![(wood.clone(), TradeOffer::sell(10, 1))])
             .unwrap();
         limits.open_offer_units = 4;
         settlement.set_base_trade_limits(Some(limits));
         settlement
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(wood.clone(), TradeOffer::sell(6, 1))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
 
@@ -366,12 +369,13 @@ mod tests {
         settlement.deposit(wood.clone(), 5);
         settlement.deposit_gold(1);
         settlement
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([
                     (wood.clone(), TradeOffer::sell(5, 1)),
                     (stone.clone(), TradeOffer::buy(1, 1)),
                 ]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         settlement.deposit(stone.clone(), 5);
@@ -414,10 +418,7 @@ mod tests {
         let mut settlement = Settlement::new(SettlementId(1), 50, 0, Arc::default());
         settlement.deposit_gold(10);
         settlement
-            .publish_trade_offers(HashMap::from([(
-                material("wood"),
-                partially_bought(3, 1, 2),
-            )]))
+            .publish_trade_offers(vec![(material("wood"), partially_bought(3, 1, 2))])
             .unwrap();
         for _ in 0..3 {
             let report = turn(&mut settlement);
@@ -433,9 +434,10 @@ mod tests {
         let mut settlement = Settlement::new(SettlementId(1), 50, 0, Arc::default());
         settlement.deposit_gold(10);
         settlement
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(material("wood"), partially_bought(3, 1, 2))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         turn(&mut settlement);
@@ -448,27 +450,40 @@ mod tests {
         let mut settlement = Settlement::new(SettlementId(1), 50, 0, Arc::default());
         let labour = HashMap::from([(ResourceType::Labour, TradeOffer::sell(1, 1))]);
         assert_eq!(
-            settlement.publish_trade_offers(labour.clone()),
+            settlement.publish_trade_offers(labour.clone().into_iter().collect()),
             Err(TradeCommandError::LabourIsNotTradable)
         );
         assert_eq!(
-            settlement.order_caravan(SettlementId(2), labour),
+            settlement.order_caravan_with_usage(
+                SettlementId(2),
+                labour,
+                crate::domain::settlement::CaravanUsage::default(),
+            ),
             Err(TradeCommandError::LabourIsNotTradable)
         );
         let wood = HashMap::from([(material("wood"), TradeOffer::buy(1, 1))]);
         assert_eq!(
-            settlement.order_caravan(SettlementId(1), wood),
+            settlement.order_caravan_with_usage(
+                SettlementId(1),
+                wood,
+                crate::domain::settlement::CaravanUsage::default(),
+            ),
             Err(TradeCommandError::TradeWithSelf)
         );
         assert_eq!(
-            settlement.order_caravan(
+            settlement.order_caravan_with_usage(
                 SettlementId(2),
-                HashMap::from([(material("wood"), TradeOffer::buy(0, 1))])
+                HashMap::from([(material("wood"), TradeOffer::buy(0, 1))]),
+                crate::domain::settlement::CaravanUsage::default(),
             ),
             Err(TradeCommandError::ZeroUnits(material("wood")))
         );
         assert_eq!(
-            settlement.order_caravan(SettlementId(2), HashMap::new()),
+            settlement.order_caravan_with_usage(
+                SettlementId(2),
+                HashMap::new(),
+                crate::domain::settlement::CaravanUsage::default(),
+            ),
             Err(TradeCommandError::EmptyOrder),
         );
         assert!(settlement.caravan_orders().is_empty());

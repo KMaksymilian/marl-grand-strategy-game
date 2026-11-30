@@ -24,13 +24,19 @@ fn catalog_limits_control_vein_count_and_sizes() {
         name = "Iron"
         tier = 1
         category = "metal"
+
+        [resources.deposit]
         max_vein_tiles = 2
+        probabilities = { forest = 100 }
 
         [[resources]]
         id = "copper_ore"
         name = "Copper"
         tier = 1
         category = "metal"
+
+        [resources.deposit]
+        probabilities = { desert = 100 }
         "#,
         )
         .unwrap(),
@@ -53,11 +59,6 @@ fn catalog_limits_control_vein_count_and_sizes() {
         )
     };
     let mut configuration = DepositGenerationConfig::for_catalog(67, &catalog);
-    for rule in &mut configuration.rules {
-        rule.probabilities = [0; 8];
-        let biome_index = if rule.resource_id == "iron_ore" { 2 } else { 0 };
-        rule.probabilities[biome_index] = 100;
-    }
     let capped = scenario().generate_deposits(&configuration).unwrap();
     assert_eq!(capped.veins.len(), 1);
     assert_eq!(
@@ -171,6 +172,79 @@ fn default_generation_requires_canonical_ore_entries() {
             .rules
             .is_empty()
     );
+}
+
+#[test]
+fn configured_custom_ore_is_generated_without_a_built_in_rule() {
+    let catalog = Arc::new(
+        ResourceCatalog::from_toml(
+            r#"
+            [deposits]
+            max_veins = 4
+            max_vein_tiles = 8
+
+            [[resources]]
+            id = "silver_ore"
+            name = "Silver ore"
+            tier = 1
+            category = "metal"
+
+            [resources.deposit]
+            max_vein_tiles = 2
+            probabilities = { hills = 100 }
+            "#,
+        )
+        .unwrap(),
+    );
+    let configuration = DepositGenerationConfig::for_catalog(42, &catalog);
+    assert_eq!(configuration.rules.len(), 1);
+    assert_eq!(configuration.rules[0].resource_id, "silver_ore");
+    assert_eq!(configuration.rules[0].chance_for(Biome::Hills), 100);
+    assert_eq!(configuration.rules[0].chance_for(Biome::Forest), 0);
+    let silver = catalog.resolve("silver_ore").unwrap();
+
+    let mut world = World::with_resource_catalog(
+        Map::new(
+            7,
+            1,
+            [
+                vec![area(Biome::Hills); 3],
+                vec![area(Biome::Ocean)],
+                vec![area(Biome::Forest); 3],
+            ]
+            .concat(),
+            vec![1, 1, 1, 1, 2, 2, 2],
+        ),
+        vec![Province::new(1), Province::new(2)],
+        Arc::clone(&catalog),
+    );
+    let report = world.generate_deposits(&configuration).unwrap();
+    assert_eq!(report.veins.len(), 1);
+    assert_eq!(report.veins[0].resource, silver);
+    assert_eq!(report.veins[0].province_id, 1);
+    assert_eq!(report.veins[0].tiles.len(), 2);
+}
+
+#[test]
+fn catalog_rejects_invalid_deposit_biomes_probabilities_and_caps() {
+    let resource = r#"
+        [[resources]]
+        id = "silver_ore"
+        name = "Silver ore"
+        tier = 1
+        category = "metal"
+        [resources.deposit]
+    "#;
+    for invalid in [
+        "probabilities = { hills = 101 }",
+        "probabilities = { hills = -1 }",
+        "probabilities = { ocean = 25 }",
+        "probabilities = { unknown_biome = 10 }",
+        "probabilities = { hills = 10 }\nmax_vein_tiles = 0",
+    ] {
+        let result = ResourceCatalog::from_toml(&format!("{resource}\n{invalid}"));
+        assert!(result.is_err(), "{invalid}");
+    }
 }
 
 #[test]

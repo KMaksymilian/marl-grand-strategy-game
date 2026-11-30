@@ -9,11 +9,18 @@ use crate::domain::buildings::passive::{
 use crate::domain::ids::BuildingId;
 
 impl Settlement {
-    /// Passive effects are supplied by completed buildings regardless of staffing.
+    /// Completed buildings contribute base modifiers, plus any staffed modifiers.
     pub fn passive_building_effects(&self) -> PassiveBuildingEffects {
         let mut effects = PassiveBuildingEffects::default();
         for building in self.buildings() {
-            effects.add(building.definition().passive_rules().effects);
+            for (stat, amount) in building
+                .definition()
+                .behaviors()
+                .iter()
+                .filter_map(|behavior| behavior.stat_modifier(building.current_workers()))
+            {
+                effects.apply(stat, amount);
+            }
         }
         effects
     }

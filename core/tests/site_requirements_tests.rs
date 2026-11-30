@@ -55,10 +55,10 @@ fn blueprint(world: &World, id: &str, rules: &str, output: &str) -> BuildingDefi
         id,
         1,
         1,
-        vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material(output), 100)],
-        }],
+        vec![BuildingBehavior::production(
+            vec![],
+            vec![(material(output), 100)],
+        )],
         ProjectCost {
             turn_cost: 1,
             ..ProjectCost::default()

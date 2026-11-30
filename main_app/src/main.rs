@@ -1,3 +1,4 @@
+use adapters::view::map::deposit_palette::DepositPalette;
 use adapters::view::map::game_screen::GameScreen;
 use adapters::view::map::view_generator::ViewGenerator;
 use macroquad::prelude::*;
@@ -72,7 +73,9 @@ async fn main() {
     world
         .set_decree_catalog(Arc::new(decrees))
         .expect("a new world has no decrees yet");
-    let mut game_screen: GameScreen = ViewGenerator::generate(&world);
+    let deposit_palette = DepositPalette::load("deposit_colors.toml")
+        .unwrap_or_else(|error| panic!("deposit_colors.toml: {error}"));
+    let mut game_screen: GameScreen = ViewGenerator::generate(&world, deposit_palette);
     let mut path_finder: PathFinder = PathFinder::new(world.map().width, world.map().height);
 
     loop {

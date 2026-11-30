@@ -120,11 +120,13 @@ labour     = floor(max_workers * target_load)
 each input = floor(base_input * target_load)
 ```
 
-Inputs from all recipes are added to the building request. An inactive building produces an empty demand.
+Only the selected recipe contributes production input demand. An inactive
+building or a production building awaiting recipe selection submits no demand.
 
 ### Execution
 
-`BuildingBehavior::Production` recipes run in definition order. Repeated inputs of the same resource are combined within each recipe first. Its scale is:
+`BuildingBehavior::Production` contains the available named recipes. Only the
+selected recipe executes, using the following scale:
 
 ```text
 s = min(current_workers / max_workers,

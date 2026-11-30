@@ -37,10 +37,10 @@ fn scenario() -> World {
         "Quarry",
         1,
         1,
-        vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("stone"), 2)],
-        }],
+        vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("stone"), 2)],
+        )],
         ProjectCost {
             needed_resources: HashMap::from([(material("wood"), 2)]),
             turn_cost: 1,

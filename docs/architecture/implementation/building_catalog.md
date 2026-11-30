@@ -4,56 +4,83 @@ The game loads [`buildings.toml`](../../../buildings.toml) after the resource
 catalog. IDs in construction costs and recipes resolve through that catalog.
 Each resulting blueprint is immutable and shared by building instances.
 
-- `[tiers.1]`, `[tiers.2]` and `[tiers.3]` supply build time, production rate
-  and staff capacity. Recipe quantities describe one complete cycle.
-- `cycles_per_turn` can override the tier rate. The charcoal kiln uses the
-  Tier 1 construction time and the Tier 2 production rate.
-- When `biome_efficiencies` is present, omitted biomes forbid placement.
-  An absent table allows all land biomes at 100% biome efficiency.
-- A waterfront requires land sharing an edge with ocean. A configured mine
-  selects its ore through the blueprint ID, for example `mine_iron_ore`.
-  The construction site belongs to the settlement's province. The matching
-  deposit may occupy any valid land tile in that province. Tile-specific
-  deposits remain supported for existing programmatic definitions.
+- Each building supplies its own `build_turns`, `max_workers` and `behaviors` list.
+  `tier` is numeric metadata. It does not determine production or staffing.
+- `BuildingBehavior::Production` owns the available recipes. Each recipe has a
+  stable ID and lists total inputs and outputs for one fully staffed turn.
+- `BuildingBehavior::StatModifier` describes a typed settlement stat change with
+  a base amount and a per-worker amount. A definition can include both behavior
+  kinds, without a separate production or modifier field.
+- `site_requirements` declare conditions on live map facts. When
+  `biome_efficiencies` is present, omitted biomes forbid placement. An absent
+  table allows all land biomes at 100% biome efficiency.
+- A waterfront requires coastal land. Each mine is a regular blueprint with a
+  province deposit requirement for the ore it produces. Its building site can
+  differ from the deposit tile.
 
-The building requests staffing and materials for one recipe. For alternatives
-such as the builder's three recipes, it selects the recipe with the most
-possible full cycles in the available stock before allocation. Ties use
-configuration order. The allocation engine still arbitrates competing requests.
-Buildings with alternatives plan in ascending building ID against a shared
-estimate of the stock those buildings have yet to request.
-Production uses the actual grants for that recipe and returns unused inputs.
-Output modifiers share the existing production calculator. They affect yield
-after allocation, with the configured biome percentage applied relative to
-100% before registered modifiers. A* accessibility still applies when enabled.
+For example, a sawmill's production behavior is configured as:
 
-The settlement observation lists each blueprint's cycle rate, recipes, allowed
-biomes, and placement requirements.
+```toml
+behaviors = [
+    { type = "production", recipes = [
+        { id = "default", inputs = { wood = 150 }, outputs = { planks = 100 } },
+    ] },
+]
+```
 
-## Special buildings
+Stat modifier behaviors use `type = "stat_modifier"`, `stat` (a snake-case stat
+identifier), `base_amount` and `per_worker_amount`.
+Construction costs, recipe quantities, inventory capacity, caravan cargo and
+open-offer units are configured in display units. The loader converts one
+display unit to 100 integer material units.
 
-The `[[special_buildings]]` entries use the same catalog and construction
-workflow. They configure costs, build times, passive effects, shared placement
-caps, and any required previous blueprint. Special buildings use tier 0 in the
-catalog and require no staff. The default build time is three turns, with five
-and eight turns for the second and third wall levels.
+A building with one named recipe selects it automatically. A building with
+several recipes waits for an agent action:
 
-Warehouse bonuses increase shared material capacity and stack. Demolition
-removes the bonus immediately. Existing stock is retained if the settlement
-temporarily exceeds its reduced capacity. The settlement decision
-`demolish` removes an owned building without a refund.
+```json
+{"type":"set_building_recipe","building_id":12,"recipe_id":"mixed"}
+```
 
-The [game configuration](../../../configuration.toml) sets initial settlement
-trade capacity. Each market adds to all four limits. Buy and sell quantities
-count toward open units. Queued and travelling caravans share the slot and cargo
-limits. Demolition leaves caravans in transit intact. Offers that exceed the
-new cap fund only eligible units in resource order. Further markets can restore
-funding for the published quantities.
+The selected recipe persists across turns. Unselected alternative-recipe
+buildings do not submit production demand. A shortage reduces the production
+of the selected recipe. The simulation never switches recipes automatically.
+An upgrade initializes the new blueprint's recipe selection.
 
-The four-monument cap counts completed monuments and pending construction.
-Monuments expose a permanent happiness bonus while standing. Wall upgrades
-replace the preceding level's defense bonus. The province defense query
-returns that bonus for the defending garrison and army. The settlement
-observation also exposes passive effects and current trade limits. Happiness
-totals and battle resolution can consume these values when those systems are
-implemented.
+The allocation engine arbitrates competing material and staffing demands.
+Production scales the selected recipe by the actual staff and input bottleneck,
+rounds consumed inputs up and outputs down, and returns unused grants.
+A* accessibility, site efficiency and registered modifiers affect output
+through the common production calculator.
+
+The settlement observation exposes each blueprint's available recipe IDs and
+full-turn quantities, plus each building's current selection.
+
+## Passive and hybrid buildings
+
+Passive blueprints use the same `[[buildings]]` entries as production blueprints.
+For example, the warehouse has `max_workers = 0` and:
+
+```toml
+behaviors = [
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 2000, per_worker_amount = 0 },
+]
+```
+
+A completed building contributes each modifier's base amount plus its amount
+per allocated worker. Distinct modifiers stack additively across behaviors and
+buildings. A blueprint may combine production and stat modifiers. Workforce-based
+capacity is refreshed at turn end, after the existing stock is settled.
+
+Warehouse capacity, market slots and cargo/offer limits, monument happiness and
+wall defense (basis points) are all configured as stat modifiers. Demolition
+removes the contributions immediately without destroying stored materials or
+caravans already in transit. The [game configuration](../../../configuration.toml)
+defines baseline trade limits; each market adds its configured bonuses.
+
+The optional `rules` table contains only construction constraints, not effects:
+placement groups and upgrade prerequisites. The monument cap covers completed
+and pending buildings. Wall upgrades replace the preceding blueprint, keeping
+one wall group slot and supplying only the new level's defense bonus. The
+settlement observation exposes configured stat modifiers, actual aggregate
+passive effects, current trade limits and applicable placement rules. Happiness
+and defense consumers use the settlement and province queries respectively.

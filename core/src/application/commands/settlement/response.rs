@@ -69,6 +69,10 @@ pub enum ActionError {
     SameBuildingType {
         building_id: BuildingId,
     },
+    UnknownRecipe {
+        building_id: BuildingId,
+        recipe_id: String,
+    },
     WorkersAboveCapacity {
         building_id: BuildingId,
         workers: u32,
@@ -143,6 +147,10 @@ pub enum ActionEffect {
     WorkersSet {
         building_id: BuildingId,
         workers: u32,
+    },
+    BuildingRecipeSet {
+        building_id: BuildingId,
+        recipe_id: String,
     },
     StorageOrderSet,
     MarketOffersPublished,

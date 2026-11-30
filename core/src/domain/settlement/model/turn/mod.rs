@@ -5,7 +5,7 @@ use super::economy::BuildingRequests;
 use super::projects::ProjectOutcome;
 use super::turn_report::TradeTurnReport;
 use super::turn_report::{ConsumptionResult, InventoryTurnReport, MaterialTotals, TurnReport};
-use crate::domain::buildings::productivity::{ProductionModifier, TravelCostSource};
+use crate::domain::buildings::productivity::TravelCostSource;
 use crate::domain::economy::ResourceType;
 use crate::domain::economy::allocation::{AllocationEngine, AllocationRecipient, AllocationResult};
 use crate::domain::ids::BuildingId;
@@ -78,7 +78,7 @@ impl Settlement {
         let allocated = self.allocate_turn(prepared);
         let consumed = self.consume_turn(allocated);
         self.progress_construction(&consumed);
-        let produced = self.produce_turn(consumed, None);
+        let produced = self.produce_turn(consumed);
         self.finish_turn(produced, environment)
     }
 
@@ -138,10 +138,11 @@ impl Settlement {
         }
     }
 
-    pub(crate) fn consume_turn(&self, allocated: AllocatedTurn) -> ConsumedTurn {
+    pub(crate) fn consume_turn(&mut self, allocated: AllocatedTurn) -> ConsumedTurn {
         let consumption = self
             .population_manager
             .process_allocation(allocated.allocations.get(&AllocationRecipient::Population));
+        self.last_needs_satisfaction = Some(consumption.satisfaction_percent);
         ConsumedTurn {
             allocated,
             consumption,
@@ -153,24 +154,10 @@ impl Settlement {
             .process_allocation(&consumed.allocated.allocations);
     }
 
-    pub(crate) fn produce_turn(
-        &mut self,
-        mut consumed: ConsumedTurn,
-        happiness: Option<&HappinessOutcome>,
-    ) -> ProducedTurn {
-        let modifier = happiness
-            .filter(|outcome| outcome.production_loss_basis_points > 0)
-            .map(|outcome| {
-                ProductionModifier::multiplicative(
-                    "happiness",
-                    10_000 - outcome.production_loss_basis_points,
-                )
-            });
-        let (produced, returned) = self.building_manager.process_allocations(
-            &consumed.allocated.allocations,
-            &consumed.allocated.sites,
-            modifier.as_ref(),
-        );
+    pub(crate) fn produce_turn(&mut self, mut consumed: ConsumedTurn) -> ProducedTurn {
+        let (produced, returned) = self
+            .building_manager
+            .process_allocations(&consumed.allocated.allocations, &consumed.allocated.sites);
         consumed
             .allocated
             .inventory
@@ -256,14 +243,13 @@ impl Settlement {
         let opening_population = self.population();
         let demographics = rules.demographics(&happiness, opening_population);
         let gold_income = rules.gross_gold_income(opening_population, &happiness);
-        self.gold_inventory.add(gold_income);
+        let gold_credited = self.gold_inventory.add(gold_income);
         self.population_manager.population = demographics.closing_population;
         report.happiness = Some(HappinessTurnReport {
             score: happiness.score(),
-            production_loss_basis_points: happiness.production_loss_basis_points,
             demographics,
             gold_income,
-            gold_credited: gold_income,
+            gold_credited,
         });
     }
 }
@@ -280,6 +266,41 @@ mod tests {
     use crate::domain::world::map as core_map;
     use crate::domain::world::pathfinding::path_finder as test_path;
     use crate::domain::world::terrain::area as test_area;
+
+    #[test]
+    fn recurring_gold_income_reports_only_what_fits_in_the_existing_balance() {
+        use crate::application::simulation::Simulation;
+        use crate::domain::economy::gold_inventory::GoldInventory;
+        use crate::domain::world::{Province, World};
+
+        let mut settlement = Settlement::new(SettlementId(1), 100, 1_000, Arc::default());
+        settlement.gold_inventory = GoldInventory::new(u64::MAX - 3);
+        let mut world = World::new(test_map(), vec![Province::new(0)]);
+        world.add_settlement(0, settlement).unwrap();
+        world
+            .set_happiness_rules(
+                HappinessRules::from_toml(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../settlement_happiness.toml",
+                )))
+                .unwrap(),
+            )
+            .unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        for expected_credit in [3, 0] {
+            let report = simulation.step().unwrap();
+            let happiness = report.settlements[&SettlementId(1)]
+                .happiness
+                .as_ref()
+                .unwrap();
+            assert!(happiness.gold_income > 3);
+            assert_eq!(happiness.gold_credited, expected_credit);
+            assert_eq!(
+                simulation.settlement(SettlementId(1)).unwrap().gold(),
+                u64::MAX
+            );
+        }
+    }
 
     fn test_map() -> core_map::Map {
         core_map::Map::new(

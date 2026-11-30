@@ -9,6 +9,7 @@ const BASIS_POINTS_PER_UNIT: u32 = 10_000;
 
 #[derive(Debug, Clone, Copy)]
 pub struct HappinessInputs {
+    pub needs_satisfaction: f32,
     /// The nation's base tax rate, expressed as a fraction.
     pub tax_rate: f32,
     pub monument_happiness: u32,
@@ -22,6 +23,7 @@ pub struct HappinessInputs {
 impl Default for HappinessInputs {
     fn default() -> Self {
         Self {
+            needs_satisfaction: 0.5,
             tax_rate: 0.0,
             monument_happiness: 0,
             monument_multiplier: 1.0,
@@ -36,7 +38,6 @@ impl Default for HappinessInputs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HappinessOutcome {
     score: BigRational,
-    pub production_loss_basis_points: u32,
     pub population_change_basis_points: i32,
 }
 
@@ -63,7 +64,6 @@ pub struct DemographicOutcome {
 #[serde(deny_unknown_fields)]
 struct HappinessBand {
     minimum_happiness: u32,
-    production_loss_basis_points: u32,
     population_change_basis_points: i32,
 }
 
@@ -71,6 +71,7 @@ struct HappinessBand {
 #[serde(deny_unknown_fields)]
 struct RawHappinessRules {
     base_happiness: u32,
+    needs_happiness_weight: u32,
     max_monument_happiness: u32,
     tax_neutral_percentage_points: u32,
     conquest_initial_penalty: u32,
@@ -125,9 +126,9 @@ impl HappinessRules {
         rules
             .bands
             .sort_unstable_by_key(|band| band.minimum_happiness);
-        if rules.base_happiness > MAX_HAPPINESS {
+        if rules.base_happiness > MAX_HAPPINESS || rules.needs_happiness_weight > MAX_HAPPINESS {
             return Err(HappinessRulesError::Invalid(
-                "base happiness must be in 0–100",
+                "base happiness and needs weight must be in 0–100",
             ));
         }
         if rules.conquest_recovery_per_turn == 0 || rules.gold_happiness_baseline == 0 {
@@ -145,7 +146,6 @@ impl HappinessRules {
                 .any(|bands| bands[0].minimum_happiness == bands[1].minimum_happiness)
             || rules.bands.iter().any(|band| {
                 band.minimum_happiness > MAX_HAPPINESS
-                    || band.production_loss_basis_points > BASIS_POINTS_PER_UNIT
                     || band.population_change_basis_points.unsigned_abs() > BASIS_POINTS_PER_UNIT
             })
         {
@@ -179,7 +179,12 @@ impl HappinessRules {
             0
         };
         let monument_points = inputs.monument_happiness.min(rules.max_monument_happiness);
-        let score = points(rules.base_happiness) + points(rules.tax_neutral_percentage_points)
+        let needs_points = (decimal_factor(inputs.needs_satisfaction.clamp(0.0, 1.0), 0)
+            - points(1) / points(2))
+            * points(rules.needs_happiness_weight);
+        let score = points(rules.base_happiness)
+            + needs_points
+            + points(rules.tax_neutral_percentage_points)
             - decimal_factor(inputs.tax_rate, 0) * points(MAX_HAPPINESS)
             + decimal_factor(inputs.monument_multiplier, 1) * points(monument_points)
             + decimal_factor(inputs.decree_happiness, 0)
@@ -196,7 +201,6 @@ impl HappinessRules {
             .expect("the first band starts at zero");
         HappinessOutcome {
             score,
-            production_loss_basis_points: band.production_loss_basis_points,
             population_change_basis_points: band.population_change_basis_points,
         }
     }
@@ -283,21 +287,20 @@ mod tests {
     #[test]
     fn exact_tax_and_floor_choose_the_configured_bands() {
         let rules = rules();
-        for (input, floor, production_loss, population_change) in [
-            (-10.0, 0, 2_000, -200),
-            (29.999, 29, 2_000, -200),
-            (30.0, 30, 0, -100),
-            (49.999, 49, 0, -100),
-            (50.0, 50, 0, 0),
-            (54.999, 54, 0, 0),
-            (55.0, 55, 0, 100),
-            (79.999, 79, 0, 100),
-            (80.0, 80, 0, 200),
-            (120.0, 100, 0, 200),
+        for (input, floor, population_change) in [
+            (-10.0, 0, -200),
+            (29.999, 29, -200),
+            (30.0, 30, -100),
+            (49.999, 49, -100),
+            (50.0, 50, 0),
+            (54.999, 54, 0),
+            (55.0, 55, 100),
+            (79.999, 79, 100),
+            (80.0, 80, 200),
+            (120.0, 100, 200),
         ] {
             let outcome = score(&rules, input);
             assert_eq!(outcome.floored_score(), floor);
-            assert_eq!(outcome.production_loss_basis_points, production_loss);
             assert_eq!(outcome.population_change_basis_points, population_change);
         }
     }
@@ -308,6 +311,7 @@ mod tests {
         assert_eq!(rules.conquest_duration(), 4);
         assert_eq!(rules.capital_loss_duration(), 10);
         let mut inputs = HappinessInputs {
+            needs_satisfaction: 0.5,
             tax_rate: 0.2,
             monument_happiness: 25,
             monument_multiplier: 1.5,

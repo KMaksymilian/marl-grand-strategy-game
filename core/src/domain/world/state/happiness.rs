@@ -5,8 +5,24 @@ use crate::domain::settlement::happiness::{HappinessInputs, HappinessOutcome, Ha
 use crate::domain::settlement::turn_report::TurnReport;
 
 impl World {
-    pub fn set_happiness_rules(&mut self, rules: HappinessRules) {
+    /// Installs rules before play and before any conquest timers have started.
+    pub fn set_happiness_rules(&mut self, rules: HappinessRules) -> Result<(), WorldError> {
+        if self.happiness_rules.is_some()
+            || self.completed_turn() != 0
+            || self
+                .nations()
+                .iter()
+                .any(|nation| nation.capital_loss_turns() > 0)
+            || self.settlements().any(|settlement| {
+                self.nations
+                    .ownership(settlement.id())
+                    .is_some_and(|ownership| ownership.conquest_turns() > 0)
+            })
+        {
+            return Err(WorldError::HappinessRulesLocked);
+        }
         self.happiness_rules = Some(rules);
+        Ok(())
     }
 
     /// Supplies the national weariness value used by all of the nation's settlements.
@@ -39,6 +55,7 @@ impl World {
                 .expect("owner is registered");
             let decrees = self.decree_effects(id);
             rules.evaluate(HappinessInputs {
+                needs_satisfaction: settlement.last_needs_satisfaction().unwrap_or(0.5),
                 tax_rate: nation.tax_rate(),
                 monument_happiness: settlement.monument_happiness_bonus(),
                 monument_multiplier: decrees.monument_happiness_multiplier,

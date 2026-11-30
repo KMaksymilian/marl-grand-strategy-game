@@ -77,6 +77,7 @@ pub enum WorldError {
     },
     MissingNation(NationId),
     InvalidWarWeariness(u8),
+    HappinessRulesLocked,
     NationIdExhausted,
     /// The settlement already belongs to this nation.
     SettlementAlreadyOwned {

@@ -118,15 +118,8 @@ pub(super) fn run_turn(
             phase: TurnPhase::Production,
             settlement_id: id,
         });
-        let happiness = world
-            .settlement_happiness(id)
-            .expect("registered settlement");
         let settlement = world.settlement_mut(id).expect("registered settlement");
-        produced.push((
-            id,
-            settlement.produce_turn(state, happiness.as_ref()),
-            happiness,
-        ));
+        produced.push((id, settlement.produce_turn(state)));
     }
 
     // Taxation: the owner's rate × this turn's gross output of every
@@ -134,7 +127,7 @@ pub(super) fn run_turn(
     // ascending ID, which decides who meets a full capacity.
     let mut taxes: BTreeMap<NationId, NationTaxReport> = BTreeMap::new();
     let mut taxed = Vec::with_capacity(produced.len());
-    for (id, mut state, happiness) in produced {
+    for (id, mut state) in produced {
         execution.push(PhaseExecution {
             phase: TurnPhase::Taxation,
             settlement_id: id,
@@ -146,15 +139,18 @@ pub(super) fn run_turn(
         add_totals(&mut nation.stock_received, &collection.stock_received);
         add_totals(&mut nation.stock_lost, &collection.stock_lost);
         nation.settlements.insert(id, collection.report);
-        taxed.push((id, state, happiness));
+        taxed.push((id, state));
     }
 
     let mut settlements = BTreeMap::new();
-    for (id, state, happiness) in taxed {
+    for (id, state) in taxed {
         execution.push(PhaseExecution {
             phase: TurnPhase::EconomicUpdates,
             settlement_id: id,
         });
+        let happiness = world
+            .settlement_happiness(id)
+            .expect("registered settlement");
         let (settlement, mut environment) = world
             .settlement_turn_parts(id, finder)
             .expect("registered settlement");

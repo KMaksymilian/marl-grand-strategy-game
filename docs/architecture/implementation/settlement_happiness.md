@@ -1,22 +1,23 @@
 # Settlement happiness, demographics and income
 
 [settlement_happiness.toml](../../../settlement_happiness.toml) defines the base
-score, happiness bands, conquest and capital loss effects and gold income. The world supplies the owner's base tax rate, war weariness, conquest
-and capital-loss timers, active decrees and completed monument effects.
-Happiness is clamped to 0–100. The floored score selects the band. Consumption
-fulfilment remains a separate report of how much of the requested stock was used.
+score, needs weight, happiness bands, conquest and capital loss effects, and
+gold income. The population allocation supplies the same fulfilment fraction to
+the consumption report and to happiness. At the default weight of 80, half
+fulfilment is neutral, complete fulfilment adds 40 points, and zero fulfilment
+subtracts 40. Before the first allocation the adjustment is neutral.
 
-The turn uses one happiness snapshot before production. Below 30, the
-production yield is multiplied by 0.8 through the shared modifier pipeline.
-The penalty applies after input allocation. Population changes use the opening
-headcount and take effect at the end of the turn. The happiness band determines
-whether the population grows, emigrates or stays level. Fractions of a person
-are rounded down.
+The owner's tax rate, war weariness, conquest and capital loss, decrees and
+completed monuments also apply. The rules are installed once during setup.
+The final score is clamped to 0–100. Its whole part selects the demographic
+band. Population changes use the opening headcount and take effect at the end
+of the turn. Fractions of a person are rounded down. Production uses its
+staffing, recipe, resources and site modifiers.
 
 Gold income uses the opening population and unrounded, clamped happiness.
 The final amount is floored once. A population of 1,000 at happiness 50 earns
-1,000 gold, all of which is credited to the treasury. The national production
-tax is a separate operation.
+1,000 gold. Gold is credited up to the settlement's balance limit, and the
+report records both gross income and the amount actually credited.
 
 Settlements expose current happiness and the last turn's demographic and
 income report. The nation's decree slots use the mean current happiness of its

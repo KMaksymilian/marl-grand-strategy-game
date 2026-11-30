@@ -33,7 +33,6 @@ impl Building {
         granted: Option<&HashMap<ResourceType, u32>>,
         site: SiteEvaluation,
         modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
-        turn_modifier: Option<&ProductionModifier>,
     ) -> ProductionResult {
         let mut material_grants = granted.cloned().unwrap_or_default();
 
@@ -51,7 +50,7 @@ impl Building {
                 material_grants,
                 self.current_workers,
                 self.definition.max_workers(),
-                self.production_yield(site, modifier_strategies, turn_modifier),
+                self.production_yield(site, modifier_strategies),
             ),
             None => ProductionResult {
                 produced: HashMap::new(),
@@ -64,7 +63,6 @@ impl Building {
         &self,
         site: SiteEvaluation,
         modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
-        turn_modifier: Option<&ProductionModifier>,
     ) -> ProductionYield {
         let context = ProductionModifierContext {
             building: self,
@@ -77,8 +75,7 @@ impl Building {
             site_modifier.into_iter().chain(
                 modifier_strategies
                     .iter()
-                    .filter_map(|strategy| strategy.modifier(&context))
-                    .chain(turn_modifier.cloned()),
+                    .filter_map(|strategy| strategy.modifier(&context)),
             ),
         )
     }

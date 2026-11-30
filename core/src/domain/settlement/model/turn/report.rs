@@ -164,7 +164,6 @@ pub struct TurnReport {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HappinessTurnReport {
     pub score: f64,
-    pub production_loss_basis_points: u32,
     pub demographics: crate::domain::settlement::happiness::DemographicOutcome,
     pub gold_income: u64,
     pub gold_credited: u64,

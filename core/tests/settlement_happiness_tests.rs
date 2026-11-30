@@ -10,10 +10,11 @@ use simulation_core::ids::{BuildingId, NationId, SettlementId};
 use simulation_core::nation::decree::DecreeId;
 use simulation_core::settlement::happiness::HappinessRules;
 use simulation_core::settlement::projects::ProjectCost;
-use simulation_core::settlement::{NeedRegistry, Settlement};
+use simulation_core::settlement::{NeedRegistry, NeedTier, Settlement};
 use simulation_core::simulation::{NationAction, NationDecision, Simulation};
 use simulation_core::world::pathfinding::path_finder::PathFinder;
-use simulation_core::world::{Map, Position, Province, World, terrain::area::Area};
+use simulation_core::world::{Map, Position, Province, World, WorldError, terrain::area::Area};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const CAPITAL: SettlementId = SettlementId(1);
@@ -42,7 +43,7 @@ fn world(settlement: Settlement) -> World {
         [10, 20, 30].into_iter().map(Province::new).collect(),
     );
     world.add_settlement(10, settlement).unwrap();
-    world.set_happiness_rules(rules());
+    world.set_happiness_rules(rules()).unwrap();
     world
 }
 
@@ -57,7 +58,7 @@ fn queue_nation_action(simulation: &mut Simulation, action: NationAction) {
 }
 
 #[test]
-fn gold_at_neutral_happiness_uses_opening_population_when_products_are_missing() {
+fn unmet_needs_lower_happiness_and_income_uses_opening_population() {
     let mut settlement = Settlement::new(CAPITAL, 1_000_000, 1_000, needs());
     settlement.deposit_gold(u32::MAX);
     let world = world(settlement);
@@ -68,15 +69,16 @@ fn gold_at_neutral_happiness_uses_opening_population_when_products_are_missing()
     let happiness = settlement.happiness.as_ref().unwrap();
 
     assert_eq!(settlement.consumption.satisfaction_percent, 0.0);
-    assert_eq!(happiness.score, 50.0);
-    assert_eq!(happiness.gold_income, 1_000);
-    assert_eq!(happiness.gold_credited, 1_000);
+    assert_eq!(happiness.score, 10.0);
+    assert_eq!(happiness.gold_income, 200);
+    assert_eq!(happiness.gold_credited, 200);
     assert_eq!(happiness.demographics.opening_population, 1_000);
-    assert_eq!(happiness.demographics.closing_population, 1_000);
-    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 1_000);
+    assert_eq!(happiness.demographics.closing_population, 980);
+    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 980);
+    assert_eq!(score(simulation.world(), CAPITAL), 10.0);
     assert_eq!(
         simulation.settlement(CAPITAL).unwrap().gold(),
-        u64::from(u32::MAX) + 1_000
+        u64::from(u32::MAX) + 200
     );
     assert_eq!(
         simulation.world().nation(HOME_NATION).unwrap().treasury(),
@@ -85,32 +87,37 @@ fn gold_at_neutral_happiness_uses_opening_population_when_products_are_missing()
 }
 
 #[test]
-fn positive_happiness_band_grows_population_with_empty_stock() {
-    let settlement = Settlement::new(CAPITAL, 100_000, 200, needs());
+fn fulfilled_needs_raise_happiness_and_grow_population_in_the_same_turn() {
+    let mut settlement = Settlement::new(CAPITAL, 100_000, 200, needs());
+    for (resource, amount) in settlement.needs_per_turn() {
+        settlement.deposit(resource, amount);
+    }
     let mut simulation = Simulation::new(world(settlement)).unwrap();
     queue_nation_action(&mut simulation, NationAction::SetTaxRate { rate: 0.05 });
     let turn = simulation.step().unwrap();
     let report = &turn.settlements[&CAPITAL];
     let happiness = report.happiness.as_ref().unwrap();
 
-    assert_eq!(report.consumption.satisfaction_percent, 0.0);
-    assert_eq!(happiness.score, 55.0);
-    assert_eq!(happiness.demographics.grew, 2);
-    assert_eq!(happiness.demographics.closing_population, 202);
-    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 202);
+    assert_eq!(report.consumption.satisfaction_percent, 1.0);
+    assert_eq!(happiness.score, 95.0);
+    assert_eq!(happiness.demographics.grew, 4);
+    assert_eq!(happiness.demographics.closing_population, 204);
+    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 204);
     assert!(report.inventory.is_balanced());
 }
 
 #[test]
-fn production_loss_below_thirty_changes_yield_for_default_and_selected_recipes() {
+fn low_happiness_preserves_yield_for_default_and_selected_recipes() {
     for has_alternative in [false, true] {
-        for (weariness, expected_score, expected_loss, expected_output) in
-            [(20, 30.0, 0, 100), (21, 29.0, 2_000, 80)]
-        {
-            let mut settlement = Settlement::new(CAPITAL, 1_000, 25, Arc::default());
+        for (fish_stock, expected_score) in [(0, 10.0), (12, 48.4), (25, 90.0)] {
+            let needs = Arc::new(NeedRegistry::new(vec![NeedTier {
+                min_population: 1,
+                needs_per_capita: HashMap::from([(material("fish"), 1)]),
+            }]));
+            let mut settlement = Settlement::new(CAPITAL, 1_000, 25, needs);
             settlement.deposit(material("wood"), 100);
+            settlement.deposit(material("fish"), fish_stock);
             let mut world = world(settlement);
-            world.set_war_weariness(HOME_NATION, weariness).unwrap();
             let mut recipes = vec![ProductionRecipe {
                 id: "planks".into(),
                 inputs: vec![(material("wood"), 100)],
@@ -150,11 +157,7 @@ fn production_loss_below_thirty_changes_yield_for_default_and_selected_recipes()
             let happiness = report.happiness.as_ref().unwrap();
 
             assert_eq!(happiness.score, expected_score);
-            assert_eq!(happiness.production_loss_basis_points, expected_loss);
-            assert_eq!(
-                report.inventory.produced[&material("planks")],
-                expected_output
-            );
+            assert_eq!(report.inventory.produced[&material("planks")], 100);
             assert_eq!(report.inventory.production_consumed[&material("wood")], 100);
             assert!(report.inventory.is_balanced());
         }
@@ -175,12 +178,22 @@ fn conquest_cools_down_separately_from_the_nations_capital_loss() {
         .add_settlement(30, Settlement::new(RIVAL, 100, 1, Arc::default()))
         .unwrap();
     world.transfer_settlement(CAPITAL, RIVAL_NATION).unwrap();
+    let changed_rules =
+        HappinessRules::from_toml(&include_str!("../../settlement_happiness.toml").replace(
+            "conquest_recovery_per_turn = 5",
+            "conquest_recovery_per_turn = 10",
+        ))
+        .unwrap();
+    assert_eq!(
+        world.set_happiness_rules(changed_rules),
+        Err(WorldError::HappinessRulesLocked)
+    );
     assert_eq!(score(&world, CAPITAL), 30.0);
     assert_eq!(score(&world, NEIGHBOUR), 40.0);
     assert_eq!(score(&world, RIVAL), 50.0);
 
     let mut simulation = Simulation::new(world).unwrap();
-    for expected in [30.0, 35.0, 40.0, 45.0, 50.0] {
+    for expected in [70.0, 75.0, 80.0, 85.0, 90.0] {
         let turn = simulation.step().unwrap();
         assert_eq!(
             turn.settlements[&CAPITAL].happiness.as_ref().unwrap().score,
@@ -192,7 +205,7 @@ fn conquest_cools_down_separately_from_the_nations_capital_loss() {
                 .as_ref()
                 .unwrap()
                 .score,
-            40.0
+            80.0
         );
     }
 }
@@ -217,7 +230,7 @@ fn an_active_decree_adds_happiness_to_the_score_after_the_base_tax() {
             .as_ref()
             .unwrap()
             .score,
-        45.0
+        85.0
     );
     let active_turn = simulation.step().unwrap();
     assert_eq!(
@@ -226,6 +239,6 @@ fn an_active_decree_adds_happiness_to_the_score_after_the_base_tax() {
             .as_ref()
             .unwrap()
             .score,
-        60.0
+        100.0
     );
 }

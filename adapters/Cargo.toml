@@ -7,5 +7,7 @@ edition = "2024"
 simulation_core = { path = "../core" }
 macroquad = "0.4.15"
 rand = "0.10.2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
 
 [build-dependencies]

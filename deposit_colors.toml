@@ -1,0 +1,7 @@
+# Map colors are RGB components from 0 to 255, keyed by canonical resource ID.
+# Deposits without a color receive a deterministic color from their identifier.
+[colors]
+coal = [82, 82, 82]
+iron_ore = [255, 161, 0]
+copper_ore = [255, 109, 194]
+tin_ore = [102, 191, 255]

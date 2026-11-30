@@ -3,7 +3,9 @@ use simulation_core::{
     world::{Point, Position, World},
 };
 
-use crate::view::map::{map_camera::MapCamera, map_texture::MapTextureData};
+use crate::view::map::{
+    deposit_palette::DepositPalette, map_camera::MapCamera, map_texture::MapTextureData,
+};
 use macroquad::prelude::*;
 
 pub enum CameraType {
@@ -28,10 +30,15 @@ pub struct GameScreen {
     pub a_star_path: Vec<Point>,
     pub dijkstra_flood_path: Vec<Point>,
     pub deposits_visible: bool,
+    deposit_palette: DepositPalette,
 }
 
 impl GameScreen {
-    pub fn new(map_texture_data: MapTextureData, camera: MapCamera) -> GameScreen {
+    pub fn new(
+        map_texture_data: MapTextureData,
+        camera: MapCamera,
+        deposit_palette: DepositPalette,
+    ) -> GameScreen {
         GameScreen {
             map_texture_data,
             camera_type: CameraType::Geography,
@@ -41,6 +48,7 @@ impl GameScreen {
             a_star_path: Vec::new(),
             dijkstra_flood_path: Vec::new(),
             deposits_visible: true,
+            deposit_palette,
         }
     }
 
@@ -121,6 +129,12 @@ impl GameScreen {
             }
         }
 
+        let legend = if self.deposits_visible {
+            self.deposit_palette.legend(world)
+        } else {
+            Default::default()
+        };
+
         self.camera.begin();
 
         draw_texture(
@@ -132,13 +146,7 @@ impl GameScreen {
 
         if self.deposits_visible {
             for (position, resource) in world.map().deposits() {
-                let color = match resource.as_str() {
-                    "Coal" => DARKGRAY,
-                    "IronOre" => ORANGE,
-                    "CopperOre" => PINK,
-                    "TinOre" => SKYBLUE,
-                    _ => GOLD,
-                };
+                let color = legend[resource].color;
                 draw_rectangle(position.x as f32, position.y as f32, 1.0, 1.0, color);
             }
         }
@@ -162,7 +170,23 @@ impl GameScreen {
         self.camera.end();
 
         let layer = if self.deposits_visible { "on" } else { "off" };
-        draw_rectangle(8.0, 8.0, 440.0, 76.0, Color::new(0.0, 0.0, 0.0, 0.8));
+        let column_width = legend
+            .values()
+            .map(|entry| measure_text(entry.name, None, 18, 1.0).width + 32.0)
+            .fold(100.0, f32::max);
+        let panel_width = 440.0_f32
+            .max(column_width + 20.0)
+            .min((screen_width() - 16.0).max(1.0));
+        let columns = ((panel_width - 20.0) / column_width).floor().max(1.0) as usize;
+        let rows = legend.len().div_ceil(columns);
+        let cursor_info_y = 51.0 + rows as f32 * 22.0;
+        draw_rectangle(
+            8.0,
+            8.0,
+            panel_width,
+            cursor_info_y,
+            Color::new(0.0, 0.0, 0.0, 0.8),
+        );
         draw_text(
             format!("Ore deposits {layer}  [O]"),
             18.0,
@@ -170,20 +194,11 @@ impl GameScreen {
             20.0,
             WHITE,
         );
-        if self.deposits_visible {
-            for (index, (name, color)) in [
-                ("Coal", DARKGRAY),
-                ("Iron", ORANGE),
-                ("Copper", PINK),
-                ("Tin", SKYBLUE),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let x = 18.0 + index as f32 * 100.0;
-                draw_rectangle(x, 40.0, 10.0, 10.0, color);
-                draw_text(name, x + 16.0, 51.0, 18.0, WHITE);
-            }
+        for (index, entry) in legend.values().enumerate() {
+            let x = 18.0 + (index % columns) as f32 * column_width;
+            let y = 40.0 + (index / columns) as f32 * 22.0;
+            draw_rectangle(x, y, 10.0, 10.0, entry.color);
+            draw_text(entry.name, x + 16.0, y + 11.0, 18.0, WHITE);
         }
         if let Some(point) = self.cursor_tile(width, height) {
             let position = Position {
@@ -200,7 +215,7 @@ impl GameScreen {
                 draw_text(
                     format!("({}, {})  {shore}  {ore}", point.0, point.1),
                     18.0,
-                    73.0,
+                    cursor_info_y,
                     18.0,
                     WHITE,
                 );

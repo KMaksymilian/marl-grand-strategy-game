@@ -5,8 +5,8 @@ use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
 use crate::application::queries::observation::{
     BuildingObservation, BuildingTypeObservation, InventoryObservation, LastTurnObservation,
     NationPolicyObservation, ProjectObservation, ProjectTarget, RecipeObservation, ResourceAmounts,
-    SettlementObservation, TileObservation, TileState, TradeObservation, TradePartner,
-    WorkforceObservation,
+    SettlementObservation, StatModifierObservation, TileObservation, TileState, TradeObservation,
+    TradePartner, WorkforceObservation,
 };
 use crate::application::queries::observation::{KnownMarketObservation, KnownMarketOffer};
 use crate::domain::buildings::Building;
@@ -207,17 +207,31 @@ impl ObservationQuery<'_> {
                 construction_turns: definition.construction_cost().turn_cost,
                 required_deposit: definition.required_deposit(),
                 requires_coast: definition.requires_coast(),
+                requires_province_deposit: definition.requires_province_deposit(),
+                biome_efficiencies: definition.biome_efficiencies().cloned(),
                 recipes: definition
+                    .recipes()
+                    .iter()
+                    .map(|recipe| RecipeObservation {
+                        id: Some(recipe.id.clone()),
+                        inputs: recipe.inputs.iter().cloned().collect(),
+                        outputs: recipe.outputs.iter().cloned().collect(),
+                    })
+                    .collect(),
+                stat_modifiers: definition
                     .behaviors()
                     .iter()
                     .filter_map(|behavior| match behavior {
-                        BuildingBehavior::Production { inputs, outputs } => {
-                            Some(RecipeObservation {
-                                inputs: summed(inputs),
-                                outputs: summed(outputs),
-                            })
-                        }
-                        BuildingBehavior::StatModifier { .. } => None,
+                        BuildingBehavior::StatModifier {
+                            stat,
+                            base_amount,
+                            per_worker_amount,
+                        } => Some(StatModifierObservation {
+                            stat: *stat,
+                            base_amount: *base_amount,
+                            per_worker_amount: *per_worker_amount,
+                        }),
+                        BuildingBehavior::Production { .. } => None,
                     })
                     .collect(),
             })
@@ -241,14 +255,6 @@ fn positive<'a>(amounts: impl Iterator<Item = (&'a ResourceType, &'a u32)>) -> R
         .collect()
 }
 
-fn summed(entries: &[(ResourceType, u32)]) -> ResourceAmounts {
-    let mut totals = ResourceAmounts::new();
-    for (resource, amount) in entries {
-        *totals.entry(resource.clone()).or_default() += amount;
-    }
-    totals
-}
-
 fn building_observation(building: &Building) -> BuildingObservation {
     let max_workers = building.definition().max_workers();
     BuildingObservation {
@@ -259,6 +265,7 @@ fn building_observation(building: &Building) -> BuildingObservation {
         max_workers,
         requested_workers: building.requested_workers(),
         current_workers: building.current_workers(),
+        selected_recipe_id: building.selected_recipe_id().map(str::to_owned),
         location_productivity: building.location_productivity(),
     }
 }

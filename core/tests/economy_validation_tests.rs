@@ -22,7 +22,7 @@ fn test_finder() -> test_path::PathFinder {
 use simulation_core::buildings::Building;
 use simulation_core::buildings::catalog::BuildingCatalog;
 use simulation_core::buildings::definition::{
-    BuildingBehavior, BuildingDefinition, DefinitionError,
+    BuildingBehavior, BuildingDefinition, DefinitionError, ProductionRecipe,
 };
 use simulation_core::economy::storage_order::StorageOrderError;
 use simulation_core::economy::{ResourceCatalog, ResourceType};
@@ -41,7 +41,7 @@ fn definition(
         "Mill",
         1,
         1,
-        vec![BuildingBehavior::Production { inputs, outputs }],
+        vec![BuildingBehavior::production(inputs, outputs)],
         ProjectCost::default(),
     )
     .unwrap()
@@ -52,36 +52,61 @@ fn try_definition(behaviors: Vec<BuildingBehavior>) -> Result<BuildingDefinition
 }
 
 #[test]
-fn rejects_totals_across_duplicate_entries_and_recipes_at_creation() {
+fn validates_each_recipe_without_combining_alternatives() {
     assert_eq!(
-        try_definition(vec![
-            BuildingBehavior::Production {
-                inputs: vec![(material("wood"), u32::MAX)],
-                outputs: vec![]
-            },
-            BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1)],
-                outputs: vec![]
-            },
-        ])
+        try_definition(vec![BuildingBehavior::production(
+            vec![(material("wood"), u32::MAX), (material("wood"), 1)],
+            vec![(material("stone"), 1)],
+        )])
         .unwrap_err(),
         DefinitionError::InputOverflow(material("wood"))
     );
     assert_eq!(
-        try_definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("stone"), u32::MAX), (material("stone"), 1)],
-        }])
+        try_definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("stone"), u32::MAX), (material("stone"), 1)],
+        )])
         .unwrap_err(),
         DefinitionError::OutputOverflow(material("stone"))
     );
+    let recipe = |id: &str| ProductionRecipe {
+        id: id.into(),
+        inputs: vec![(material("wood"), u32::MAX)],
+        outputs: vec![(material("stone"), u32::MAX)],
+    };
     assert!(
         try_definition(vec![BuildingBehavior::Production {
-            inputs: vec![(material("wood"), u32::MAX)],
-            outputs: vec![(material("stone"), u32::MAX)],
+            recipes: vec![recipe("first"), recipe("second")],
         }])
         .is_ok()
     );
+    assert_eq!(
+        try_definition(vec![
+            BuildingBehavior::Production {
+                recipes: vec![recipe("first")],
+            },
+            BuildingBehavior::Production {
+                recipes: vec![recipe("second")],
+            },
+        ])
+        .unwrap_err(),
+        DefinitionError::InvalidProductionRecipes
+    );
+}
+
+#[test]
+fn rejects_empty_output_and_zero_recipe_quantities() {
+    for behavior in [
+        BuildingBehavior::production(vec![], vec![]),
+        BuildingBehavior::production(vec![(material("wood"), 0)], vec![(material("stone"), 1)]),
+        BuildingBehavior::production(vec![], vec![(material("stone"), 0)]),
+        BuildingBehavior::Production { recipes: vec![] },
+    ] {
+        assert_eq!(
+            try_definition(vec![behavior]).unwrap_err(),
+            DefinitionError::InvalidProductionRecipes
+        );
+    }
 }
 
 #[test]
@@ -90,10 +115,10 @@ fn rejected_replacement_cannot_change_catalog_or_existing_instances() {
     catalog.register(definition(vec![], vec![(material("grain"), 1)]));
     let blueprint = catalog.get_blueprint("mill").unwrap();
     let building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, blueprint.clone());
-    let replacement = try_definition(vec![BuildingBehavior::Production {
-        inputs: vec![],
-        outputs: vec![(material("grain"), u32::MAX), (material("grain"), 1)],
-    }]);
+    let replacement = try_definition(vec![BuildingBehavior::production(
+        vec![],
+        vec![(material("grain"), u32::MAX), (material("grain"), 1)],
+    )]);
     assert_eq!(
         replacement.unwrap_err(),
         DefinitionError::OutputOverflow(material("grain"))
@@ -138,10 +163,10 @@ fn invalid_efficiencies_do_not_change_existing_target() {
 
 #[test]
 fn blueprint_owns_its_recipe_and_exposes_only_shared_views() {
-    let mut behaviors = vec![BuildingBehavior::Production {
-        inputs: vec![(material("wood"), 1)],
-        outputs: vec![(material("stone"), 2)],
-    }];
+    let mut behaviors = vec![BuildingBehavior::production(
+        vec![(material("wood"), 1)],
+        vec![(material("stone"), 2)],
+    )];
     let definition = BuildingDefinition::new(
         "mill",
         "Mill",
@@ -208,18 +233,18 @@ fn rejects_invalid_staffing_and_labour_recipes_at_creation() {
         DefinitionError::TooManyWorkers
     );
     assert_eq!(
-        try_definition(vec![BuildingBehavior::Production {
-            inputs: vec![(ResourceType::Labour, 1)],
-            outputs: vec![],
-        }])
+        try_definition(vec![BuildingBehavior::production(
+            vec![(ResourceType::Labour, 1)],
+            vec![(material("stone"), 1)]
+        )])
         .unwrap_err(),
         DefinitionError::LabourInRecipe
     );
     assert_eq!(
-        try_definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(ResourceType::Labour, 1)],
-        }])
+        try_definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(ResourceType::Labour, 1)]
+        )])
         .unwrap_err(),
         DefinitionError::LabourInRecipe
     );

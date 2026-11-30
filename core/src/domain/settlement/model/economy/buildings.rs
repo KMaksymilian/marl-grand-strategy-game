@@ -18,6 +18,12 @@ pub struct BuildingManager {
     production_modifier_strategies: Vec<Box<dyn ProductionModifierStrategy>>,
 }
 
+#[derive(Default)]
+pub(crate) struct BuildingRequests {
+    pub demands: Vec<DemandRequest>,
+    pub sites: HashMap<BuildingId, SiteEvaluation>,
+}
+
 impl BuildingManager {
     pub fn new() -> Self {
         Self {
@@ -132,26 +138,26 @@ impl BuildingManager {
         }
     }
 
-    pub fn generate_requests(
+    pub(crate) fn generate_requests(
         &self,
         evaluate_site: impl Fn(&Building) -> Option<SiteEvaluation>,
-    ) -> (Vec<DemandRequest>, HashMap<BuildingId, SiteEvaluation>) {
-        let mut requests = Vec::new();
-        let mut sites = HashMap::new();
+    ) -> BuildingRequests {
+        let mut plan = BuildingRequests::default();
         for building in &self.buildings {
-            if let Some(site) = evaluate_site(building) {
-                let demand = building.calculate_demand();
-                if !demand.is_empty() {
-                    let id = building.instance_id();
-                    sites.insert(id, site);
-                    requests.push(DemandRequest {
-                        recipient: AllocationRecipient::Building(id),
-                        demand,
-                    });
-                }
+            let Some(site) = evaluate_site(building) else {
+                continue;
+            };
+            let id = building.instance_id();
+            let demand = building.calculate_demand();
+            if !demand.is_empty() {
+                plan.sites.insert(id, site);
+                plan.demands.push(DemandRequest {
+                    recipient: AllocationRecipient::Building(id),
+                    demand,
+                });
             }
         }
-        (requests, sites)
+        plan
     }
 
     pub fn process_allocations(
@@ -163,13 +169,13 @@ impl BuildingManager {
         let mut all_returned = HashMap::new();
 
         for building in self.buildings.iter_mut() {
-            let grants = allocations.get(&AllocationRecipient::Building(building.instance_id()));
-            let site = sites
-                .get(&building.instance_id())
-                .copied()
-                .unwrap_or_default();
-            let update_result =
-                building.produce_from_grants(grants, site, &self.production_modifier_strategies);
+            let id = building.instance_id();
+            let grants = allocations.get(&AllocationRecipient::Building(id));
+            let update_result = building.produce_from_grants(
+                grants,
+                sites.get(&id).copied().unwrap_or_default(),
+                &self.production_modifier_strategies,
+            );
 
             for (res, amount) in update_result.produced {
                 let total = all_produced.entry(res).or_insert(0_u64);
@@ -358,10 +364,10 @@ mod tests {
             .unwrap();
 
         // Building 2 wants 10 Labour + 10 Wood (via Production behavior).
-        let prod_behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let prod_behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
         let def2 = create_test_definition("lumber", 10, vec![prod_behavior]);
         manager
             .construct_building(
@@ -371,7 +377,9 @@ mod tests {
             .unwrap();
 
         // Act
-        let (requests, _) = manager.generate_requests(|_| Some(SiteEvaluation::default()));
+        let requests = manager
+            .generate_requests(|_| Some(SiteEvaluation::default()))
+            .demands;
 
         // Assert
         assert_eq!(
@@ -402,10 +410,10 @@ mod tests {
         // Arrange
         let mut manager = BuildingManager::new();
 
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
 
         let def = create_test_definition("stone_maker", 10, vec![behavior]);
 

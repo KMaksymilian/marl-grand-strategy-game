@@ -30,10 +30,10 @@ fn definition() -> Arc<BuildingDefinition> {
             "Farm",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1)],
-                outputs: vec![(material("grain"), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 1)],
+                vec![(material("grain"), 2)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),
@@ -82,10 +82,10 @@ fn world_with_catalog(order: &[u32], cost: ProjectCost) -> World {
             "Farm",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1)],
-                outputs: vec![(material("grain"), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 1)],
+                vec![(material("grain"), 2)],
+            )],
             cost,
         )
         .unwrap(),
@@ -584,10 +584,10 @@ fn an_upgrade_changes_output_only_after_the_turn_in_which_it_completes() {
             "Big farm",
             2,
             original.max_workers(),
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1)],
-                outputs: vec![(material("grain"), 4)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 1)],
+                vec![(material("grain"), 4)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),

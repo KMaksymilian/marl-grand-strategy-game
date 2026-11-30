@@ -112,10 +112,10 @@ fn workshop() -> Arc<BuildingDefinition> {
             "Workshop",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 2)],
-                outputs: vec![(material("stone"), 10)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 2)],
+                vec![(material("stone"), 10)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),

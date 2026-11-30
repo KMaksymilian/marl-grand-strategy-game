@@ -55,10 +55,10 @@ fn scenario(
         "Workshop",
         2,
         4,
-        vec![BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 4), (material("stone"), 4)],
-            outputs: vec![(material("planks"), base_output)],
-        }],
+        vec![BuildingBehavior::production(
+            vec![(material("wood"), 4), (material("stone"), 4)],
+            vec![(material("planks"), base_output)],
+        )],
         ProjectCost::default(),
     )
     .unwrap();

@@ -65,7 +65,9 @@ Allocation is proportional by demand, with largest remainders distributing whole
 units. Equal remainders use fixed recipient order: population, building IDs, then
 project IDs.
 
-Buildings run recipes in definition order against remaining material grants.
+Buildings run the selected recipe against their material grants. If several
+recipes are available, the agent must select one explicitly; shortages do not
+trigger automatic switching.
 Inputs round up and outputs round down using exact execution fractions. Unused
 grants return at turn end and are not reallocated within that turn.
 

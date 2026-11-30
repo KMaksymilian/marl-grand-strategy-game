@@ -72,8 +72,9 @@ stateDiagram-v2
 
 ## Production and upgrades
 
-`Production` behaviors execute recipes; `StatModifier` behaviors are currently
-stored.
+`Production` behaviors own named recipes and execute only the selected recipe;
+`StatModifier` behaviors describe typed stat changes. A blueprint can combine
+these behaviors using the same `behaviors` list, configured in `buildings.toml`.
 Upgrades preserve position, instance ID and the existing structural slot. They finish after production, so new recipes apply in a later turn.
 
 Details: [productivity formulas and configuration](../implementation/building_productivity.md),

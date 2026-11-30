@@ -96,6 +96,9 @@ impl Building {
 
     pub fn set_active(&mut self, active: bool) {
         self.is_active = active;
+        if !active {
+            self.current_workers = 0;
+        }
     }
 
     /// Staff requested at a given load; the same rounding as the turn's labour demand.

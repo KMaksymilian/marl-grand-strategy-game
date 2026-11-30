@@ -1,4 +1,5 @@
 use crate::domain::buildings::effects::StatType;
+use crate::domain::buildings::passive::PassiveBuildingRules;
 use crate::domain::economy::ResourceType;
 use crate::domain::economy::cost::ProjectCost;
 use crate::domain::spatial::site::SiteRequirements;
@@ -26,6 +27,21 @@ pub enum BuildingBehavior {
 }
 
 impl BuildingBehavior {
+    /// A completed building contributes its base modifier and its staffed amount.
+    pub fn stat_modifier(&self, workers: u32) -> Option<(StatType, u32)> {
+        match self {
+            Self::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            } => Some((
+                *stat,
+                base_amount.saturating_add(per_worker_amount.saturating_mul(workers)),
+            )),
+            Self::Production { .. } => None,
+        }
+    }
+
     /// Creates a single-recipe production behavior using the default recipe ID.
     pub fn production(inputs: Vec<(ResourceType, u32)>, outputs: Vec<(ResourceType, u32)>) -> Self {
         Self::Production {
@@ -54,6 +70,7 @@ pub struct BuildingDefinition {
     behaviors: Vec<BuildingBehavior>,
     construction_cost: ProjectCost,
     site_requirements: SiteRequirements,
+    passive_rules: PassiveBuildingRules,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,6 +118,7 @@ impl BuildingDefinition {
             behaviors,
             construction_cost,
             site_requirements: SiteRequirements::default(),
+            passive_rules: PassiveBuildingRules::default(),
         };
         definition.validate()?;
         Ok(definition)
@@ -214,6 +232,15 @@ impl BuildingDefinition {
 
     pub fn site_requirements(&self) -> &SiteRequirements {
         &self.site_requirements
+    }
+
+    pub fn with_passive_rules(mut self, rules: PassiveBuildingRules) -> Self {
+        self.passive_rules = rules;
+        self
+    }
+
+    pub fn passive_rules(&self) -> &PassiveBuildingRules {
+        &self.passive_rules
     }
 
     fn validate(&mut self) -> Result<(), DefinitionError> {

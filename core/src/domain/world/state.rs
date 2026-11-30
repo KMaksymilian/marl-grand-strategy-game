@@ -6,6 +6,7 @@ mod diplomacy;
 mod inspection;
 mod map_commands;
 mod nations;
+mod passive_buildings;
 mod resource_sites;
 mod site_facts;
 mod taxation;
@@ -43,6 +44,7 @@ pub enum WorldError {
     SettlementNotEmpty(SettlementId),
     SettlementResourceCatalogMismatch(SettlementId),
     UnknownPopulationMaterial(ResourceType),
+    InvalidStartingMaterial(ResourceType),
     MissingProvince(usize),
     ProvinceOccupied {
         province_id: usize,
@@ -123,6 +125,7 @@ pub struct World {
     province_settlements: HashMap<usize, SettlementId>,
     /// Building types agents may construct or upgrade to.
     building_catalog: BuildingCatalog,
+    base_trade_limits: Option<crate::domain::buildings::passive::TradeLimitBonuses>,
     resource_catalog: Arc<ResourceCatalog>,
     /// Unit types and military rules (`units.toml`).
     unit_catalog: Arc<UnitCatalog>,
@@ -226,6 +229,33 @@ impl World {
             .iter()
             .find(|province| province.id == id)
             .ok_or(WorldError::MissingProvince(id))
+    }
+
+    /// Found a settlement using the configured population, capacity and supplies.
+    pub fn found_settlement(
+        &mut self,
+        province_id: usize,
+        capital: Option<Position>,
+        start: &crate::domain::settlement::start::SettlementStart,
+    ) -> Result<SettlementId, WorldError> {
+        let id = self
+            .settlements
+            .next_id()
+            .ok_or(WorldError::SettlementIdExhausted)?;
+        let mut settlement = Settlement::with_resource_catalog(
+            id,
+            start.capacity,
+            start.population,
+            Arc::clone(&start.needs),
+            self.resource_catalog(),
+        );
+        for (resource, &units) in &start.stock {
+            if settlement.deposit(resource.clone(), units).rejected > 0 {
+                return Err(WorldError::InvalidStartingMaterial(resource.clone()));
+            }
+        }
+        self.register_settlement(province_id, capital, settlement, None)?;
+        Ok(id)
     }
 
     /// Initializes and registers an empty settlement with an unused ID.
@@ -332,6 +362,7 @@ impl World {
             settlements: SettlementRegistry::default(),
             province_settlements: HashMap::new(),
             building_catalog: BuildingCatalog::default(),
+            base_trade_limits: None,
             resource_catalog,
             unit_catalog: Arc::new(UnitCatalog::standard().clone()),
             province_graph,
@@ -426,6 +457,9 @@ impl World {
                 .ok_or(WorldError::NoCapitalSite(province_id))?,
         };
         settlement.assign_capital(capital);
+        if self.base_trade_limits.is_some() {
+            settlement.set_base_trade_limits(self.base_trade_limits);
+        }
         self.settlements
             .register(settlement)
             .map_err(WorldError::DuplicateSettlement)?;

@@ -22,9 +22,10 @@ pub struct SettlementDecision {
 | `SettlementAction` | Parameters | Meaning and constraints |
 | --- | --- | --- |
 | `Construct` | `building_type`, `position` | Build a catalog building on an empty land tile of the own province. The simulation assigns the `ProjectId`; the cost comes from the catalog. |
-| `Upgrade` | `building_id`, `building_type` | Replace an own building's definition with another catalog building. No upgrade paths are enforced yet. |
+| `Upgrade` | `building_id`, `building_type` | Replace an own building's definition with another catalog building. Configured upgrade paths and placement caps are enforced. |
 | `CancelProject` | `project_id` | Stop an own active project; no refund. |
 | `SetBuildingWorkers` | `building_id`, `workers` | Requested staff in `0..=max_workers`. Zero switches the building off; recipe inputs scale with the staff. |
+| `Demolish` | `building_id` | Remove an owned completed building and its effects without a refund. |
 | `SetBuildingRecipe` | `building_id`, `recipe_id` | Select a named recipe from the owned building's blueprint before its next production. The setting persists until the agent explicitly selects another recipe or the building is upgraded. |
 | `SetStorageOrder` | `order` | Every material exactly once, no `Labour`. |
 | `PublishMarketOffers` | `offers` | Replace all market offers. Offers persist until replaced or cleared. |
@@ -118,6 +119,7 @@ Effects such as new staff apply to the same turn's allocation.
 | `Upgrade` | `queue_upgrade` with catalog definition and cost | `ProjectQueued { project_id }` |
 | `CancelProject` | `cancel_project`; releases a site or upgrade lock | `ProjectCanceled { project_id }` |
 | `SetBuildingWorkers` | `set_building_staff`: activates the building and sets the exact load | `WorkersSet { building_id, workers }` |
+| `Demolish` | `demolish_building`: frees the site and removes passive effects | `BuildingDemolished { building_id }` |
 | `SetBuildingRecipe` | `set_building_recipe` | `BuildingRecipeSet { building_id, recipe_id }` |
 | `SetStorageOrder` | `set_storage_order` | `StorageOrderSet` |
 | `PublishMarketOffers` | `publish_trade_offers` | `MarketOffersPublished` |
@@ -142,8 +144,8 @@ The handler reports the effect after the command succeeds.
 ## Design notes and open questions
 
 - **Market before population (intended).** Market and caravan reservations take
-  goods from the warehouse before population and building allocation. Offering all
-  food can starve the settlement in that turn; that is the agent's choice.
+  goods from the warehouse before population and building allocation. Reserving
+  a product the population needs can leave that need partially fulfilled.
 - **Workers versus project labour (open).** `InsufficientWorkers` and the mask
   compare building staff with the population only. A project whose catalog cost
   includes `Labour` competes for the same labour in allocation, so a building can

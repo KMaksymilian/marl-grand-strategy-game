@@ -60,6 +60,7 @@ impl ObservationQuery<'_> {
             province_id,
             population: settlement.population(),
             gold: settlement.gold(),
+            passive_building_effects: settlement.passive_building_effects(),
             inventory: InventoryObservation {
                 capacity: settlement.inventory().capacity(),
                 stored: materials(settlement.inventory()),
@@ -83,6 +84,7 @@ impl ObservationQuery<'_> {
             projects: projects(settlement),
             next_project_id: settlement.next_project_id(),
             trade: TradeObservation {
+                limits: settlement.trade_limits(),
                 market_offers: market_offers(settlement),
                 known_markets: settlement.known_markets().map(known_market).collect(),
                 caravans_in_transit: self
@@ -104,7 +106,7 @@ impl ObservationQuery<'_> {
     }
 
     /// The owner's policy: a settlement sees its nation's policy and adapts to
-    /// it (§5.3). None only for an unknown settlement.
+    /// it (Â§5.3). None only for an unknown settlement.
     fn nation_policy(&self, settlement_id: SettlementId) -> Option<NationPolicyObservation> {
         let nation = self
             .world
@@ -209,6 +211,8 @@ impl ObservationQuery<'_> {
                 requires_coast: definition.requires_coast(),
                 requires_province_deposit: definition.requires_province_deposit(),
                 biome_efficiencies: definition.biome_efficiencies().cloned(),
+                passive_rules: (definition.passive_rules() != &Default::default())
+                    .then(|| definition.passive_rules().clone()),
                 recipes: definition
                     .recipes()
                     .iter()
@@ -300,9 +304,8 @@ fn projects(settlement: &Settlement) -> Vec<ProjectObservation> {
 }
 
 fn market_offers(settlement: &Settlement) -> Vec<OfferSpec> {
-    let mut offers: Vec<_> = settlement
-        .market_offers()
-        .iter()
+    settlement
+        .market_offers_in_priority_order()
         .map(|(resource, offer)| match offer {
             TradeOffer::Sell(sell) => OfferSpec {
                 resource: resource.clone(),
@@ -317,9 +320,7 @@ fn market_offers(settlement: &Settlement) -> Vec<OfferSpec> {
                 price_per_unit: buy.get_maximum_price_per_unit(),
             },
         })
-        .collect();
-    offers.sort_by(|a, b| a.resource.cmp(&b.resource));
-    offers
+        .collect()
 }
 
 fn known_market(snapshot: &InformationSnapshot) -> KnownMarketObservation {

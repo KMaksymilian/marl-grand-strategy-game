@@ -9,6 +9,9 @@
 //! caravans supply dated foreign-market snapshots.
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
 use crate::domain::buildings::effects::StatType;
+use crate::domain::buildings::passive::{
+    PassiveBuildingEffects, PassiveBuildingRules, TradeLimitBonuses,
+};
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
 use crate::domain::nation::decree::DecreeId;
@@ -31,6 +34,8 @@ pub struct SettlementObservation {
     pub population: u32,
     pub gold: u64,
     pub inventory: InventoryObservation,
+    #[serde(default)]
+    pub passive_building_effects: PassiveBuildingEffects,
     pub workforce: WorkforceObservation,
     /// Materials the population requests every turn at its current size.
     pub needs_per_turn: ResourceAmounts,
@@ -49,7 +54,7 @@ pub struct SettlementObservation {
     pub trade_partners: Vec<TradePartner>,
     /// Building types available for construction and upgrades, ascending ID.
     pub building_types: Vec<BuildingTypeObservation>,
-    /// Policy of the owning nation; every settlement belongs to one (§5.3).
+    /// Policy of the owning nation; every settlement belongs to one (Â§5.3).
     pub nation: NationPolicyObservation,
 }
 
@@ -131,6 +136,8 @@ pub enum ProjectTarget {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradeObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<TradeLimitBonuses>,
     /// Published market offers, ascending resource.
     pub market_offers: Vec<OfferSpec>,
     /// Latest delivered snapshot per foreign market, ascending market settlement ID.
@@ -163,7 +170,7 @@ pub struct KnownMarketOffer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LastTurnObservation {
-    /// Share of the population's needs met, in percent.
+    /// Share of the population's needs met, from 0.0 to 1.0.
     pub satisfaction_percent: f32,
     pub missing_needs: Vec<ResourceType>,
     pub produced: ResourceTotals,
@@ -186,7 +193,7 @@ pub struct LastTurnObservation {
     pub unfunded_caravan_orders: usize,
     pub completed_projects: Vec<ProjectId>,
     pub failed_projects: Vec<ProjectId>,
-    /// Materials the owning nation took from last turn's production (§6).
+    /// Materials the owning nation took from last turn's production (Â§6).
     pub production_tax: ResourceTotals,
 }
 
@@ -232,7 +239,7 @@ pub struct TradePartner {
     pub trade_allowed: bool,
 }
 
-/// The owning nation's policy as seen by one of its settlements (§5.3).
+/// The owning nation's policy as seen by one of its settlements (Â§5.3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NationPolicyObservation {
@@ -265,6 +272,8 @@ pub struct BuildingTypeObservation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biome_efficiencies:
         Option<std::collections::BTreeMap<crate::domain::world::terrain::biome::Biome, u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passive_rules: Option<PassiveBuildingRules>,
     /// Quantities per fully staffed turn.
     pub recipes: Vec<RecipeObservation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

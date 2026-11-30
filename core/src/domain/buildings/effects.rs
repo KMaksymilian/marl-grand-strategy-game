@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 pub enum StatType {
     HousingCapacity,
     InventoryCapacity,
-    TradeCapacity,
-    // work in progress
+    CaravanSlots,
+    OfferSlots,
+    CaravanCargo,
+    OpenOfferUnits,
+    Happiness,
+    DefenseBasisPoints,
 }

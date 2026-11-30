@@ -1,6 +1,7 @@
 //! Treasury, market offers and caravan orders.
 use super::super::Settlement;
-use super::super::trading::CaravanOrder;
+use super::super::trading::{CaravanOrder, MarketOffers};
+use crate::domain::buildings::passive::TradeLimitBonuses;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::{NationId, SettlementId};
 use crate::domain::intelligence::{Information, InformationSnapshot};
@@ -23,7 +24,10 @@ pub enum TradeCommandError {
         nation_id: NationId,
     },
     EmptyOrder,
+    DuplicateOffer(ResourceType),
     UnknownMaterial(ResourceType),
+    MarketCapacityExceeded,
+    CaravanCapacityExceeded,
     ZeroUnits(ResourceType),
     NothingToCarry,
     InsufficientStock {
@@ -35,6 +39,30 @@ pub enum TradeCommandError {
         requested: u64,
         available: u64,
     },
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct CaravanUsage {
+    pub slots: u32,
+    pub units: u64,
+}
+
+impl CaravanUsage {
+    pub fn add(&mut self, units: u64) {
+        self.slots = self.slots.saturating_add(1);
+        self.units = self.units.saturating_add(units);
+    }
+
+    pub fn fits(self, limits: TradeLimitBonuses) -> bool {
+        self.slots <= limits.caravan_slots && self.units <= u64::from(limits.caravan_cargo)
+    }
+}
+
+pub(crate) fn offer_units(offers: &HashMap<ResourceType, TradeOffer>) -> u64 {
+    offers
+        .values()
+        .map(|offer| u64::from(offer.remaining_units()))
+        .sum()
 }
 
 impl TradeCommandError {
@@ -57,19 +85,49 @@ impl TradeCommandError {
 }
 
 impl Settlement {
+    pub fn set_base_trade_limits(&mut self, limits: Option<TradeLimitBonuses>) {
+        self.trade.base_limits = limits;
+    }
+
+    pub fn trade_limits(&self) -> Option<TradeLimitBonuses> {
+        self.trade
+            .base_limits
+            .map(|base| base.saturating_add(self.trade_limit_bonuses()))
+    }
+
+    fn queued_caravan_usage(&self, mut usage: CaravanUsage) -> CaravanUsage {
+        for order in &self.trade.orders {
+            usage.add(offer_units(&order.offers));
+        }
+        for departure in &self.trade.dispatched {
+            usage.add(offer_units(departure.book.offers()));
+        }
+        usage
+    }
+
+    pub(in crate::domain::settlement) fn fundable_market_offers(
+        &self,
+    ) -> HashMap<ResourceType, TradeOffer> {
+        self.trade.market_offers.fundable(self.trade_limits())
+    }
+
     pub fn deposit_gold(&mut self, amount: u32) {
         self.gold_inventory.add(u64::from(amount));
     }
 
     /// Replaces the market offers. They stay published until replaced and are
-    /// funded again, in full, at the start of every turn.
+    /// funded within current trade limits and available stock at the start of each turn.
     pub fn publish_trade_offers(
         &mut self,
-        offers: HashMap<ResourceType, TradeOffer>,
+        offers: Vec<(ResourceType, TradeOffer)>,
     ) -> Result<(), TradeCommandError> {
-        self.validate_offers(&offers)?;
+        let mut offers = MarketOffers::new(offers)?;
+        self.validate_offers(offers.as_map())?;
+        if !offers.fits(self.trade_limits()) {
+            return Err(TradeCommandError::MarketCapacityExceeded);
+        }
         if !self.trade.orders.is_empty() {
-            let (goods, gold) = TradeBook::funding_demand(&offers);
+            let (goods, gold) = TradeBook::funding_demand(offers.as_map());
             let escrowed: std::collections::HashSet<_> = self
                 .trade
                 .escrowed_goods()
@@ -92,20 +150,21 @@ impl Settlement {
                 });
             }
         }
-        self.trade.market_offers = Self::without_progress(offers);
+        offers.reset_progress();
+        self.trade.market_offers = offers;
         Ok(())
     }
 
     pub fn clear_trade_offers(&mut self) {
-        self.trade.market_offers.clear();
+        self.trade.market_offers = MarketOffers::default();
     }
 
-    /// Funds a caravan immediately from stock and gold left after the published market.
-    /// Use the world-level command to require a registered receiver.
-    pub fn order_caravan(
+    /// Reserves a caravan using active usage supplied by the world.
+    pub(crate) fn order_caravan_with_usage(
         &mut self,
         receiver_id: SettlementId,
         offers: HashMap<ResourceType, TradeOffer>,
+        active_usage: CaravanUsage,
     ) -> Result<(), TradeCommandError> {
         if receiver_id == self.id {
             return Err(TradeCommandError::TradeWithSelf);
@@ -118,7 +177,15 @@ impl Settlement {
         if goods.is_empty() && gold == 0 {
             return Err(TradeCommandError::NothingToCarry);
         }
-        let (market_goods, market_gold) = TradeBook::funding_demand(&self.trade.market_offers);
+        let mut usage = self.queued_caravan_usage(active_usage);
+        usage.add(offer_units(&offers));
+        if self
+            .trade_limits()
+            .is_some_and(|limits| !usage.fits(limits))
+        {
+            return Err(TradeCommandError::CaravanCapacityExceeded);
+        }
+        let (market_goods, market_gold) = TradeBook::funding_demand(&self.fundable_market_offers());
         for (resource, &requested) in &goods {
             let available = self
                 .inventory_manager
@@ -228,7 +295,14 @@ impl Settlement {
     }
 
     pub fn market_offers(&self) -> &HashMap<ResourceType, TradeOffer> {
-        &self.trade.market_offers
+        self.trade.market_offers.as_map()
+    }
+
+    /// Published market offers in descending capacity priority.
+    pub fn market_offers_in_priority_order(
+        &self,
+    ) -> impl Iterator<Item = (&ResourceType, &TradeOffer)> {
+        self.trade.market_offers.iter()
     }
 
     /// Funded market state; empty between turns because it is drained every turn.

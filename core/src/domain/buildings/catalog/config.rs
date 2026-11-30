@@ -3,7 +3,10 @@ use crate::domain::buildings::definition::{
     BuildingBehavior, BuildingDefinition, ProductionRecipe, valid_identifier,
 };
 use crate::domain::buildings::effects::StatType;
-use crate::domain::economy::{ResourceCatalog, ResourceType, cost::ProjectCost};
+use crate::domain::buildings::passive::{BuildingUpgradeRule, PassiveBuildingRules};
+use crate::domain::economy::{
+    ResourceCatalog, ResourceType, cost::ProjectCost, material_units_from_display,
+};
 use crate::domain::spatial::site::{RawCondition, SiteFactKind, SiteRequirements};
 use crate::domain::world::terrain::biome::Biome;
 use serde::Deserialize;
@@ -56,6 +59,8 @@ struct RawBuilding {
     build_turns: u32,
     max_workers: u32,
     behaviors: Vec<RawBehavior>,
+    #[serde(default)]
+    rules: PassiveBuildingRules,
     #[serde(default)]
     requires_coast: bool,
     #[serde(default)]
@@ -111,8 +116,39 @@ impl BuildingCatalog {
         for building in raw.buildings {
             building.register(&mut catalog, resources, site_fact_types)?;
         }
+        validate_special_rules(&catalog)?;
         Ok(catalog)
     }
+}
+
+fn validate_special_rules(catalog: &BuildingCatalog) -> Result<(), BuildingCatalogError> {
+    let mut group_limits = BTreeMap::new();
+    for id in catalog.ids() {
+        let definition = catalog.get_blueprint(id).expect("registered building");
+        if let Some(limit) = &definition.passive_rules().limit
+            && group_limits
+                .insert(limit.group.clone(), limit.maximum)
+                .is_some_and(|previous| previous != limit.maximum)
+        {
+            return Err(BuildingCatalogError::Invalid(format!(
+                "{id}: inconsistent placement cap for group {:?}",
+                limit.group
+            )));
+        }
+        let mut path = std::collections::HashSet::new();
+        let mut current = definition;
+        while let BuildingUpgradeRule::From(previous) = &current.passive_rules().upgrade {
+            if !path.insert(current.id().to_owned()) {
+                return Err(BuildingCatalogError::Invalid(format!(
+                    "{id}: cyclic upgrade chain"
+                )));
+            }
+            current = catalog.get_blueprint(previous).ok_or_else(|| {
+                BuildingCatalogError::Invalid(format!("{id}: unknown upgrade source {previous:?}"))
+            })?;
+        }
+    }
+    Ok(())
 }
 
 impl RawBuilding {
@@ -129,6 +165,14 @@ impl RawBuilding {
         }
         if self.build_turns == 0 {
             return Err(invalid("requires a positive construction time"));
+        }
+        if self
+            .rules
+            .limit
+            .as_ref()
+            .is_some_and(|limit| limit.maximum == 0 || limit.group.trim().is_empty())
+        {
+            return Err(invalid("invalid placement limit"));
         }
         let cost = ProjectCost {
             needed_resources: materials(self.cost, resources, &self.id)?
@@ -154,7 +198,8 @@ impl RawBuilding {
             cost,
         )
         .map_err(report)?
-        .with_site_requirements(site);
+        .with_site_requirements(site)
+        .with_passive_rules(self.rules);
         if self.requires_coast {
             definition = definition.requiring_coast();
         }
@@ -194,11 +239,28 @@ impl RawBehavior {
                 stat,
                 base_amount,
                 per_worker_amount,
-            } => Ok(BuildingBehavior::StatModifier {
-                stat,
-                base_amount,
-                per_worker_amount,
-            }),
+            } => {
+                let (base_amount, per_worker_amount) = match stat {
+                    StatType::InventoryCapacity
+                    | StatType::CaravanCargo
+                    | StatType::OpenOfferUnits => {
+                        let convert = |amount| {
+                            material_units_from_display(amount).ok_or_else(|| {
+                                BuildingCatalogError::Invalid(format!(
+                                    "{building}: {stat:?} exceeds the material unit limit"
+                                ))
+                            })
+                        };
+                        (convert(base_amount)?, convert(per_worker_amount)?)
+                    }
+                    _ => (base_amount, per_worker_amount),
+                };
+                Ok(BuildingBehavior::StatModifier {
+                    stat,
+                    base_amount,
+                    per_worker_amount,
+                })
+            }
         }
     }
 }
@@ -226,6 +288,11 @@ fn materials(
     for (id, amount) in raw {
         let resource = resources.resolve(&id).ok_or_else(|| {
             BuildingCatalogError::Invalid(format!("{building}: unknown material {id:?}"))
+        })?;
+        let amount = material_units_from_display(amount).ok_or_else(|| {
+            BuildingCatalogError::Invalid(format!(
+                "{building}: quantity for {id:?} exceeds the material unit limit"
+            ))
         })?;
         if amount == 0 || result.insert(resource, amount).is_some() {
             return Err(BuildingCatalogError::Invalid(format!(

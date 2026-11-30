@@ -96,12 +96,13 @@ mod tests {
         seller.deposit(material("wood"), 10);
         buyer.deposit_gold(100);
         buyer
-            .publish_trade_offers(HashMap::from([(material("wood"), TradeOffer::buy(6, 10))]))
+            .publish_trade_offers(vec![(material("wood"), TradeOffer::buy(6, 10))])
             .unwrap();
         seller
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(material("wood"), TradeOffer::sell(8, 4))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         for settlement in [seller, buyer] {
@@ -170,15 +171,16 @@ mod tests {
         for buyer in [&mut first, &mut second] {
             buyer.deposit_gold(100);
             buyer
-                .order_caravan(
+                .order_caravan_with_usage(
                     SettlementId(3),
                     HashMap::from([(material("grain"), TradeOffer::buy(10, 3))]),
+                    crate::domain::settlement::CaravanUsage::default(),
                 )
                 .unwrap();
         }
         market.deposit(material("grain"), 8);
         market
-            .publish_trade_offers(HashMap::from([(material("grain"), TradeOffer::sell(8, 3))]))
+            .publish_trade_offers(vec![(material("grain"), TradeOffer::sell(8, 3))])
             .unwrap();
         for settlement in [first, second, market] {
             world
@@ -228,9 +230,10 @@ mod tests {
         let buyer = settlement(2, 100);
         sender.deposit(material("stone"), 10);
         sender
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(material("stone"), TradeOffer::sell(10, 1))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         for settlement in [sender, buyer] {
@@ -281,15 +284,17 @@ mod tests {
         let mut sender = settlement(1, 100);
         sender.deposit_gold(60);
         sender
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(material("wood"), TradeOffer::buy(10, 3))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         sender
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(9),
                 HashMap::from([(material("wood"), TradeOffer::buy(10, 3))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         for settlement in [sender, settlement(2, 100)] {
@@ -336,12 +341,13 @@ mod tests {
         seller.deposit(material("wood"), 10);
         buyer.deposit_gold(100);
         buyer
-            .publish_trade_offers(HashMap::from([(material("wood"), TradeOffer::buy(10, 5))]))
+            .publish_trade_offers(vec![(material("wood"), TradeOffer::buy(10, 5))])
             .unwrap();
         seller
-            .order_caravan(
+            .order_caravan_with_usage(
                 SettlementId(2),
                 HashMap::from([(material("wood"), TradeOffer::sell(10, 5))]),
+                crate::domain::settlement::CaravanUsage::default(),
             )
             .unwrap();
         for settlement in [seller, buyer] {

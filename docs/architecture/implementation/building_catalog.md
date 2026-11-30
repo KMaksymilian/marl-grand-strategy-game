@@ -30,6 +30,9 @@ behaviors = [
 
 Stat modifier behaviors use `type = "stat_modifier"`, `stat` (a snake-case stat
 identifier), `base_amount` and `per_worker_amount`.
+Construction costs, recipe quantities, inventory capacity, caravan cargo and
+open-offer units are configured in display units. The loader converts one
+display unit to 100 integer material units.
 
 A building with one named recipe selects it automatically. A building with
 several recipes waits for an agent action:
@@ -51,3 +54,33 @@ through the common production calculator.
 
 The settlement observation exposes each blueprint's available recipe IDs and
 full-turn quantities, plus each building's current selection.
+
+## Passive and hybrid buildings
+
+Passive blueprints use the same `[[buildings]]` entries as production blueprints.
+For example, the warehouse has `max_workers = 0` and:
+
+```toml
+behaviors = [
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 2000, per_worker_amount = 0 },
+]
+```
+
+A completed building contributes each modifier's base amount plus its amount
+per allocated worker. Distinct modifiers stack additively across behaviors and
+buildings. A blueprint may combine production and stat modifiers. Workforce-based
+capacity is refreshed at turn end, after the existing stock is settled.
+
+Warehouse capacity, market slots and cargo/offer limits, monument happiness and
+wall defense (basis points) are all configured as stat modifiers. Demolition
+removes the contributions immediately without destroying stored materials or
+caravans already in transit. The [game configuration](../../../configuration.toml)
+defines baseline trade limits; each market adds its configured bonuses.
+
+The optional `rules` table contains only construction constraints, not effects:
+placement groups and upgrade prerequisites. The monument cap covers completed
+and pending buildings. Wall upgrades replace the preceding blueprint, keeping
+one wall group slot and supplying only the new level's defense bonus. The
+settlement observation exposes configured stat modifiers, actual aggregate
+passive effects, current trade limits and applicable placement rules. Happiness
+and defense consumers use the settlement and province queries respectively.

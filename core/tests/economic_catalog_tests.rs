@@ -39,7 +39,7 @@ fn produce(buildings: &[(&str, Area)], stock: &[(&str, u32)]) -> InventoryTurnRe
     world.set_building_catalog(catalog());
     let mut settlement = Settlement::new(
         SETTLEMENT,
-        10_000,
+        1_000_000,
         25 * buildings.len() as u32,
         Arc::default(),
     );
@@ -85,7 +85,9 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
     let mut counts = [0; 3];
     for id in catalog.ids() {
         let blueprint = catalog.get_blueprint(id).unwrap();
-        assert!(!blueprint.recipes().is_empty(), "{id}");
+        if blueprint.recipes().is_empty() {
+            continue; // passive behaviors have no production recipe
+        }
         let tier_index = usize::from(blueprint.tier() - 1);
         counts[tier_index] += 1;
         assert_eq!(blueprint.max_workers(), 25, "{id}");
@@ -100,15 +102,15 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
     let plantation = catalog.get_blueprint("plantation").unwrap();
     assert_eq!(
         plantation.construction_cost().needed_resources[&material("wood")],
-        200
+        20_000
     );
     let mine = catalog.get_blueprint("mine_iron_ore").unwrap();
     assert_eq!(mine.required_deposit(), Some(material("iron_ore")));
-    assert_eq!(mine.recipes()[0].outputs, [(material("iron_ore"), 100)]);
+    assert_eq!(mine.recipes()[0].outputs, [(material("iron_ore"), 10_000)]);
 
     let sawmill = catalog.get_blueprint("sawmill").unwrap();
-    assert_eq!(sawmill.recipes()[0].inputs, [(material("wood"), 150)]);
-    assert_eq!(sawmill.recipes()[0].outputs, [(material("planks"), 100)]);
+    assert_eq!(sawmill.recipes()[0].inputs, [(material("wood"), 15_000)]);
+    assert_eq!(sawmill.recipes()[0].outputs, [(material("planks"), 10_000)]);
     let builder = catalog.get_blueprint("builder").unwrap();
     assert_eq!(
         builder
@@ -120,20 +122,49 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
     );
     assert_eq!(
         builder.recipes()[0].inputs,
-        [(material("stone_bricks"), 50)]
+        [(material("stone_bricks"), 5_000)]
     );
     assert_eq!(
         builder.recipes()[0].outputs,
-        [(material("fortification_components"), 25)]
+        [(material("fortification_components"), 2_500)]
     );
+}
+
+#[test]
+fn configured_material_quantities_must_fit_the_material_unit_scale() {
+    let source = include_str!("../../buildings.toml");
+    for quantity in [
+        "wood = 200",
+        "grain = 100",
+        "base_amount = 2000",
+        "base_amount = 400",
+        "base_amount = 800",
+        "base_amount = 2000, per_worker_amount = 0",
+    ] {
+        let (prefix, _) = quantity.rsplit_once(" = ").unwrap();
+        let invalid = format!("{prefix} = 42949673");
+        let result = BuildingCatalog::from_toml(
+            &source.replacen(quantity, &invalid, 1),
+            ResourceCatalog::standard(),
+        );
+        assert!(
+            result
+                .err()
+                .is_some_and(|error| error.to_string().contains("material unit limit")),
+            "{invalid}"
+        );
+    }
 }
 
 #[test]
 fn plantations_use_their_tile_efficiency_and_production_totals_add_up() {
     for (sites, expected) in [
-        (vec![("plantation", GRASSLAND)], 100),
-        (vec![("plantation", FOREST)], 75),
-        (vec![("plantation", GRASSLAND), ("plantation", FOREST)], 175),
+        (vec![("plantation", GRASSLAND)], 10_000),
+        (vec![("plantation", FOREST)], 7_500),
+        (
+            vec![("plantation", GRASSLAND), ("plantation", FOREST)],
+            17_500,
+        ),
     ] {
         let report = produce(&sites, &[]);
         assert_eq!(report.produced[&material("grain")], expected);
@@ -145,20 +176,22 @@ fn plantations_use_their_tile_efficiency_and_production_totals_add_up() {
 fn sawmill_and_steelworks_execute_full_turn_recipes() {
     let report = produce(
         &[("sawmill", GRASSLAND), ("steelworks", FOREST)],
-        &[("wood", 150), ("coal", 50), ("iron_ore", 50)],
+        &[("wood", 15_000), ("coal", 5_000), ("iron_ore", 5_000)],
     );
-    assert_eq!(report.produced[&material("planks")], 100);
-    assert_eq!(report.produced[&material("steel")], 50);
-    for (input, expected) in [("wood", 150), ("coal", 50), ("iron_ore", 50)] {
+    assert_eq!(report.produced[&material("planks")], 10_000);
+    assert_eq!(report.produced[&material("steel")], 5_000);
+    for (input, expected) in [("wood", 15_000), ("coal", 5_000), ("iron_ore", 5_000)] {
         assert_eq!(report.production_consumed[&material(input)], expected);
     }
 }
 
 #[test]
 fn charcoal_kiln_scales_by_available_inputs_without_rounding_to_full_cycles() {
-    for (wood, expected_coal, wood_consumed, wood_remaining) in
-        [(99, 49, 99, 0), (100, 50, 100, 0), (102, 50, 100, 2)]
-    {
+    for (wood, expected_coal, wood_consumed, wood_remaining) in [
+        (9_999, 4_999, 9_999, 0),
+        (10_000, 5_000, 10_000, 0),
+        (10_002, 5_000, 10_000, 2),
+    ] {
         let report = produce(&[("charcoal_kiln", GRASSLAND)], &[("wood", wood)]);
         assert_eq!(report.produced[&material("coal")], expected_coal);
         assert_eq!(report.production_consumed[&material("wood")], wood_consumed);
@@ -177,10 +210,10 @@ fn charcoal_kiln_scales_by_available_inputs_without_rounding_to_full_cycles() {
 fn an_unselected_builder_has_no_automatic_production() {
     let report = produce(
         &[("builder", GRASSLAND)],
-        &[("stone_bricks", 50), ("bricks", 50)],
+        &[("stone_bricks", 5_000), ("bricks", 5_000)],
     );
     assert!(report.produced.is_empty());
     assert!(report.production_consumed.is_empty());
-    assert_eq!(report.closing_stock[&material("stone_bricks")], 50);
-    assert_eq!(report.closing_stock[&material("bricks")], 50);
+    assert_eq!(report.closing_stock[&material("stone_bricks")], 5_000);
+    assert_eq!(report.closing_stock[&material("bricks")], 5_000);
 }

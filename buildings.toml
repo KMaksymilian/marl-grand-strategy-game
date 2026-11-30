@@ -1,4 +1,5 @@
-# Economic building defaults. Recipe quantities describe one fully staffed turn.
+# Economic building defaults. Material costs and capacities use display units.
+# Recipe quantities use display units per fully staffed turn.
 # Each building defines its own staffing and construction time; tier is metadata.
 # Omitted biomes in an efficiency table forbid placement.
 
@@ -366,3 +367,77 @@ behaviors = [
         { id = "default", inputs = { bronze = 50 }, outputs = { monument_components = 25 } },
     ] },
 ]
+
+# Special construction times are balance defaults and can be tuned here.
+[[buildings]]
+id = "warehouse"
+name = "Warehouse"
+tier = 0
+max_workers = 0
+build_turns = 3
+cost = { wood = 200, stone = 150 }
+behaviors = [
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 2000, per_worker_amount = 0 },
+]
+
+[[buildings]]
+id = "market"
+name = "Market"
+tier = 0
+max_workers = 0
+build_turns = 3
+cost = { planks = 150, stone_bricks = 100 }
+behaviors = [
+    { type = "stat_modifier", stat = "caravan_slots", base_amount = 2, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "offer_slots", base_amount = 4, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "caravan_cargo", base_amount = 400, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "open_offer_units", base_amount = 800, per_worker_amount = 0 },
+]
+
+[[buildings]]
+id = "monument"
+name = "Monument"
+tier = 0
+max_workers = 0
+build_turns = 3
+cost = { monument_components = 100, stone_bricks = 100 }
+behaviors = [
+    { type = "stat_modifier", stat = "happiness", base_amount = 5, per_worker_amount = 0 },
+]
+rules = { limit = { group = "monuments", maximum = 4 } }
+
+[[buildings]]
+id = "wall_1"
+name = "Walls (Level 1)"
+tier = 0
+max_workers = 0
+build_turns = 3
+cost = { fortification_components = 200 }
+behaviors = [
+    { type = "stat_modifier", stat = "defense_basis_points", base_amount = 2500, per_worker_amount = 0 },
+]
+rules = { limit = { group = "walls", maximum = 1 }, upgrade = "construction_only" }
+
+[[buildings]]
+id = "wall_2"
+name = "Walls (Level 2)"
+tier = 0
+max_workers = 0
+build_turns = 5
+cost = { fortification_components = 400 }
+behaviors = [
+    { type = "stat_modifier", stat = "defense_basis_points", base_amount = 5000, per_worker_amount = 0 },
+]
+rules = { limit = { group = "walls", maximum = 1 }, upgrade = { from = "wall_1" } }
+
+[[buildings]]
+id = "wall_3"
+name = "Walls (Level 3)"
+tier = 0
+max_workers = 0
+build_turns = 8
+cost = { fortification_components = 800 }
+behaviors = [
+    { type = "stat_modifier", stat = "defense_basis_points", base_amount = 10000, per_worker_amount = 0 },
+]
+rules = { limit = { group = "walls", maximum = 1 }, upgrade = { from = "wall_2" } }

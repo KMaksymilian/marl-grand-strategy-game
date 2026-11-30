@@ -72,7 +72,7 @@ fn world(secret: u32) -> World {
     let mut me = Settlement::new(ME, 100, 4, needs);
     me.deposit(material("wood"), 10);
     me.deposit_gold(15);
-    me.publish_trade_offers(HashMap::from([(material("wood"), TradeOffer::sell(3, 2))]))
+    me.publish_trade_offers(vec![(material("wood"), TradeOffer::sell(3, 2))])
         .unwrap();
     world.add_settlement(10, me).unwrap();
 
@@ -81,10 +81,7 @@ fn world(secret: u32) -> World {
     neighbour.deposit_gold(secret * 10);
     if secret > 0 {
         neighbour
-            .publish_trade_offers(HashMap::from([(
-                material("stone"),
-                TradeOffer::sell(secret, 1),
-            )]))
+            .publish_trade_offers(vec![(material("stone"), TradeOffer::sell(secret, 1))])
             .unwrap();
     }
     world.add_settlement_at(20, at(3, 0), neighbour).unwrap();
@@ -220,6 +217,7 @@ fn observation_describes_the_local_economy() {
             requires_coast: false,
             requires_province_deposit: false,
             biome_efficiencies: None,
+            passive_rules: None,
             building_type: BuildingTypeId::new("farm"),
             name: "Farm".into(),
             tier: 1,

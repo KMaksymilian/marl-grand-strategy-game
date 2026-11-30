@@ -59,6 +59,10 @@ impl ObservationQuery<'_> {
             settlement_id,
             province_id,
             population: settlement.population(),
+            happiness: self
+                .world
+                .settlement_happiness(settlement_id)?
+                .map(|happiness| happiness.score()),
             gold: settlement.gold(),
             passive_building_effects: settlement.passive_building_effects(),
             inventory: InventoryObservation {
@@ -106,7 +110,7 @@ impl ObservationQuery<'_> {
     }
 
     /// The owner's policy: a settlement sees its nation's policy and adapts to
-    /// it (Â§5.3). None only for an unknown settlement.
+    /// it (§5.3). None only for an unknown settlement.
     fn nation_policy(&self, settlement_id: SettlementId) -> Option<NationPolicyObservation> {
         let nation = self
             .world
@@ -369,6 +373,7 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
     };
     LastTurnObservation {
         satisfaction_percent: report.consumption.satisfaction_percent,
+        happiness: report.happiness.clone(),
         missing_needs: report.consumption.missing_resources.clone(),
         produced: report.inventory.produced.clone(),
         population_consumed: report.inventory.population_consumed.clone(),

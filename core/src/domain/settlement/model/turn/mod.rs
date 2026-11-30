@@ -10,6 +10,8 @@ use crate::domain::economy::ResourceType;
 use crate::domain::economy::allocation::{AllocationEngine, AllocationRecipient, AllocationResult};
 use crate::domain::ids::BuildingId;
 use crate::domain::nation::taxation::tax_amount;
+use crate::domain::settlement::happiness::{HappinessOutcome, HappinessRules};
+use crate::domain::settlement::turn_report::HappinessTurnReport;
 use crate::domain::spatial::ConstructionSpace;
 use crate::domain::spatial::site::SiteEvaluation;
 use crate::domain::trade::caravan::Caravan;
@@ -136,10 +138,11 @@ impl Settlement {
         }
     }
 
-    pub(crate) fn consume_turn(&self, allocated: AllocatedTurn) -> ConsumedTurn {
+    pub(crate) fn consume_turn(&mut self, allocated: AllocatedTurn) -> ConsumedTurn {
         let consumption = self
             .population_manager
             .process_allocation(allocated.allocations.get(&AllocationRecipient::Population));
+        self.last_needs_satisfaction = Some(consumption.satisfaction_percent);
         ConsumedTurn {
             allocated,
             consumption,
@@ -227,7 +230,27 @@ impl Settlement {
             projects,
             inventory,
             taxation: None,
+            happiness: None,
         }
+    }
+
+    pub(crate) fn finish_happiness_turn(
+        &mut self,
+        rules: &HappinessRules,
+        happiness: HappinessOutcome,
+        report: &mut TurnReport,
+    ) {
+        let opening_population = self.population();
+        let demographics = rules.demographics(&happiness, opening_population);
+        let gold_income = rules.gross_gold_income(opening_population, &happiness);
+        let gold_credited = self.gold_inventory.add(gold_income);
+        self.population_manager.population = demographics.closing_population;
+        report.happiness = Some(HappinessTurnReport {
+            score: happiness.score(),
+            demographics,
+            gold_income,
+            gold_credited,
+        });
     }
 }
 
@@ -243,6 +266,41 @@ mod tests {
     use crate::domain::world::map as core_map;
     use crate::domain::world::pathfinding::path_finder as test_path;
     use crate::domain::world::terrain::area as test_area;
+
+    #[test]
+    fn recurring_gold_income_reports_only_what_fits_in_the_existing_balance() {
+        use crate::application::simulation::Simulation;
+        use crate::domain::economy::gold_inventory::GoldInventory;
+        use crate::domain::world::{Province, World};
+
+        let mut settlement = Settlement::new(SettlementId(1), 100, 1_000, Arc::default());
+        settlement.gold_inventory = GoldInventory::new(u64::MAX - 3);
+        let mut world = World::new(test_map(), vec![Province::new(0)]);
+        world.add_settlement(0, settlement).unwrap();
+        world
+            .set_happiness_rules(
+                HappinessRules::from_toml(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../settlement_happiness.toml",
+                )))
+                .unwrap(),
+            )
+            .unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        for expected_credit in [3, 0] {
+            let report = simulation.step().unwrap();
+            let happiness = report.settlements[&SettlementId(1)]
+                .happiness
+                .as_ref()
+                .unwrap();
+            assert!(happiness.gold_income > 3);
+            assert_eq!(happiness.gold_credited, expected_credit);
+            assert_eq!(
+                simulation.settlement(SettlementId(1)).unwrap().gold(),
+                u64::MAX
+            );
+        }
+    }
 
     fn test_map() -> core_map::Map {
         core_map::Map::new(

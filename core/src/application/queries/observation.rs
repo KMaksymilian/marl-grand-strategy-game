@@ -32,6 +32,8 @@ pub struct SettlementObservation {
     pub settlement_id: SettlementId,
     pub province_id: usize,
     pub population: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happiness: Option<f64>,
     pub gold: u64,
     pub inventory: InventoryObservation,
     #[serde(default)]
@@ -54,7 +56,7 @@ pub struct SettlementObservation {
     pub trade_partners: Vec<TradePartner>,
     /// Building types available for construction and upgrades, ascending ID.
     pub building_types: Vec<BuildingTypeObservation>,
-    /// Policy of the owning nation; every settlement belongs to one (Â§5.3).
+    /// Policy of the owning nation; every settlement belongs to one (§5.3).
     pub nation: NationPolicyObservation,
 }
 
@@ -172,6 +174,8 @@ pub struct KnownMarketOffer {
 pub struct LastTurnObservation {
     /// Share of the population's needs met, from 0.0 to 1.0.
     pub satisfaction_percent: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happiness: Option<crate::domain::settlement::turn_report::HappinessTurnReport>,
     pub missing_needs: Vec<ResourceType>,
     pub produced: ResourceTotals,
     pub population_consumed: ResourceTotals,
@@ -193,7 +197,7 @@ pub struct LastTurnObservation {
     pub unfunded_caravan_orders: usize,
     pub completed_projects: Vec<ProjectId>,
     pub failed_projects: Vec<ProjectId>,
-    /// Materials the owning nation took from last turn's production (Â§6).
+    /// Materials the owning nation took from last turn's production (§6).
     pub production_tax: ResourceTotals,
 }
 
@@ -239,7 +243,7 @@ pub struct TradePartner {
     pub trade_allowed: bool,
 }
 
-/// The owning nation's policy as seen by one of its settlements (Â§5.3).
+/// The owning nation's policy as seen by one of its settlements (§5.3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NationPolicyObservation {

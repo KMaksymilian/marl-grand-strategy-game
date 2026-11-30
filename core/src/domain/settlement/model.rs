@@ -70,6 +70,7 @@ pub struct Settlement {
     trade: TradeManager,
     building_manager: BuildingManager,
     population_manager: PopulationManager,
+    last_needs_satisfaction: Option<f32>,
     project_manager: ProjectManager,
 }
 
@@ -105,8 +106,13 @@ impl Settlement {
             trade: TradeManager::default(),
             building_manager: BuildingManager::new(),
             population_manager: PopulationManager::new(initial_population, need_registry),
+            last_needs_satisfaction: None,
             project_manager: ProjectManager::new(),
         }
+    }
+
+    pub(crate) fn last_needs_satisfaction(&self) -> Option<f32> {
+        self.last_needs_satisfaction
     }
 
     pub fn id(&self) -> SettlementId {

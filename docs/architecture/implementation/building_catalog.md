@@ -82,5 +82,6 @@ placement groups and upgrade prerequisites. The monument cap covers completed
 and pending buildings. Wall upgrades replace the preceding blueprint, keeping
 one wall group slot and supplying only the new level's defense bonus. The
 settlement observation exposes configured stat modifiers, actual aggregate
-passive effects, current trade limits and applicable placement rules. Happiness
-and defense consumers use the settlement and province queries respectively.
+passive effects, current trade limits and applicable placement rules. The
+[settlement happiness rules](settlement_happiness.md) use the monument bonus.
+The province defense query provides the wall bonus for battle resolution.

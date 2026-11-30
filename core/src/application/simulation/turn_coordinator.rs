@@ -148,10 +148,14 @@ pub(super) fn run_turn(
             phase: TurnPhase::EconomicUpdates,
             settlement_id: id,
         });
+        let happiness = world
+            .settlement_happiness(id)
+            .expect("registered settlement");
         let (settlement, mut environment) = world
             .settlement_turn_parts(id, finder)
             .expect("registered settlement");
         let mut report = settlement.finish_turn(state, &mut environment);
+        world.finish_settlement_happiness(id, happiness, &mut report);
         report.taxation = taxes
             .values()
             .find_map(|nation| nation.settlements.get(&id))

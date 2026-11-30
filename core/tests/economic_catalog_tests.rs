@@ -80,14 +80,14 @@ fn produce(buildings: &[(&str, Area)], stock: &[(&str, u32)]) -> InventoryTurnRe
 }
 
 #[test]
-fn economic_blueprints_load_with_tier_defaults_and_deposit_variants() {
+fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
     let catalog = catalog();
     let mut counts = [0; 3];
     for id in catalog.ids() {
         let blueprint = catalog.get_blueprint(id).unwrap();
-        let Some(production) = blueprint.cycle_production() else {
-            continue;
-        };
+        if blueprint.recipes().is_empty() {
+            continue; // passive behaviors have no production recipe
+        }
         let tier_index = usize::from(blueprint.tier() - 1);
         counts[tier_index] += 1;
         assert_eq!(blueprint.max_workers(), 25, "{id}");
@@ -96,12 +96,6 @@ fn economic_blueprints_load_with_tier_defaults_and_deposit_variants() {
             [3, 5, 8][tier_index],
             "{id}"
         );
-        let rate = if id == "charcoal_kiln" {
-            50
-        } else {
-            [100, 50, 25][tier_index]
-        };
-        assert_eq!(production.cycles_per_turn, rate, "{id}");
     }
     assert_eq!(counts, [13, 10, 4]);
 
@@ -112,9 +106,27 @@ fn economic_blueprints_load_with_tier_defaults_and_deposit_variants() {
     );
     let mine = catalog.get_blueprint("mine_iron_ore").unwrap();
     assert_eq!(mine.required_deposit(), Some(material("iron_ore")));
+    assert_eq!(mine.recipes()[0].outputs, [(material("iron_ore"), 100)]);
+
+    let sawmill = catalog.get_blueprint("sawmill").unwrap();
+    assert_eq!(sawmill.recipes()[0].inputs, [(material("wood"), 150)]);
+    assert_eq!(sawmill.recipes()[0].outputs, [(material("planks"), 100)]);
+    let builder = catalog.get_blueprint("builder").unwrap();
     assert_eq!(
-        mine.cycle_production().unwrap().recipes[0].outputs,
-        [(material("iron_ore"), 1)]
+        builder
+            .recipes()
+            .iter()
+            .map(|recipe| recipe.id.as_str())
+            .collect::<Vec<_>>(),
+        ["stone_bricks", "bricks", "mixed"]
+    );
+    assert_eq!(
+        builder.recipes()[0].inputs,
+        [(material("stone_bricks"), 50)]
+    );
+    assert_eq!(
+        builder.recipes()[0].outputs,
+        [(material("fortification_components"), 25)]
     );
 }
 
@@ -132,7 +144,7 @@ fn plantations_use_their_tile_efficiency_and_production_totals_add_up() {
 }
 
 #[test]
-fn sawmill_and_steelworks_execute_the_worked_examples() {
+fn sawmill_and_steelworks_execute_full_turn_recipes() {
     let report = produce(
         &[("sawmill", GRASSLAND), ("steelworks", FOREST)],
         &[("wood", 150), ("coal", 50), ("iron_ore", 50)],
@@ -145,58 +157,32 @@ fn sawmill_and_steelworks_execute_the_worked_examples() {
 }
 
 #[test]
-fn charcoal_kiln_respects_full_cycles_and_its_processing_rate() {
-    for (wood, expected_coal, wood_remaining) in [(99, 49, 1), (102, 50, 2)] {
+fn charcoal_kiln_scales_by_available_inputs_without_rounding_to_full_cycles() {
+    for (wood, expected_coal, wood_consumed, wood_remaining) in
+        [(99, 49, 99, 0), (100, 50, 100, 0), (102, 50, 100, 2)]
+    {
         let report = produce(&[("charcoal_kiln", GRASSLAND)], &[("wood", wood)]);
         assert_eq!(report.produced[&material("coal")], expected_coal);
+        assert_eq!(report.production_consumed[&material("wood")], wood_consumed);
         assert_eq!(
-            report.production_consumed[&material("wood")],
-            2 * expected_coal
-        );
-        assert_eq!(report.closing_stock[&material("wood")], wood_remaining);
-    }
-}
-
-#[test]
-fn builder_selects_one_recipe_from_available_inputs_in_configuration_order() {
-    for (stock, expected_usage, expected_outputs) in [
-        ((50, 50), (50, 0), 25),  // All tie at 25 cycles.
-        ((0, 50), (0, 50), 25),   // Only the brick recipe is feasible.
-        ((25, 25), (25, 25), 25), // The mixed recipe is best.
-        ((1, 1), (1, 1), 1),      // Neither single-input recipe can run.
-        ((1, 0), (0, 0), 0),      // No complete input bundle.
-    ] {
-        let report = produce(
-            &[("builder", GRASSLAND)],
-            &[("stone_bricks", stock.0), ("bricks", stock.1)],
-        );
-        let consumed = |id| {
             report
-                .production_consumed
-                .get(&material(id))
+                .closing_stock
+                .get(&material("wood"))
                 .copied()
-                .unwrap_or(0)
-        };
-        let output = report
-            .produced
-            .get(&material("fortification_components"))
-            .copied()
-            .unwrap_or(0);
-        assert_eq!(
-            (consumed("stone_bricks"), consumed("bricks")),
-            expected_usage
+                .unwrap_or_default(),
+            wood_remaining
         );
-        assert_eq!(output, expected_outputs);
     }
 }
 
 #[test]
-fn builders_plan_against_the_same_stock_without_requesting_the_same_bundle_twice() {
+fn an_unselected_builder_has_no_automatic_production() {
     let report = produce(
-        &[("builder", GRASSLAND), ("builder", GRASSLAND)],
+        &[("builder", GRASSLAND)],
         &[("stone_bricks", 50), ("bricks", 50)],
     );
-    assert_eq!(report.produced[&material("fortification_components")], 50);
-    assert_eq!(report.production_consumed[&material("stone_bricks")], 50);
-    assert_eq!(report.production_consumed[&material("bricks")], 50);
+    assert!(report.produced.is_empty());
+    assert!(report.production_consumed.is_empty());
+    assert_eq!(report.closing_stock[&material("stone_bricks")], 50);
+    assert_eq!(report.closing_stock[&material("bricks")], 50);
 }

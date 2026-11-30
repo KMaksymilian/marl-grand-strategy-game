@@ -1,5 +1,8 @@
 use super::BuildingCatalog;
-use crate::domain::buildings::definition::{BuildingDefinition, CycleRecipe, DefinitionError};
+use crate::domain::buildings::definition::{
+    BuildingBehavior, BuildingDefinition, ProductionRecipe, valid_identifier,
+};
+use crate::domain::buildings::effects::StatType;
 use crate::domain::buildings::passive::{BuildingUpgradeRule, PassiveBuildingRules};
 use crate::domain::economy::{ResourceCatalog, ResourceType, cost::ProjectCost};
 use crate::domain::spatial::site::{RawCondition, SiteFactKind, SiteRequirements};
@@ -39,33 +42,10 @@ impl std::error::Error for BuildingCatalogError {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawCatalog {
-    #[serde(default)]
-    tiers: BTreeMap<String, MapTier>,
-    #[serde(default)]
     buildings: Vec<RawBuilding>,
-    #[serde(default)]
-    special_buildings: Vec<RawSpecialBuilding>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MapTier {
-    build_turns: u32,
-    cycles_per_turn: u32,
-    max_workers: u32,
 }
 
 type RawMaterials = BTreeMap<String, u32>;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawSpecialBuilding {
-    id: String,
-    name: String,
-    cost: RawMaterials,
-    build_turns: u32,
-    rules: PassiveBuildingRules,
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,11 +54,11 @@ struct RawBuilding {
     name: String,
     tier: u8,
     cost: RawMaterials,
-    cycles_per_turn: Option<u32>,
+    build_turns: u32,
+    max_workers: u32,
+    behaviors: Vec<RawBehavior>,
     #[serde(default)]
-    recipes: Vec<RawRecipe>,
-    #[serde(default)]
-    deposits: Vec<String>,
+    rules: PassiveBuildingRules,
     #[serde(default)]
     requires_coast: bool,
     #[serde(default)]
@@ -87,8 +67,22 @@ struct RawBuilding {
 }
 
 #[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum RawBehavior {
+    Production {
+        recipes: Vec<RawRecipe>,
+    },
+    StatModifier {
+        stat: StatType,
+        base_amount: u32,
+        per_worker_amount: u32,
+    },
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawRecipe {
+    id: String,
     #[serde(default)]
     inputs: RawMaterials,
     outputs: RawMaterials,
@@ -118,46 +112,10 @@ impl BuildingCatalog {
         let raw: RawCatalog = toml::from_str(text).map_err(BuildingCatalogError::Parse)?;
         let mut catalog = Self::default();
         for building in raw.buildings {
-            building.register(&mut catalog, &raw.tiers, resources, site_fact_types)?;
-        }
-        for building in raw.special_buildings {
-            building.register(&mut catalog, resources)?;
+            building.register(&mut catalog, resources, site_fact_types)?;
         }
         validate_special_rules(&catalog)?;
         Ok(catalog)
-    }
-}
-
-impl RawSpecialBuilding {
-    fn register(
-        self,
-        catalog: &mut BuildingCatalog,
-        resources: &ResourceCatalog,
-    ) -> Result<(), BuildingCatalogError> {
-        if !valid_building_id(&self.id)
-            || self.name.trim().is_empty()
-            || self.build_turns == 0
-            || self
-                .rules
-                .limit
-                .as_ref()
-                .is_some_and(|limit| limit.maximum == 0 || limit.group.trim().is_empty())
-        {
-            return Err(BuildingCatalogError::Invalid(format!(
-                "{}: invalid special building settings",
-                self.id
-            )));
-        }
-        let cost = ProjectCost {
-            needed_resources: materials(self.cost, resources, &self.id)?
-                .into_iter()
-                .collect(),
-            turn_cost: self.build_turns,
-        };
-        let definition = BuildingDefinition::new(&self.id, self.name, 0, 0, vec![], cost)
-            .map_err(|error| BuildingCatalogError::Invalid(format!("{}: {error:?}", self.id)))?
-            .with_passive_rules(self.rules);
-        insert(catalog, definition)
     }
 }
 
@@ -195,107 +153,96 @@ impl RawBuilding {
     fn register(
         self,
         catalog: &mut BuildingCatalog,
-        tiers: &BTreeMap<String, MapTier>,
         resources: &ResourceCatalog,
         site_fact_types: &HashMap<String, SiteFactKind>,
     ) -> Result<(), BuildingCatalogError> {
         let invalid =
             |reason: &str| BuildingCatalogError::Invalid(format!("{}: {reason}", self.id));
-        if !valid_building_id(&self.id) || self.name.trim().is_empty() {
+        if !valid_identifier(&self.id) || self.name.trim().is_empty() {
             return Err(invalid("requires a snake_case ID and a display name"));
         }
-        let tier = tiers
-            .get(&self.tier.to_string())
-            .filter(|tier| {
-                (1..=3).contains(&self.tier)
-                    && tier.build_turns > 0
-                    && tier.cycles_per_turn > 0
-                    && (1..=25).contains(&tier.max_workers)
-            })
-            .ok_or_else(|| invalid("invalid tier settings"))?;
+        if self.build_turns == 0 {
+            return Err(invalid("requires a positive construction time"));
+        }
+        if self
+            .rules
+            .limit
+            .as_ref()
+            .is_some_and(|limit| limit.maximum == 0 || limit.group.trim().is_empty())
+        {
+            return Err(invalid("invalid placement limit"));
+        }
         let cost = ProjectCost {
             needed_resources: materials(self.cost, resources, &self.id)?
                 .into_iter()
                 .collect(),
-            turn_cost: tier.build_turns,
+            turn_cost: self.build_turns,
         };
-        let rate = self.cycles_per_turn.unwrap_or(tier.cycles_per_turn);
         let site =
             SiteRequirements::from_conditions(self.site_requirements, resources, site_fact_types)
                 .map_err(|error| invalid(&error.to_string()))?;
-        let create = |id: String, name: String, recipes: Vec<CycleRecipe>| {
-            let report = |error: DefinitionError| invalid(&format!("{error:?}"));
-            let mut definition = BuildingDefinition::new(
-                id,
-                name,
-                self.tier,
-                tier.max_workers,
-                vec![],
-                cost.clone(),
-            )
-            .map_err(report)?
-            .with_site_requirements(site.clone())
-            .with_cycle_production(rate, recipes)
-            .map_err(report)?;
-            if self.requires_coast {
-                definition = definition.requiring_coast();
-            }
-            if let Some(efficiencies) = &self.biome_efficiencies {
-                definition = definition
-                    .with_biome_efficiencies(efficiencies.clone())
-                    .map_err(report)?;
-            }
-            Ok(definition)
-        };
-
-        if self.deposits.is_empty() {
-            let recipes = self
-                .recipes
-                .into_iter()
-                .map(|recipe| {
-                    Ok(CycleRecipe {
-                        inputs: materials(recipe.inputs, resources, &self.id)?
-                            .into_iter()
-                            .collect(),
-                        outputs: materials(recipe.outputs, resources, &self.id)?
-                            .into_iter()
-                            .collect(),
-                    })
-                })
-                .collect::<Result<Vec<_>, BuildingCatalogError>>()?;
-            insert(
-                catalog,
-                create(self.id.clone(), self.name.clone(), recipes)?,
-            )?;
-        } else {
-            if !self.recipes.is_empty() {
-                return Err(invalid(
-                    "deposit variants generate their extraction recipes",
-                ));
-            }
-            for deposit in self.deposits {
-                let ore = resources
-                    .resolve(&deposit)
-                    .ok_or_else(|| invalid(&format!("unknown deposit {deposit:?}")))?;
-                let material = resources
-                    .get(&ore)
-                    .expect("resolved material is registered");
-                let id = format!("{}_{}", self.id, material.id());
-                let name = format!("{} ({})", self.name, material.name());
-                let definition = create(
-                    id,
-                    name,
-                    vec![CycleRecipe {
-                        inputs: vec![],
-                        outputs: vec![(ore.clone(), 1)],
-                    }],
-                )?
-                .requiring_province_deposit(ore)
-                .map_err(|error| invalid(&format!("{error:?}")))?;
-                insert(catalog, definition)?;
-            }
+        let behaviors = self
+            .behaviors
+            .into_iter()
+            .map(|behavior| behavior.resolve(resources, &self.id))
+            .collect::<Result<Vec<_>, BuildingCatalogError>>()?;
+        let report = |error| invalid(&format!("{error:?}"));
+        let mut definition = BuildingDefinition::new(
+            self.id.clone(),
+            self.name,
+            self.tier,
+            self.max_workers,
+            behaviors,
+            cost,
+        )
+        .map_err(report)?
+        .with_site_requirements(site)
+        .with_passive_rules(self.rules);
+        if self.requires_coast {
+            definition = definition.requiring_coast();
         }
-        Ok(())
+        if let Some(efficiencies) = self.biome_efficiencies {
+            definition = definition
+                .with_biome_efficiencies(efficiencies)
+                .map_err(report)?;
+        }
+        insert(catalog, definition)
+    }
+}
+
+impl RawBehavior {
+    fn resolve(
+        self,
+        resources: &ResourceCatalog,
+        building: &str,
+    ) -> Result<BuildingBehavior, BuildingCatalogError> {
+        match self {
+            Self::Production { recipes } => Ok(BuildingBehavior::Production {
+                recipes: recipes
+                    .into_iter()
+                    .map(|recipe| {
+                        Ok(ProductionRecipe {
+                            id: recipe.id,
+                            inputs: materials(recipe.inputs, resources, building)?
+                                .into_iter()
+                                .collect(),
+                            outputs: materials(recipe.outputs, resources, building)?
+                                .into_iter()
+                                .collect(),
+                        })
+                    })
+                    .collect::<Result<_, BuildingCatalogError>>()?,
+            }),
+            Self::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            } => Ok(BuildingBehavior::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            }),
+        }
     }
 }
 
@@ -311,16 +258,6 @@ fn insert(
     }
     catalog.register(definition);
     Ok(())
-}
-
-fn valid_building_id(id: &str) -> bool {
-    id.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
-        && id.split('_').all(|part| {
-            !part.is_empty()
-                && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        })
 }
 
 fn materials(

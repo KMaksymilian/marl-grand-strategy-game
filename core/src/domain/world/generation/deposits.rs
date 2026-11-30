@@ -45,45 +45,33 @@ pub struct DepositGenerationConfig {
 
 impl Default for DepositGenerationConfig {
     fn default() -> Self {
-        let limits = ResourceCatalog::standard().deposit_limits();
-        Self {
-            seed: 67,
-            max_vein_tiles: limits.max_vein_tiles.get(),
-            max_veins: limits.max_veins,
-            rules: [
-                ("coal", [0, 0, 25, 10, 5, 30, 0, 0]),
-                ("iron_ore", [0, 0, 5, 0, 25, 5, 30, 20]),
-                ("copper_ore", [30, 0, 0, 0, 20, 0, 5, 0]),
-                ("tin_ore", [5, 0, 0, 0, 0, 0, 10, 20]),
-            ]
-            .into_iter()
-            .map(|(id, probabilities)| OreDepositRule {
-                resource_id: id.into(),
-                probabilities,
-            })
-            .collect(),
-        }
+        Self::for_catalog(67, ResourceCatalog::standard())
     }
 }
 
 impl DepositGenerationConfig {
-    /// Standard generation skips ores absent from a custom content catalogue.
+    /// Standard generation uses only materials with configured deposit rules.
     /// Explicit rules supplied to `generate_deposits` require every material to exist.
     pub fn for_catalog(seed: u64, resources: &ResourceCatalog) -> Self {
         let limits = resources.deposit_limits();
-        let mut config = Self {
+        let rules = resources
+            .materials()
+            .iter()
+            .filter_map(|resource| {
+                let definition = resources.get(resource)?;
+                let deposit = definition.deposit()?;
+                Some(OreDepositRule {
+                    resource_id: definition.id().to_owned(),
+                    probabilities: LAND_BIOMES.map(|biome| deposit.chance_for(biome)),
+                })
+            })
+            .collect();
+        Self {
             seed,
             max_vein_tiles: limits.max_vein_tiles.get(),
             max_veins: limits.max_veins,
-            ..Self::default()
-        };
-        config.rules.retain(|rule| {
-            resources
-                .resolve(&rule.resource_id)
-                .and_then(|resource| resources.get(resource))
-                .is_some_and(|definition| definition.id() == rule.resource_id)
-        });
-        config
+            rules,
+        }
     }
 }
 

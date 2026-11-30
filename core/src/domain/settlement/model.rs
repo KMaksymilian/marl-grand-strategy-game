@@ -33,6 +33,10 @@ pub enum BuildingCommandError {
     DuplicateBuilding(BuildingId),
     Territory(crate::domain::spatial::TerritoryError),
     MissingBuilding(BuildingId),
+    UnknownRecipe {
+        building_id: BuildingId,
+        recipe_id: String,
+    },
     WorkersAboveCapacity {
         building_id: BuildingId,
         workers: u32,

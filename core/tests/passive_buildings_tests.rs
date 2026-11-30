@@ -92,10 +92,10 @@ fn passive_warehouse_and_market_stack_and_demolition_preserves_stock() {
             "Producer",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 300)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 300)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),
@@ -134,7 +134,12 @@ fn passive_warehouse_and_market_stack_and_demolition_preserves_stock() {
     assert_eq!(settlement.inventory().amount(material("wood")), stored);
     assert_eq!(
         settlement.trade_limit_bonuses(),
-        market.passive_rules().effects.trade
+        TradeLimitBonuses {
+            caravan_slots: 2,
+            offer_slots: 4,
+            caravan_cargo: 400,
+            open_offer_units: 800
+        }
     );
 
     world.demolish_building(OWNER, BuildingId(4)).unwrap();
@@ -144,10 +149,10 @@ fn passive_warehouse_and_market_stack_and_demolition_preserves_stock() {
             "Test Workshop",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 80), (material("stone"), 80)],
-                outputs: vec![(material("planks"), 80)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 80), (material("stone"), 80)],
+                vec![(material("planks"), 80)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),
@@ -435,4 +440,47 @@ fn agent_construction_uses_configured_cost_and_turns() {
     assert_eq!(simulation.observe(OWNER).unwrap().inventory.capacity, 1_000);
     simulation.step().unwrap();
     assert_eq!(simulation.observe(OWNER).unwrap().inventory.capacity, 3_000);
+}
+
+#[test]
+fn hybrid_building_executes_recipe_and_applies_configured_stat_modifiers() {
+    let config = r#"
+[[buildings]]
+id = "hybrid"
+name = "Hybrid"
+tier = 7
+max_workers = 1
+build_turns = 1
+cost = {}
+behaviors = [
+    { type = "production", recipes = [{ id = "wood", outputs = { wood = 12 } }] },
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 20, per_worker_amount = 10 },
+    { type = "stat_modifier", stat = "happiness", base_amount = 3, per_worker_amount = 2 },
+]
+"#;
+    let catalog = BuildingCatalog::from_toml(config, ResourceCatalog::standard()).unwrap();
+    let mut world = world();
+    let definition = catalog.get_blueprint("hybrid").unwrap();
+    world.set_building_catalog(catalog);
+    let mut building = Building::new(BuildingId(1), position(1), definition);
+    building.set_target_load(1.0).unwrap();
+    world
+        .add_building(OWNER, building, &mut PathFinder::new(8, 1))
+        .unwrap();
+    let settlement = world.settlement(OWNER).unwrap();
+    assert_eq!(settlement.inventory().capacity(), 120);
+    assert_eq!(settlement.monument_happiness_bonus(), 3);
+    let mut simulation = Simulation::new(world).unwrap();
+    let report = simulation.step().unwrap();
+    assert!(report.settlements[&OWNER].inventory.is_balanced());
+    assert_eq!(
+        report.settlements[&OWNER].inventory.produced[&material("wood")],
+        12
+    );
+    let observation = simulation.observe(OWNER).unwrap();
+    assert_eq!(observation.building_types[0].stat_modifiers.len(), 2);
+    assert_eq!(observation.passive_building_effects.warehouse_capacity, 30);
+    assert_eq!(observation.passive_building_effects.happiness, 5);
+    let world = simulation.into_world();
+    assert_eq!(world.settlement(OWNER).unwrap().inventory().capacity(), 130);
 }

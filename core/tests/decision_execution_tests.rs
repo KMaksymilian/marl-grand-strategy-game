@@ -35,10 +35,10 @@ fn farm_definition(id: &str, max_workers: u32, wood: u32, turns: u32) -> Buildin
         id,
         1,
         max_workers,
-        vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("grain"), 2)],
-        }],
+        vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("grain"), 2)],
+        )],
         ProjectCost {
             needed_resources: HashMap::from([(material("wood"), wood)]),
             turn_cost: turns,

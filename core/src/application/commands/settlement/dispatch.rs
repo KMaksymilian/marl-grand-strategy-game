@@ -106,6 +106,20 @@ impl<'a> CommandDispatch<'a> {
                     workers: *workers,
                 })
             }
+            SettlementAction::SetBuildingRecipe {
+                building_id,
+                recipe_id,
+            } => {
+                self.world
+                    .settlement_mut(id)
+                    .expect("settlement checked")
+                    .set_building_recipe(*building_id, recipe_id)
+                    .map_err(building_error)?;
+                Ok(ActionEffect::BuildingRecipeSet {
+                    building_id: *building_id,
+                    recipe_id: recipe_id.clone(),
+                })
+            }
             SettlementAction::SetStorageOrder { order } => {
                 self.world
                     .settlement_mut(id)
@@ -221,6 +235,13 @@ fn building_error(error: BuildingCommandError) -> ActionError {
         BuildingCommandError::MissingBuilding(building_id) => {
             ActionError::UnknownBuilding { building_id }
         }
+        BuildingCommandError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        } => ActionError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        },
         BuildingCommandError::WorkersAboveCapacity {
             building_id,
             workers,

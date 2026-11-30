@@ -1,4 +1,5 @@
 //! Passive effects and settlement-wide placement rules for a building blueprint.
+use super::effects::StatType;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +26,7 @@ impl TradeLimitBonuses {
 #[serde(default, deny_unknown_fields)]
 pub struct PassiveBuildingEffects {
     pub warehouse_capacity: u32,
+    pub housing_capacity: u32,
     pub trade: TradeLimitBonuses,
     pub happiness: u32,
     /// Added to the defender's multiplier. 2,500 basis points means +25%.
@@ -32,15 +34,18 @@ pub struct PassiveBuildingEffects {
 }
 
 impl PassiveBuildingEffects {
-    pub(crate) fn add(&mut self, other: Self) {
-        self.warehouse_capacity = self
-            .warehouse_capacity
-            .saturating_add(other.warehouse_capacity);
-        self.trade = self.trade.saturating_add(other.trade);
-        self.happiness = self.happiness.saturating_add(other.happiness);
-        self.defense_basis_points = self
-            .defense_basis_points
-            .saturating_add(other.defense_basis_points);
+    pub(crate) fn apply(&mut self, stat: StatType, amount: u32) {
+        let target = match stat {
+            StatType::HousingCapacity => &mut self.housing_capacity,
+            StatType::InventoryCapacity => &mut self.warehouse_capacity,
+            StatType::CaravanSlots => &mut self.trade.caravan_slots,
+            StatType::OfferSlots => &mut self.trade.offer_slots,
+            StatType::CaravanCargo => &mut self.trade.caravan_cargo,
+            StatType::OpenOfferUnits => &mut self.trade.open_offer_units,
+            StatType::Happiness => &mut self.happiness,
+            StatType::DefenseBasisPoints => &mut self.defense_basis_points,
+        };
+        *target = target.saturating_add(amount);
     }
 }
 
@@ -63,7 +68,6 @@ pub enum BuildingUpgradeRule {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PassiveBuildingRules {
-    pub effects: PassiveBuildingEffects,
     pub limit: Option<BuildingPlacementLimit>,
     pub upgrade: BuildingUpgradeRule,
 }

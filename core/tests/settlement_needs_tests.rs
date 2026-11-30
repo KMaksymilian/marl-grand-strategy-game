@@ -3,10 +3,11 @@ mod common;
 use common::material;
 use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::SettlementId;
-use simulation_core::settlement::{NeedRegistry, Settlement, start::SettlementStart};
+use simulation_core::settlement::{NeedRegistry, NeedTier, Settlement, start::SettlementStart};
 use simulation_core::simulation::Simulation;
 use simulation_core::world::terrain::area::Area;
 use simulation_core::world::{Map, Province, World};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 fn needs() -> Arc<NeedRegistry> {
@@ -107,9 +108,41 @@ fn configured_product_needs_validate_thresholds_products_and_rates() {
         configured.replace("min_population = 250", "min_population = 100"),
         configured.replace("wood = 20", "wood = 0"),
         configured.replace("wood = 20", "unknown_product = 20"),
+        configured.replace("inventory_units_per_resident_per_turn", "materials"),
         format!("food_units_per_person = 100\n{configured}"),
     ] {
         assert!(NeedRegistry::from_toml(&invalid, resources).is_err());
+    }
+}
+
+#[test]
+fn both_registry_sources_report_product_demand_above_the_inventory_limit() {
+    let wood = material("wood");
+    let configured = NeedRegistry::from_toml(
+        "[[tiers]]\nmin_population = 1\ninventory_units_per_resident_per_turn = { wood = 4294967295 }",
+        ResourceCatalog::standard(),
+    )
+    .unwrap();
+    let constructed = NeedRegistry::new(vec![NeedTier {
+        min_population: 1,
+        needs_per_capita: HashMap::from([(wood.clone(), u32::MAX)]),
+    }]);
+    for registry in [configured, constructed] {
+        let id = SettlementId(1);
+        let mut settlement = Settlement::new(id, u32::MAX, 2, Arc::new(registry));
+        settlement.deposit(wood.clone(), u32::MAX);
+        let mut world = world();
+        world.add_settlement(1, settlement).unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        let turn = simulation.step().unwrap();
+        let report = &turn.settlements[&id];
+        assert_eq!(
+            report.inventory.population_consumed[&wood],
+            u64::from(u32::MAX)
+        );
+        assert_eq!(report.consumption.missing_resources, vec![wood.clone()]);
+        assert_eq!(report.consumption.satisfaction_percent, 0.5);
+        assert!(report.inventory.is_balanced());
     }
 }
 

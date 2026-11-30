@@ -242,10 +242,10 @@ mod tests {
         let def = create_test_def(
             "repeated",
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1), (material("wood"), 1)],
-                outputs: vec![(material("stone"), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 1), (material("wood"), 1)],
+                vec![(material("stone"), 2)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), 1)]);
@@ -259,10 +259,10 @@ mod tests {
         let def = create_test_def(
             "fractional",
             3,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 7), (material("grain"), 3)],
-                outputs: vec![(material("stone"), 9)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 7), (material("grain"), 3)],
+                vec![(material("stone"), 9)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([
@@ -282,10 +282,10 @@ mod tests {
         let def = create_test_def(
             "large",
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), amount)],
-                outputs: vec![(material("stone"), amount)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), amount)],
+                vec![(material("stone"), amount)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), amount)]);
@@ -346,10 +346,7 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_no_workers_no_production() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 10)],
-        };
+        let behavior = BuildingBehavior::production(vec![], vec![(material("wood"), 10)]);
         let def = create_test_def("free_wood", 5, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -373,10 +370,7 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_inactive_building() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 10)],
-        };
+        let behavior = BuildingBehavior::production(vec![], vec![(material("wood"), 10)]);
         let def = create_test_def("free_wood", 5, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         building.is_active = false;
@@ -408,10 +402,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_full_efficiency() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
         let def = create_test_def("stone_maker", 10, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -433,10 +427,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_partial_efficiency() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 20)],
-            outputs: vec![(material("stone"), 40)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 20)],
+            vec![(material("stone"), 40)],
+        );
         let def = create_test_def("stone_maker", 10, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -462,10 +456,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_fractional_production_with_bottleneck() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10), (material("grain"), 5)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10), (material("grain"), 5)],
+            vec![(material("stone"), 20)],
+        );
 
         let def = Arc::new(
             BuildingDefinition::new(

@@ -1,7 +1,8 @@
 use super::BuildingCatalog;
 use crate::domain::buildings::definition::{
-    BuildingDefinition, ProductionRecipe, valid_identifier,
+    BuildingBehavior, BuildingDefinition, ProductionRecipe, valid_identifier,
 };
+use crate::domain::buildings::effects::StatType;
 use crate::domain::economy::{ResourceCatalog, ResourceType, cost::ProjectCost};
 use crate::domain::spatial::site::{RawCondition, SiteFactKind, SiteRequirements};
 use crate::domain::world::terrain::biome::Biome;
@@ -54,12 +55,25 @@ struct RawBuilding {
     cost: RawMaterials,
     build_turns: u32,
     max_workers: u32,
-    recipes: Vec<RawRecipe>,
+    behaviors: Vec<RawBehavior>,
     #[serde(default)]
     requires_coast: bool,
     #[serde(default)]
     site_requirements: Vec<RawCondition>,
     biome_efficiencies: Option<BTreeMap<Biome, u8>>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum RawBehavior {
+    Production {
+        recipes: Vec<RawRecipe>,
+    },
+    StatModifier {
+        stat: StatType,
+        base_amount: u32,
+        per_worker_amount: u32,
+    },
 }
 
 #[derive(Deserialize)]
@@ -125,20 +139,10 @@ impl RawBuilding {
         let site =
             SiteRequirements::from_conditions(self.site_requirements, resources, site_fact_types)
                 .map_err(|error| invalid(&error.to_string()))?;
-        let recipes = self
-            .recipes
+        let behaviors = self
+            .behaviors
             .into_iter()
-            .map(|recipe| {
-                Ok(ProductionRecipe {
-                    id: recipe.id,
-                    inputs: materials(recipe.inputs, resources, &self.id)?
-                        .into_iter()
-                        .collect(),
-                    outputs: materials(recipe.outputs, resources, &self.id)?
-                        .into_iter()
-                        .collect(),
-                })
-            })
+            .map(|behavior| behavior.resolve(resources, &self.id))
             .collect::<Result<Vec<_>, BuildingCatalogError>>()?;
         let report = |error| invalid(&format!("{error:?}"));
         let mut definition = BuildingDefinition::new(
@@ -146,13 +150,11 @@ impl RawBuilding {
             self.name,
             self.tier,
             self.max_workers,
-            vec![],
+            behaviors,
             cost,
         )
         .map_err(report)?
-        .with_site_requirements(site)
-        .with_recipes(recipes)
-        .map_err(report)?;
+        .with_site_requirements(site);
         if self.requires_coast {
             definition = definition.requiring_coast();
         }
@@ -162,6 +164,42 @@ impl RawBuilding {
                 .map_err(report)?;
         }
         insert(catalog, definition)
+    }
+}
+
+impl RawBehavior {
+    fn resolve(
+        self,
+        resources: &ResourceCatalog,
+        building: &str,
+    ) -> Result<BuildingBehavior, BuildingCatalogError> {
+        match self {
+            Self::Production { recipes } => Ok(BuildingBehavior::Production {
+                recipes: recipes
+                    .into_iter()
+                    .map(|recipe| {
+                        Ok(ProductionRecipe {
+                            id: recipe.id,
+                            inputs: materials(recipe.inputs, resources, building)?
+                                .into_iter()
+                                .collect(),
+                            outputs: materials(recipe.outputs, resources, building)?
+                                .into_iter()
+                                .collect(),
+                        })
+                    })
+                    .collect::<Result<_, BuildingCatalogError>>()?,
+            }),
+            Self::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            } => Ok(BuildingBehavior::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            }),
+        }
     }
 }
 

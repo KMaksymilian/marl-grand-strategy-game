@@ -50,10 +50,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Farm",
             1,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(grain.clone(), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![],
+                vec![(grain.clone(), 2)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),

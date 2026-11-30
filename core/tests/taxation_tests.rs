@@ -44,7 +44,7 @@ fn definition(
             id,
             1,
             10,
-            vec![BuildingBehavior::Production { inputs, outputs }],
+            vec![BuildingBehavior::production(inputs, outputs)],
             ProjectCost::default(),
         )
         .unwrap(),

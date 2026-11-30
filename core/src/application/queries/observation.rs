@@ -8,6 +8,7 @@
 //! live offers, caravans and any tile outside the own province. Returned
 //! caravans supply dated foreign-market snapshots.
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
+use crate::domain::buildings::effects::StatType;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
 use crate::domain::nation::decree::DecreeId;
@@ -261,12 +262,22 @@ pub struct BuildingTypeObservation {
         Option<std::collections::BTreeMap<crate::domain::world::terrain::biome::Biome, u8>>,
     /// Quantities per fully staffed turn.
     pub recipes: Vec<RecipeObservation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_modifiers: Vec<StatModifierObservation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatModifierObservation {
+    pub stat: StatType,
+    pub base_amount: u32,
+    pub per_worker_amount: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecipeObservation {
-    /// Named recipe ID for the set_building_recipe action, absent for programmatic production behaviors.
+    /// Named recipe ID for the set_building_recipe action; optional when reading older observations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub inputs: ResourceAmounts,

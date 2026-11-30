@@ -260,10 +260,7 @@ mod tests {
     }
 
     fn recipe(input: ResourceType, output: ResourceType) -> BuildingBehavior {
-        BuildingBehavior::Production {
-            inputs: vec![(input, 1)],
-            outputs: vec![(output, 1)],
-        }
+        BuildingBehavior::production(vec![(input, 1)], vec![(output, 1)])
     }
 
     fn add_building(
@@ -322,10 +319,10 @@ mod tests {
                 .concat(),
             )
             .unwrap();
-        let blueprint = definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 3), (material("grain"), 3)],
-        }]);
+        let blueprint = definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("wood"), 3), (material("grain"), 3)],
+        )]);
         add_building(&mut food_first, 1, blueprint.clone(), &mut territory);
         add_building(&mut wood_first, 1, blueprint, &mut territory);
         let food_report = food_first.process_turn_for_test(
@@ -362,10 +359,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 3), (material("grain"), 3)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 3), (material("grain"), 3)],
+            )]),
             &mut territory,
         );
         assert!(
@@ -431,10 +428,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 4), (material("grain"), 4)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 4), (material("grain"), 4)],
+            )]),
             &mut territory,
         );
         let report = settlement.process_turn_for_test(
@@ -495,10 +492,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 10)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 10)],
+            )]),
             &mut territory,
         );
 
@@ -534,10 +531,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 2)],
-                outputs: vec![(material("stone"), 5)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![(material("wood"), 2)],
+                vec![(material("stone"), 5)],
+            )]),
             &mut territory,
         );
         let report = settlement.process_turn_for_test(
@@ -556,10 +553,10 @@ mod tests {
     fn combined_building_production_can_exceed_u32_without_wrapping() {
         let mut territory = TerritoryManager::default();
         let mut settlement = Settlement::new(SettlementId(1), u32::MAX, 2, Arc::default());
-        let blueprint = definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), u32::MAX)],
-        }]);
+        let blueprint = definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("wood"), u32::MAX)],
+        )]);
         add_building(&mut settlement, 1, blueprint.clone(), &mut territory);
         add_building(&mut settlement, 2, blueprint, &mut territory);
         let report = settlement.process_turn_for_test(
@@ -630,10 +627,10 @@ mod tests {
                 add_building(
                     &mut settlement,
                     id,
-                    definition(vec![BuildingBehavior::Production {
-                        inputs: vec![],
-                        outputs: vec![(output, 3)],
-                    }]),
+                    definition(vec![BuildingBehavior::production(
+                        vec![],
+                        vec![(output, 3)],
+                    )]),
                     &mut territory,
                 );
             }
@@ -1216,16 +1213,16 @@ mod tests {
     }
 
     #[test]
-    fn shared_recipe_inputs_are_consumed_only_once() {
+    fn duplicate_recipe_inputs_are_counted_together() {
         let mut territory = TerritoryManager::default();
         let mut settlement = Settlement::new(SettlementId(1), 100, 1, Arc::default());
         add_building(
             &mut settlement,
             1,
-            definition(vec![
-                recipe(material("wood"), material("stone")),
-                recipe(material("wood"), material("grain")),
-            ]),
+            definition(vec![BuildingBehavior::production(
+                vec![(material("wood"), 1), (material("wood"), 1)],
+                vec![(material("stone"), 2)],
+            )]),
             &mut territory,
         );
         settlement.inventory_manager.main.add(material("wood"), 1);
@@ -1312,10 +1309,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("grain"), 1)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("grain"), 1)],
+            )]),
             &mut territory,
         );
         add_building(

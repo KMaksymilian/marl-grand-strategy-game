@@ -41,7 +41,6 @@ agent chooses a recipe through `set_building_recipe`. The selected ID is visible
 in `selected_recipe_id`. Staffing targets are remembered and count against the
 settlement's workforce budget, but an unselected recipe receives no staff.
 Recipe IDs are included in the catalog observation.
-Programmatic production behaviors without named recipes omit these IDs.
 
 `buildable` covers province membership, land and vacancy. For a particular
 blueprint, the command also checks that the tile has its `required_deposit`,

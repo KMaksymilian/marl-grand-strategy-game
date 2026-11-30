@@ -3,7 +3,7 @@ use crate::domain::economy::ResourceType;
 use crate::domain::economy::cost::ProjectCost;
 use crate::domain::spatial::site::SiteRequirements;
 use crate::domain::world::terrain::biome::Biome;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 /// Full-turn input and output quantities at a building's maximum staffing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,14 +16,26 @@ pub struct ProductionRecipe {
 #[derive(Debug, Clone)]
 pub enum BuildingBehavior {
     Production {
-        inputs: Vec<(ResourceType, u32)>,
-        outputs: Vec<(ResourceType, u32)>,
+        recipes: Vec<ProductionRecipe>,
     },
     StatModifier {
         stat: StatType,
         base_amount: u32,
         per_worker_amount: u32,
     },
+}
+
+impl BuildingBehavior {
+    /// Creates a single-recipe production behavior using the default recipe ID.
+    pub fn production(inputs: Vec<(ResourceType, u32)>, outputs: Vec<(ResourceType, u32)>) -> Self {
+        Self::Production {
+            recipes: vec![ProductionRecipe {
+                id: "default".to_owned(),
+                inputs,
+                outputs,
+            }],
+        }
+    }
 }
 
 /// Immutable validated blueprint. All instances must pass through `new`.
@@ -42,7 +54,6 @@ pub struct BuildingDefinition {
     behaviors: Vec<BuildingBehavior>,
     construction_cost: ProjectCost,
     site_requirements: SiteRequirements,
-    recipes: Vec<ProductionRecipe>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,7 +93,7 @@ impl BuildingDefinition {
         behaviors: Vec<BuildingBehavior>,
         construction_cost: ProjectCost,
     ) -> Result<Self, DefinitionError> {
-        let definition = Self {
+        let mut definition = Self {
             id: id.into(),
             name: name.into(),
             tier,
@@ -90,7 +101,6 @@ impl BuildingDefinition {
             behaviors,
             construction_cost,
             site_requirements: SiteRequirements::default(),
-            recipes: Vec::new(),
         };
         definition.validate()?;
         Ok(definition)
@@ -182,45 +192,15 @@ impl BuildingDefinition {
             .map_or(Some(100), |efficiencies| efficiencies.get(&biome).copied())
     }
 
-    pub fn with_recipes(mut self, recipes: Vec<ProductionRecipe>) -> Result<Self, DefinitionError> {
-        if self.max_workers == 0
-            || recipes.is_empty()
-            || self
-                .behaviors
-                .iter()
-                .any(|behavior| matches!(behavior, BuildingBehavior::Production { .. }))
-        {
-            return Err(DefinitionError::InvalidProductionRecipes);
-        }
-        let mut ids = HashSet::new();
-        for recipe in &recipes {
-            if !valid_identifier(&recipe.id) {
-                return Err(DefinitionError::InvalidRecipeId(recipe.id.clone()));
-            }
-            if !ids.insert(&recipe.id) {
-                return Err(DefinitionError::DuplicateRecipeId(recipe.id.clone()));
-            }
-            if recipe.outputs.is_empty() {
-                return Err(DefinitionError::InvalidProductionRecipes);
-            }
-            for materials in [&recipe.inputs, &recipe.outputs] {
-                let mut seen = HashSet::new();
-                for (resource, amount) in materials {
-                    if resource == &ResourceType::Labour {
-                        return Err(DefinitionError::LabourInRecipe);
-                    }
-                    if *amount == 0 || !seen.insert(resource) {
-                        return Err(DefinitionError::InvalidProductionRecipes);
-                    }
-                }
-            }
-        }
-        self.recipes = recipes;
-        Ok(self)
-    }
-
+    /// Recipes are the production behavior's data, with no parallel recipe catalog.
     pub fn recipes(&self) -> &[ProductionRecipe] {
-        &self.recipes
+        self.behaviors
+            .iter()
+            .find_map(|behavior| match behavior {
+                BuildingBehavior::Production { recipes } => Some(recipes.as_slice()),
+                BuildingBehavior::StatModifier { .. } => None,
+            })
+            .unwrap_or_default()
     }
 
     pub fn requires_coast(&self) -> bool {
@@ -236,34 +216,30 @@ impl BuildingDefinition {
         &self.site_requirements
     }
 
-    fn validate(&self) -> Result<(), DefinitionError> {
+    fn validate(&mut self) -> Result<(), DefinitionError> {
         if self.max_workers > Self::MAX_WORKERS {
             return Err(DefinitionError::TooManyWorkers);
         }
-        let mut inputs = HashMap::<&ResourceType, u32>::new();
-        let mut outputs = HashMap::<&ResourceType, u32>::new();
-        for behavior in &self.behaviors {
+        let mut has_production = false;
+        for behavior in &mut self.behaviors {
             match behavior {
-                BuildingBehavior::Production {
-                    inputs: recipe_inputs,
-                    outputs: recipe_outputs,
-                } => {
-                    for (entries, totals, input) in [
-                        (recipe_inputs, &mut inputs, true),
-                        (recipe_outputs, &mut outputs, false),
-                    ] {
-                        for (resource, amount) in entries {
-                            if *resource == ResourceType::Labour {
-                                return Err(DefinitionError::LabourInRecipe);
-                            }
-                            let total = totals.entry(resource).or_default();
-                            *total = total.checked_add(*amount).ok_or_else(|| {
-                                if input {
-                                    DefinitionError::InputOverflow(resource.clone())
-                                } else {
-                                    DefinitionError::OutputOverflow(resource.clone())
-                                }
-                            })?;
+                BuildingBehavior::Production { recipes } => {
+                    if has_production || self.max_workers == 0 || recipes.is_empty() {
+                        return Err(DefinitionError::InvalidProductionRecipes);
+                    }
+                    has_production = true;
+                    let mut ids = HashSet::new();
+                    for recipe in recipes {
+                        if !valid_identifier(&recipe.id) {
+                            return Err(DefinitionError::InvalidRecipeId(recipe.id.clone()));
+                        }
+                        if !ids.insert(recipe.id.as_str()) {
+                            return Err(DefinitionError::DuplicateRecipeId(recipe.id.clone()));
+                        }
+                        Self::normalize_materials(&mut recipe.inputs, true)?;
+                        Self::normalize_materials(&mut recipe.outputs, false)?;
+                        if recipe.outputs.is_empty() {
+                            return Err(DefinitionError::InvalidProductionRecipes);
                         }
                     }
                 }
@@ -279,6 +255,33 @@ impl BuildingDefinition {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Canonicalize repeated materials once at blueprint creation so all consumers
+    /// see the same checked full-turn quantities.
+    fn normalize_materials(
+        materials: &mut Vec<(ResourceType, u32)>,
+        input: bool,
+    ) -> Result<(), DefinitionError> {
+        let mut totals = BTreeMap::<ResourceType, u32>::new();
+        for (resource, amount) in materials.iter() {
+            if *resource == ResourceType::Labour {
+                return Err(DefinitionError::LabourInRecipe);
+            }
+            if *amount == 0 {
+                return Err(DefinitionError::InvalidProductionRecipes);
+            }
+            let total = totals.entry(resource.clone()).or_default();
+            *total = total.checked_add(*amount).ok_or_else(|| {
+                if input {
+                    DefinitionError::InputOverflow(resource.clone())
+                } else {
+                    DefinitionError::OutputOverflow(resource.clone())
+                }
+            })?;
+        }
+        *materials = totals.into_iter().collect();
         Ok(())
     }
 }

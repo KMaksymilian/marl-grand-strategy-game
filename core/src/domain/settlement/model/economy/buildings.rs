@@ -364,10 +364,10 @@ mod tests {
             .unwrap();
 
         // Building 2 wants 10 Labour + 10 Wood (via Production behavior).
-        let prod_behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let prod_behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
         let def2 = create_test_definition("lumber", 10, vec![prod_behavior]);
         manager
             .construct_building(
@@ -410,10 +410,10 @@ mod tests {
         // Arrange
         let mut manager = BuildingManager::new();
 
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
 
         let def = create_test_definition("stone_maker", 10, vec![behavior]);
 

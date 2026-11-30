@@ -288,7 +288,7 @@ tier = 4
 max_workers = 40
 build_turns = 1
 cost = {}
-recipes = [{ id = "default", inputs = { wood = 100 }, outputs = { planks = 31 } }]
+behaviors = [{ type = "production", recipes = [{ id = "default", inputs = { wood = 100 }, outputs = { planks = 31 } }] }]
 
 [[buildings]]
 id = "flexible_workshop"
@@ -297,10 +297,10 @@ tier = 4
 max_workers = 12
 build_turns = 1
 cost = {}
-recipes = [
+behaviors = [{ type = "production", recipes = [
   { id = "wooden", inputs = { wood = 12 }, outputs = { planks = 12 } },
   { id = "stone", inputs = { stone = 12 }, outputs = { stone_bricks = 12 } }
-]
+] }]
 
 [[buildings]]
 id = "larger_workshop"
@@ -309,7 +309,7 @@ tier = 4
 max_workers = 80
 build_turns = 2
 cost = {}
-recipes = [{ id = "large", inputs = { wood = 80 }, outputs = { planks = 80 } }]
+behaviors = [{ type = "production", recipes = [{ id = "large", inputs = { wood = 80 }, outputs = { planks = 80 } }] }]
 "#;
 
 fn custom_catalog() -> BuildingCatalog {
@@ -399,4 +399,39 @@ fn catalog_rejects_ambiguous_or_invalid_recipe_ids() {
     for config in [duplicate, invalid] {
         assert!(BuildingCatalog::from_toml(&config, ResourceCatalog::standard()).is_err());
     }
+}
+
+#[test]
+fn configured_production_and_stat_modifier_behaviors_coexist() {
+    let config = r#"
+[[buildings]]
+id = "hybrid"
+name = "Hybrid"
+tier = 9
+max_workers = 4
+build_turns = 1
+cost = {}
+behaviors = [
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 20, per_worker_amount = 0 },
+    { type = "production", recipes = [{ id = "make_wood", outputs = { wood = 12 } }] },
+]
+"#;
+    let catalog = BuildingCatalog::from_toml(config, ResourceCatalog::standard()).unwrap();
+    let blueprint = catalog.get_blueprint("hybrid").unwrap();
+    assert_eq!(blueprint.behaviors().len(), 2);
+    assert_eq!(blueprint.recipes()[0].id, "make_wood");
+    let mut simulation = scenario(catalog, &[("hybrid", 1.0)], &[], 4);
+    let observation = simulation.observe(OWNER).unwrap();
+    assert_eq!(observation.building_types[0].stat_modifiers.len(), 1);
+    assert_eq!(
+        observation.building_types[0].stat_modifiers[0].base_amount,
+        20
+    );
+    assert_eq!(
+        amount(
+            &step(&mut simulation).settlements[&OWNER].inventory.produced,
+            "wood"
+        ),
+        12
+    );
 }

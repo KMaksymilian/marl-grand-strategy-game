@@ -242,10 +242,10 @@ fn catalog_material_uses_the_same_production_storage_and_decision_paths() {
             "Test Workshop",
             2,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 2), (salt.clone(), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 2), (salt.clone(), 2)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),
@@ -356,10 +356,10 @@ fn stock_recipe_project_and_population_share_unchanged_whole_units() {
             "Smokehouse",
             2,
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("fish"), 3)],
-                outputs: vec![(material("smoked_fish"), 3)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("fish"), 3)],
+                vec![(material("smoked_fish"), 3)],
+            )],
             ProjectCost::default(),
         )
         .unwrap(),

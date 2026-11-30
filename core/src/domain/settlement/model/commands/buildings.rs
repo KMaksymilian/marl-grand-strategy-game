@@ -1,7 +1,7 @@
 //! Building registration, activity, utilization and productivity settings.
 use super::super::{BuildingCommandError, Settlement};
 use crate::domain::buildings::Building;
-use crate::domain::buildings::definition::{BuildingBehavior, BuildingDefinition};
+use crate::domain::buildings::definition::BuildingDefinition;
 use crate::domain::buildings::productivity::BuildingProductivityCalculator;
 use crate::domain::buildings::productivity::{ProductionModifierStrategy, TravelCostSource};
 use crate::domain::economy::ResourceType;
@@ -22,20 +22,10 @@ impl Settlement {
         &self,
         definition: &BuildingDefinition,
     ) -> Option<ResourceType> {
-        let recipes = definition
-            .behaviors()
+        definition
+            .recipes()
             .iter()
-            .flat_map(|behavior| match behavior {
-                BuildingBehavior::Production { inputs, outputs } => inputs.iter().chain(outputs),
-                BuildingBehavior::StatModifier { .. } => [].iter().chain(&[]),
-            });
-        recipes
-            .chain(
-                definition
-                    .recipes()
-                    .iter()
-                    .flat_map(|recipe| recipe.inputs.iter().chain(&recipe.outputs)),
-            )
+            .flat_map(|recipe| recipe.inputs.iter().chain(&recipe.outputs))
             .map(|(resource, _)| resource)
             .chain(definition.construction_cost().needed_resources.keys())
             .chain(definition.site_requirements().deposits())

@@ -37,10 +37,10 @@ fn farm() -> BuildingDefinition {
         "Farm",
         1,
         2,
-        vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("grain"), 2)],
-        }],
+        vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("grain"), 2)],
+        )],
         ProjectCost {
             needed_resources: HashMap::from([(material("wood"), 2)]),
             turn_cost: 2,
@@ -225,8 +225,9 @@ fn observation_describes_the_local_economy() {
             max_workers: 2,
             construction_resources: BTreeMap::from([(material("wood"), 2)]),
             construction_turns: 2,
+            stat_modifiers: vec![],
             recipes: vec![RecipeObservation {
-                id: None,
+                id: Some("default".into()),
                 inputs: BTreeMap::new(),
                 outputs: BTreeMap::from([(material("grain"), 2)])
             }]

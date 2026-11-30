@@ -32,9 +32,8 @@ impl Settlement {
         recipes
             .chain(
                 definition
-                    .cycle_production()
-                    .into_iter()
-                    .flat_map(|production| &production.recipes)
+                    .recipes()
+                    .iter()
                     .flat_map(|recipe| recipe.inputs.iter().chain(&recipe.outputs)),
             )
             .map(|(resource, _)| resource)
@@ -74,6 +73,25 @@ impl Settlement {
         self.building_manager
             .construct_building(building, environment)
             .expect("building ID was checked before spatial registration");
+        Ok(())
+    }
+
+    /// Switches the selected recipe of an existing building; an invalid ID changes nothing.
+    pub fn set_building_recipe(
+        &mut self,
+        building_id: BuildingId,
+        recipe_id: &str,
+    ) -> Result<(), BuildingCommandError> {
+        let building = self
+            .building_manager
+            .get_mut(building_id)
+            .ok_or(BuildingCommandError::MissingBuilding(building_id))?;
+        if !building.select_recipe(recipe_id) {
+            return Err(BuildingCommandError::UnknownRecipe {
+                building_id,
+                recipe_id: recipe_id.to_owned(),
+            });
+        }
         Ok(())
     }
 

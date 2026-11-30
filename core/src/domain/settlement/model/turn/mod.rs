@@ -27,7 +27,6 @@ pub(crate) struct AllocatedTurn {
     projects: Vec<ProjectOutcome>,
     allocations: AllocationResult,
     sites: HashMap<BuildingId, SiteEvaluation>,
-    cycle_recipes: HashMap<BuildingId, usize>,
     inventory: InventoryTurnReport,
 }
 
@@ -100,17 +99,14 @@ impl Settlement {
         let mut trade = TradeTurnReport::default();
         self.reserve_market(&mut trade);
         self.trade_with_visitors(visitors, &mut trade, turn, province_id);
-        let building_requests = self.building_manager.generate_requests(
-            |building| {
-                environment
-                    .evaluate_site(
-                        building.position(),
-                        building.definition().site_requirements(),
-                    )
-                    .ok()
-            },
-            |resource| self.inventory_manager.main.amount(resource.clone()),
-        );
+        let building_requests = self.building_manager.generate_requests(|building| {
+            environment
+                .evaluate_site(
+                    building.position(),
+                    building.definition().site_requirements(),
+                )
+                .ok()
+        });
         PreparedTurn {
             trade,
             projects,
@@ -131,7 +127,6 @@ impl Settlement {
             projects: prepared.projects,
             allocations,
             sites: prepared.building_requests.sites,
-            cycle_recipes: prepared.building_requests.recipes,
             inventory,
         }
     }
@@ -152,11 +147,9 @@ impl Settlement {
     }
 
     pub(crate) fn produce_turn(&mut self, mut consumed: ConsumedTurn) -> ProducedTurn {
-        let (produced, returned) = self.building_manager.process_allocations(
-            &consumed.allocated.allocations,
-            &consumed.allocated.sites,
-            &consumed.allocated.cycle_recipes,
-        );
+        let (produced, returned) = self
+            .building_manager
+            .process_allocations(&consumed.allocated.allocations, &consumed.allocated.sites);
         consumed
             .allocated
             .inventory

@@ -3,7 +3,7 @@ mod production;
 
 use crate::domain::spatial::Position;
 
-use super::definition::BuildingDefinition;
+use super::definition::{BuildingDefinition, ProductionRecipe};
 use super::productivity::LocationProductivity;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::BuildingId;
@@ -31,6 +31,7 @@ pub struct Building {
     location_productivity: LocationProductivity,
     is_active: bool,
     current_workers: u32,
+    selected_recipe: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,30 @@ impl Building {
 
     pub fn definition(&self) -> &BuildingDefinition {
         &self.definition
+    }
+
+    /// The configured recipe selected for this instance, if any.
+    pub fn selected_recipe_id(&self) -> Option<&str> {
+        self.selected_recipe().map(|recipe| recipe.id.as_str())
+    }
+
+    /// Changes the production recipe for subsequent turns. Unknown IDs leave it unchanged.
+    pub fn select_recipe(&mut self, id: &str) -> bool {
+        let Some(index) = self
+            .definition
+            .recipes()
+            .iter()
+            .position(|recipe| recipe.id == id)
+        else {
+            return false;
+        };
+        self.selected_recipe = Some(index);
+        true
+    }
+
+    fn selected_recipe(&self) -> Option<&ProductionRecipe> {
+        self.selected_recipe
+            .and_then(|index| self.definition.recipes().get(index))
     }
 
     pub fn target_load(&self) -> f32 {
@@ -78,7 +103,8 @@ impl Building {
         (f64::from(max_workers) * f64::from(load)).floor() as u32
     }
 
-    /// Staff this building requests from the next allocation; zero when inactive.
+    /// Staff target counted against the settlement workforce budget; zero when inactive.
+    /// The actual production request may be empty if an alternative recipe is unselected.
     pub fn requested_workers(&self) -> u32 {
         if self.is_active {
             Self::workers_at_load(self.definition.max_workers(), self.target_load)
@@ -123,6 +149,7 @@ impl Building {
         position: Position,
         definition: Arc<BuildingDefinition>,
     ) -> Self {
+        let selected_recipe = (definition.recipes().len() == 1).then_some(0);
         Self {
             instance_id,
             position,
@@ -131,11 +158,13 @@ impl Building {
             location_productivity: LocationProductivity::FULL,
             is_active: true,
             current_workers: 0,
+            selected_recipe,
         }
     }
 
     pub fn upgrade(&mut self, new_definition: Arc<BuildingDefinition>) {
         self.current_workers = self.current_workers.min(new_definition.max_workers());
+        self.selected_recipe = (new_definition.recipes().len() == 1).then_some(0);
         self.definition = new_definition;
     }
 }
@@ -220,7 +249,7 @@ mod tests {
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), 1)]);
-        let result = building.produce_from_grants(Some(&grants), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&grants), Default::default(), &[]);
         assert_eq!(result.produced[&material("stone")], 1);
         assert_eq!(result.unused[&material("wood")], 0);
     }
@@ -241,7 +270,7 @@ mod tests {
             (material("wood"), 3),
             (material("grain"), 1),
         ]);
-        let result = building.produce_from_grants(Some(&grants), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&grants), Default::default(), &[]);
         assert_eq!(result.produced[&material("stone")], 3);
         assert_eq!(result.unused[&material("wood")], 0);
         assert_eq!(result.unused[&material("grain")], 0);
@@ -260,7 +289,7 @@ mod tests {
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), amount)]);
-        let result = building.produce_from_grants(Some(&grants), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&grants), Default::default(), &[]);
         assert_eq!(result.produced[&material("stone")], u64::from(amount));
         assert_eq!(result.unused[&material("wood")], 0);
     }
@@ -328,7 +357,7 @@ mod tests {
         let mut granted = HashMap::new();
         granted.insert(material("wood"), 50);
 
-        let result = building.produce_from_grants(Some(&granted), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&granted), Default::default(), &[]);
 
         assert!(
             result.produced.is_empty(),
@@ -356,7 +385,7 @@ mod tests {
         granted.insert(ResourceType::Labour, 5); // Attempt to assign workers
         granted.insert(material("wood"), 20);
 
-        let result = building.produce_from_grants(Some(&granted), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&granted), Default::default(), &[]);
 
         assert!(
             result.produced.is_empty(),
@@ -391,7 +420,7 @@ mod tests {
         granted.insert(ResourceType::Labour, 10);
         granted.insert(material("wood"), 10);
 
-        let result = building.produce_from_grants(Some(&granted), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&granted), Default::default(), &[]);
 
         assert_eq!(building.current_workers, 10);
         assert_eq!(*result.produced.get(&material("stone")).unwrap_or(&0), 20);
@@ -416,7 +445,7 @@ mod tests {
         granted.insert(ResourceType::Labour, 5);
         granted.insert(material("wood"), 15);
 
-        let result = building.produce_from_grants(Some(&granted), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&granted), Default::default(), &[]);
 
         assert_eq!(building.current_workers, 5);
         assert_eq!(
@@ -460,7 +489,7 @@ mod tests {
         granted.insert(material("wood"), 10);
         granted.insert(material("grain"), 2);
 
-        let result = building.produce_from_grants(Some(&granted), Default::default(), &[], None);
+        let result = building.produce_from_grants(Some(&granted), Default::default(), &[]);
 
         assert_eq!(building.current_workers, 10);
 

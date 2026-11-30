@@ -15,6 +15,7 @@ enum Target {
     Upgrade(BuildingId),
     Project(ProjectId),
     Workers(BuildingId),
+    Recipe(BuildingId),
     StorageOrder,
     Market,
 }
@@ -26,6 +27,7 @@ impl Target {
             SettlementAction::Upgrade { building_id, .. } => Self::Upgrade(*building_id),
             SettlementAction::CancelProject { project_id } => Self::Project(*project_id),
             SettlementAction::SetBuildingWorkers { building_id, .. } => Self::Workers(*building_id),
+            SettlementAction::SetBuildingRecipe { building_id, .. } => Self::Recipe(*building_id),
             SettlementAction::SetStorageOrder { .. } => Self::StorageOrder,
             SettlementAction::PublishMarketOffers { .. } | SettlementAction::ClearMarketOffers => {
                 Self::Market

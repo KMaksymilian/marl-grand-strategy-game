@@ -1,5 +1,4 @@
 //! Input/labour demand, allocation resolution and exact recipe execution.
-mod cycles;
 
 use super::{Building, ProductionResult};
 use crate::domain::buildings::definition::BuildingBehavior;
@@ -10,15 +9,31 @@ use crate::domain::economy::ResourceType;
 use crate::domain::spatial::site::SiteEvaluation;
 use std::collections::HashMap;
 
+type Materials<'a> = &'a [(ResourceType, u32)];
+
 impl Building {
+    /// The selected catalog recipe or existing programmatic production behaviors.
+    fn production_materials(&self) -> impl Iterator<Item = (Materials<'_>, Materials<'_>)> {
+        self.selected_recipe()
+            .into_iter()
+            .map(|recipe| (recipe.inputs.as_slice(), recipe.outputs.as_slice()))
+            .chain(
+                self.definition
+                    .behaviors()
+                    .iter()
+                    .filter_map(|behavior| match behavior {
+                        BuildingBehavior::Production { inputs, outputs } => {
+                            Some((inputs.as_slice(), outputs.as_slice()))
+                        }
+                        BuildingBehavior::StatModifier { .. } => None,
+                    }),
+            )
+    }
+
     pub fn calculate_demand(&self) -> HashMap<ResourceType, u32> {
-        if self.definition.cycle_production().is_some() {
-            return self.calculate_cycle_demand(self.preferred_cycle_recipe(|_| u32::MAX));
-        }
-
         let mut demand = HashMap::new();
-
-        if !self.is_active {
+        let configured = !self.definition.recipes().is_empty();
+        if !self.is_active || (configured && self.selected_recipe().is_none()) {
             return demand;
         }
 
@@ -27,11 +42,18 @@ impl Building {
             demand.insert(ResourceType::Labour, labor_needed);
         }
 
-        for behavior in self.definition.behaviors() {
-            if let BuildingBehavior::Production { inputs, .. } = behavior {
-                for (res, amount) in inputs {
-                    *demand.entry(res.clone()).or_insert(0) +=
-                        (*amount as f64 * f64::from(self.target_load)).floor() as u32;
+        for (inputs, _) in self.production_materials() {
+            for (resource, amount) in inputs {
+                let requested = if configured {
+                    (u64::from(*amount) * u64::from(labor_needed))
+                        .div_ceil(u64::from(self.definition.max_workers()))
+                        as u32
+                } else {
+                    // Preserve the demand policy of programmatic production behaviors.
+                    (f64::from(*amount) * f64::from(self.target_load)).floor() as u32
+                };
+                if requested > 0 || !configured {
+                    *demand.entry(resource.clone()).or_insert(0) += requested;
                 }
             }
         }
@@ -43,26 +65,18 @@ impl Building {
         granted: Option<&HashMap<ResourceType, u32>>,
         site: SiteEvaluation,
         modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
-        cycle_recipe: Option<usize>,
     ) -> ProductionResult {
         let mut material_grants = granted.cloned().unwrap_or_default();
 
         let labor = material_grants.remove(&ResourceType::Labour).unwrap_or(0);
-        if self.is_active {
+        if self.is_active
+            && (self.definition.recipes().is_empty() || self.selected_recipe().is_some())
+        {
             self.current_workers = labor.min(self.definition.max_workers());
         } else {
             self.current_workers = 0;
         }
 
-        if let Some(production) = self.definition.cycle_production() {
-            return self.execute_cycles(
-                production,
-                cycle_recipe,
-                material_grants,
-                site,
-                modifier_strategies,
-            );
-        }
         self.execute_production(material_grants, site, modifier_strategies)
     }
 
@@ -101,44 +115,43 @@ impl Building {
 
         let production_yield = self.production_yield(site, modifier_strategies);
 
-        // Recipes run in definition order against the remaining material balance.
         // Exact fractions avoid floating-point rounding at the withdrawal boundary.
-        for behavior in self.definition.behaviors() {
-            if let BuildingBehavior::Production { inputs, outputs } = behavior {
-                let mut required: HashMap<&ResourceType, u64> = HashMap::new();
-                for (resource, amount) in inputs {
-                    *required.entry(resource).or_default() += u64::from(*amount);
+        // Catalog buildings process only their selected recipe; programmatic behaviors
+        // preserve definition order against the remaining material balance.
+        for (inputs, outputs) in self.production_materials() {
+            let mut required: HashMap<&ResourceType, u64> = HashMap::new();
+            for (resource, amount) in inputs {
+                *required.entry(resource).or_default() += u64::from(*amount);
+            }
+            let mut numerator = u128::from(self.current_workers);
+            let mut denominator = u128::from(self.definition.max_workers());
+            for (&resource, &amount) in &required {
+                let available = u128::from(unused.get(resource).copied().unwrap_or(0));
+                if amount > 0 && available * denominator < u128::from(amount) * numerator {
+                    numerator = available;
+                    denominator = u128::from(amount);
                 }
-                let mut numerator = u128::from(self.current_workers);
-                let mut denominator = u128::from(self.definition.max_workers());
-                for (&resource, &amount) in &required {
-                    let available = u128::from(unused.get(resource).copied().unwrap_or(0));
-                    if amount > 0 && available * denominator < u128::from(amount) * numerator {
-                        numerator = available;
-                        denominator = u128::from(amount);
-                    }
+            }
+            if numerator == 0 {
+                continue;
+            }
+            // Aggregate repeated inputs before rounding so each resource is
+            // withdrawn once, never exceeding its remaining grant.
+            for (resource, amount) in required {
+                let consumed = (u128::from(amount) * numerator).div_ceil(denominator);
+                if consumed > 0 {
+                    let remaining = unused.get_mut(resource).expect("input must be granted");
+                    *remaining = remaining
+                        .checked_sub(
+                            u32::try_from(consumed).expect("consumption cannot exceed grant"),
+                        )
+                        .expect("recipe cannot consume more than its remaining grant");
                 }
-                if numerator == 0 {
-                    continue;
-                }
-                // Aggregate repeated inputs before rounding so each resource is
-                // withdrawn once, never exceeding its remaining grant.
-                for (resource, amount) in required {
-                    let consumed = (u128::from(amount) * numerator).div_ceil(denominator);
-                    if consumed > 0 {
-                        let remaining = unused.get_mut(resource).expect("input must be granted");
-                        *remaining = remaining
-                            .checked_sub(
-                                u32::try_from(consumed).expect("consumption cannot exceed grant"),
-                            )
-                            .expect("recipe cannot consume more than its remaining grant");
-                    }
-                }
-                for (resource, amount) in outputs {
-                    let output = production_yield.scale_output(*amount, numerator, denominator);
-                    let total = produced.entry(resource.clone()).or_insert(0_u64);
-                    *total = total.saturating_add(output);
-                }
+            }
+            for (resource, amount) in outputs {
+                let output = production_yield.scale_output(*amount, numerator, denominator);
+                let total = produced.entry(resource.clone()).or_insert(0_u64);
+                *total = total.saturating_add(output);
             }
         }
         ProductionResult { produced, unused }

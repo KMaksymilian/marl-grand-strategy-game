@@ -219,7 +219,6 @@ fn observation_describes_the_local_economy() {
             requires_coast: false,
             requires_province_deposit: false,
             biome_efficiencies: None,
-            cycles_per_turn: None,
             building_type: BuildingTypeId::new("farm"),
             name: "Farm".into(),
             tier: 1,
@@ -227,6 +226,7 @@ fn observation_describes_the_local_economy() {
             construction_resources: BTreeMap::from([(material("wood"), 2)]),
             construction_turns: 2,
             recipes: vec![RecipeObservation {
+                id: None,
                 inputs: BTreeMap::new(),
                 outputs: BTreeMap::from([(material("grain"), 2)])
             }]

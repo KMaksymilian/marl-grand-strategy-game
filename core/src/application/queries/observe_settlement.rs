@@ -194,14 +194,12 @@ impl ObservationQuery<'_> {
                 requires_coast: definition.requires_coast(),
                 requires_province_deposit: definition.requires_province_deposit(),
                 biome_efficiencies: definition.biome_efficiencies().cloned(),
-                cycles_per_turn: definition
-                    .cycle_production()
-                    .map(|production| production.cycles_per_turn),
-                recipes: if let Some(production) = definition.cycle_production() {
-                    production
-                        .recipes
+                recipes: if !definition.recipes().is_empty() {
+                    definition
+                        .recipes()
                         .iter()
                         .map(|recipe| RecipeObservation {
+                            id: Some(recipe.id.clone()),
                             inputs: summed(&recipe.inputs),
                             outputs: summed(&recipe.outputs),
                         })
@@ -215,6 +213,7 @@ impl ObservationQuery<'_> {
                                 return None;
                             };
                             Some(RecipeObservation {
+                                id: None,
                                 inputs: summed(inputs),
                                 outputs: summed(outputs),
                             })
@@ -260,6 +259,7 @@ fn building_observation(building: &Building) -> BuildingObservation {
         max_workers,
         requested_workers: building.requested_workers(),
         current_workers: building.current_workers(),
+        selected_recipe_id: building.selected_recipe_id().map(str::to_owned),
         location_productivity: building.location_productivity(),
     }
 }

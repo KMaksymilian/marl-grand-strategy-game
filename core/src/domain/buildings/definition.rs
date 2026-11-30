@@ -5,16 +5,12 @@ use crate::domain::spatial::site::SiteRequirements;
 use crate::domain::world::terrain::biome::Biome;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-#[derive(Debug, Clone)]
-pub struct CycleRecipe {
+/// Full-turn input and output quantities at a building's maximum staffing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProductionRecipe {
+    pub id: String,
     pub inputs: Vec<(ResourceType, u32)>,
     pub outputs: Vec<(ResourceType, u32)>,
-}
-
-#[derive(Debug)]
-pub struct CycleProduction {
-    pub cycles_per_turn: u32,
-    pub recipes: Vec<CycleRecipe>,
 }
 
 #[derive(Debug, Clone)]
@@ -46,7 +42,7 @@ pub struct BuildingDefinition {
     behaviors: Vec<BuildingBehavior>,
     construction_cost: ProjectCost,
     site_requirements: SiteRequirements,
-    cycle_production: Option<CycleProduction>,
+    recipes: Vec<ProductionRecipe>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,8 +55,20 @@ pub enum DefinitionError {
     /// `max_workers` above `BuildingDefinition::MAX_WORKERS`.
     TooManyWorkers,
     InvalidBiomeEfficiencies,
-    InvalidCycleProduction,
+    InvalidProductionRecipes,
+    InvalidRecipeId(String),
+    DuplicateRecipeId(String),
 }
+pub(super) fn valid_identifier(id: &str) -> bool {
+    id.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && id.split('_').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        })
+}
+
 impl BuildingDefinition {
     /// Largest staff for which every count `0..=max_workers` maps to an exact
     /// `f32` building load (the integer range of `f32`).
@@ -82,7 +90,7 @@ impl BuildingDefinition {
             behaviors,
             construction_cost,
             site_requirements: SiteRequirements::default(),
-            cycle_production: None,
+            recipes: Vec::new(),
         };
         definition.validate()?;
         Ok(definition)
@@ -174,47 +182,45 @@ impl BuildingDefinition {
             .map_or(Some(100), |efficiencies| efficiencies.get(&biome).copied())
     }
 
-    pub fn with_cycle_production(
-        mut self,
-        cycles_per_turn: u32,
-        recipes: Vec<CycleRecipe>,
-    ) -> Result<Self, DefinitionError> {
-        if cycles_per_turn == 0
-            || self.max_workers == 0
+    pub fn with_recipes(mut self, recipes: Vec<ProductionRecipe>) -> Result<Self, DefinitionError> {
+        if self.max_workers == 0
             || recipes.is_empty()
             || self
                 .behaviors
                 .iter()
                 .any(|behavior| matches!(behavior, BuildingBehavior::Production { .. }))
         {
-            return Err(DefinitionError::InvalidCycleProduction);
+            return Err(DefinitionError::InvalidProductionRecipes);
         }
+        let mut ids = HashSet::new();
         for recipe in &recipes {
+            if !valid_identifier(&recipe.id) {
+                return Err(DefinitionError::InvalidRecipeId(recipe.id.clone()));
+            }
+            if !ids.insert(&recipe.id) {
+                return Err(DefinitionError::DuplicateRecipeId(recipe.id.clone()));
+            }
             if recipe.outputs.is_empty() {
-                return Err(DefinitionError::InvalidCycleProduction);
+                return Err(DefinitionError::InvalidProductionRecipes);
             }
             for materials in [&recipe.inputs, &recipe.outputs] {
                 let mut seen = HashSet::new();
                 for (resource, amount) in materials {
-                    if resource == &ResourceType::Labour
-                        || *amount == 0
-                        || !seen.insert(resource)
-                        || amount.checked_mul(cycles_per_turn).is_none()
-                    {
-                        return Err(DefinitionError::InvalidCycleProduction);
+                    if resource == &ResourceType::Labour {
+                        return Err(DefinitionError::LabourInRecipe);
+                    }
+                    if *amount == 0 || !seen.insert(resource) {
+                        return Err(DefinitionError::InvalidProductionRecipes);
                     }
                 }
             }
         }
-        self.cycle_production = Some(CycleProduction {
-            cycles_per_turn,
-            recipes,
-        });
+        self.recipes = recipes;
         Ok(self)
     }
 
-    pub fn cycle_production(&self) -> Option<&CycleProduction> {
-        self.cycle_production.as_ref()
+    pub fn recipes(&self) -> &[ProductionRecipe] {
+        &self.recipes
     }
 
     pub fn requires_coast(&self) -> bool {

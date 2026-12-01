@@ -45,3 +45,27 @@ The writer publishes a run after recording its complete horizon. The validator
 raises a failing CLI exit status for missing runs, incomplete output or a
 mismatch with the current protocol. Do not mix artifacts from different
 configurations when producing comparison tables.
+# Reporting
+
+Install the optional plotting dependency from `ml_brain/src/requirements-report.txt`.
+With `ml_brain/src` on `PYTHONPATH`, regenerate the report with:
+
+```text
+python -m marl_env.experiment_report --protocol scenarios/experiments/reference.toml --artifacts artifacts/evaluation --output artifacts/report
+```
+
+The report validates all scheduled test artifacts before reading them. Use
+`--split validation` for validation or repeat `--strategy` to report a subset.
+The CSV groups episodes by scenario, split, strategy, metric, and material.
+Each episode contributes one value. The report averages fulfillment first
+across settlements within each turn, then across turns. Trade counts and
+material volumes are episode totals. Volumes stay in storage units. Rejection
+rates use all submitted commands in the episode and are blank for runs without
+commands. Population change compares the first opening and last closing counts.
+
+The figures separate shared reward, active need fulfillment, fixed-basket
+fulfillment, and population change. Error bars show descriptive sample
+standard deviations across runs. They do not model dependence between runs
+that share a checkpoint or evaluation seed. The examples index identifies
+turns with the highest recorded single-material trade volume and the most
+rejected commands for each strategy and scenario.

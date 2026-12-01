@@ -4,6 +4,7 @@
 //! treasury shared equally, morale and desertion, grouping and disbanding.
 mod common;
 use common::material;
+use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
 use simulation_core::military::{RecruitsJoined, UnitTypeId};
 use simulation_core::nation::decree::DecreeId;
@@ -32,14 +33,20 @@ fn world_with_gold(gold: u32) -> World {
         Map::new(3, 1, vec![Area::new(0.5, 0.5); 3], vec![10, 20, 30]),
         [10, 20, 30].into_iter().map(Province::new).collect(),
     );
+    // As in configuration.toml: 500 display units of national stock per settlement.
+    world.set_national_stock_capacity_per_settlement(units(500));
     world
-        .add_settlement(10, Settlement::new(A, 100, 1_000, Arc::default()))
+        .add_settlement(10, Settlement::new(A, units(100), 1_000, Arc::default()))
         .unwrap();
     world
-        .add_settlement_to_nation(FIRST, 20, Settlement::new(B, 100, 1_000, Arc::default()))
+        .add_settlement_to_nation(
+            FIRST,
+            20,
+            Settlement::new(B, units(100), 1_000, Arc::default()),
+        )
         .unwrap();
     world
-        .add_settlement(30, Settlement::new(C, 100, 1_000, Arc::default()))
+        .add_settlement(30, Settlement::new(C, units(100), 1_000, Arc::default()))
         .unwrap();
     world.deposit_nation_gold(FIRST, gold).unwrap();
     world
@@ -99,6 +106,17 @@ fn population(simulation: &Simulation, id: SettlementId) -> u32 {
     simulation.world().settlement(id).unwrap().population()
 }
 
+/// Material quantities are stored in integer material units; the TOML files
+/// and these tests speak in display units (1 display unit = 100 units).
+fn units(display: u32) -> u32 {
+    display * MATERIAL_UNITS_PER_DISPLAY_UNIT
+}
+
+fn units64(display: u32) -> u64 {
+    u64::from(units(display))
+}
+
+/// The national stock of a material, in display units.
 fn stock(simulation: &Simulation, resource: &str) -> u32 {
     simulation
         .world()
@@ -106,6 +124,7 @@ fn stock(simulation: &Simulation, resource: &str) -> u32 {
         .unwrap()
         .stock()
         .amount(material(resource))
+        / MATERIAL_UNITS_PER_DISPLAY_UNIT
 }
 
 fn treasury(simulation: &Simulation) -> u64 {
@@ -240,7 +259,7 @@ fn recruitment_is_checked_before_anything_is_taken() {
             // the first missing material in catalogue order is reported.
             NationActionError::InsufficientStock {
                 resource: material("planks"),
-                requested: 25,
+                requested: units64(25),
                 available: 0
             },
         ]
@@ -253,7 +272,7 @@ fn equipment_comes_from_the_national_stock() {
     let mut world = world();
     for (resource, amount) in [("bronze", 60), ("planks", 50)] {
         world
-            .deposit_nation_resource(FIRST, material(resource), amount)
+            .deposit_nation_resource(FIRST, material(resource), units(amount))
             .unwrap();
     }
     let mut simulation = Simulation::new(world).unwrap();
@@ -304,7 +323,7 @@ fn recruitments_of_a_lost_settlement_are_cancelled_and_everything_goes_back() {
     let mut world = world();
     for resource in ["bronze", "planks"] {
         world
-            .deposit_nation_resource(FIRST, material(resource), 25)
+            .deposit_nation_resource(FIRST, material(resource), units(25))
             .unwrap();
     }
     let mut simulation = Simulation::new(world).unwrap();
@@ -319,11 +338,14 @@ fn recruitments_of_a_lost_settlement_are_cancelled_and_everything_goes_back() {
     assert_eq!(population(&simulation, B), 1_000);
     assert_eq!(
         change.equipment_returned,
-        std::collections::BTreeMap::from([(material("bronze"), 25), (material("planks"), 25)])
+        std::collections::BTreeMap::from([
+            (material("bronze"), units(25)),
+            (material("planks"), units(25))
+        ])
     );
     let warehouse = simulation.world().settlement(B).unwrap().inventory();
-    assert_eq!(warehouse.amount(material("bronze")), 25);
-    assert_eq!(warehouse.amount(material("planks")), 25);
+    assert_eq!(warehouse.amount(material("bronze")), units(25));
+    assert_eq!(warehouse.amount(material("planks")), units(25));
     // Neither side gets the units; A's recruitment goes on.
     let report = simulation.step().unwrap();
     let joined = &report.nations[&FIRST].military.recruits_joined;
@@ -351,7 +373,7 @@ fn full_upkeep_raises_morale_partial_upkeep_lowers_it_and_zero_morale_deserts() 
     let upkeep = &report.nations[&FIRST].military.upkeep;
     assert_eq!(
         (upkeep.soldiers, upkeep.food_demand, upkeep.gold_demand),
-        (100, 100, 100)
+        (100, units64(100), 100)
     );
     assert_eq!((upkeep.food_paid, upkeep.gold_paid), (0, 100));
     assert!(!upkeep.fully_supplied);
@@ -364,7 +386,7 @@ fn full_upkeep_raises_morale_partial_upkeep_lowers_it_and_zero_morale_deserts() 
     // Raw food in full: +20.
     let mut world = simulation.into_world();
     world
-        .deposit_nation_resource(FIRST, material("grain"), 100)
+        .deposit_nation_resource(FIRST, material("grain"), units(100))
         .unwrap();
     let mut simulation = Simulation::new(world).unwrap();
     let report = simulation.step().unwrap();
@@ -374,12 +396,15 @@ fn full_upkeep_raises_morale_partial_upkeep_lowers_it_and_zero_morale_deserts() 
     // Tier-2 food in full: +30, up to the maximum.
     let mut world = simulation.into_world();
     world
-        .deposit_nation_resource(FIRST, material("bread"), 100)
+        .deposit_nation_resource(FIRST, material("bread"), units(100))
         .unwrap();
     let mut simulation = Simulation::new(world).unwrap();
     let report = simulation.step().unwrap();
     let upkeep = &report.nations[&FIRST].military.upkeep;
-    assert_eq!((upkeep.tier2_food_paid, upkeep.morale_change), (100, 30));
+    assert_eq!(
+        (upkeep.tier2_food_paid, upkeep.morale_change),
+        (units64(100), 30)
+    );
     assert_eq!(morale(&simulation), Some(100));
 
     // Five unfed turns: the units desert and the army is gone.
@@ -398,7 +423,7 @@ fn full_upkeep_raises_morale_partial_upkeep_lowers_it_and_zero_morale_deserts() 
 fn a_shortage_is_shared_equally_so_every_unit_loses_morale() {
     let mut world = world();
     world
-        .deposit_nation_resource(FIRST, material("grain"), 150)
+        .deposit_nation_resource(FIRST, material("grain"), units(150))
         .unwrap();
     let mut simulation = Simulation::new(world).unwrap();
     // Two armies of 100 soldiers in provinces 10 and 20: 200 food needed.
@@ -409,7 +434,10 @@ fn a_shortage_is_shared_equally_so_every_unit_loses_morale() {
     simulation.step().unwrap();
     let report = simulation.step().unwrap();
     let upkeep = &report.nations[&FIRST].military.upkeep;
-    assert_eq!((upkeep.food_demand, upkeep.food_paid), (200, 150));
+    assert_eq!(
+        (upkeep.food_demand, upkeep.food_paid),
+        (units64(200), units64(150))
+    );
     assert_eq!(
         stock(&simulation, "grain"),
         0,
@@ -429,7 +457,7 @@ fn the_worse_shortage_decides_and_any_shortage_costs_a_point() {
     let morale_change = |grain: u32, gold: u32| {
         let mut world = world_with_gold(gold);
         world
-            .deposit_nation_resource(FIRST, material("grain"), grain)
+            .deposit_nation_resource(FIRST, material("grain"), units(grain))
             .unwrap();
         let mut simulation = Simulation::new(world).unwrap();
         army_of_two_levies(&mut simulation);
@@ -470,7 +498,7 @@ fn cavalry_and_siege_engines_cost_two_gold_per_soldier() {
     let mut world = world();
     for (resource, amount) in [("cattle", 25), ("steel", 25), ("planks", 50), ("tools", 25)] {
         world
-            .deposit_nation_resource(FIRST, material(resource), amount)
+            .deposit_nation_resource(FIRST, material(resource), units(amount))
             .unwrap();
     }
     let mut simulation = Simulation::new(world).unwrap();
@@ -480,7 +508,7 @@ fn cavalry_and_siege_engines_cost_two_gold_per_soldier() {
     );
     simulation.step().unwrap();
     assert_eq!(observe(&simulation).military.gold_upkeep, 200);
-    assert_eq!(observe(&simulation).military.food_upkeep, 100);
+    assert_eq!(observe(&simulation).military.food_upkeep, units64(100));
 }
 
 // ---------------------------------------------------------------- grouping and disbanding

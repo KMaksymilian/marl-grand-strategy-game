@@ -8,7 +8,9 @@ version = "0.1.0"
 dependencies = [
  "macroquad",
  "rand 0.10.2",
+ "serde",
  "simulation_core",
+ "toml",
 ]
 
 [[package]]
@@ -529,6 +531,7 @@ version = "0.1.0"
 dependencies = [
  "noise",
  "num-rational",
+ "num-traits",
  "rand 0.10.2",
  "rayon",
  "serde",

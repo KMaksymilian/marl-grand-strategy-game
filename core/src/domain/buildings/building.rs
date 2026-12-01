@@ -3,7 +3,7 @@ mod production;
 
 use crate::domain::spatial::Position;
 
-use super::definition::BuildingDefinition;
+use super::definition::{BuildingDefinition, ProductionRecipe};
 use super::productivity::LocationProductivity;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::BuildingId;
@@ -31,6 +31,7 @@ pub struct Building {
     location_productivity: LocationProductivity,
     is_active: bool,
     current_workers: u32,
+    selected_recipe: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,30 @@ impl Building {
 
     pub fn definition(&self) -> &BuildingDefinition {
         &self.definition
+    }
+
+    /// The configured recipe selected for this instance, if any.
+    pub fn selected_recipe_id(&self) -> Option<&str> {
+        self.selected_recipe().map(|recipe| recipe.id.as_str())
+    }
+
+    /// Changes the production recipe for subsequent turns. Unknown IDs leave it unchanged.
+    pub fn select_recipe(&mut self, id: &str) -> bool {
+        let Some(index) = self
+            .definition
+            .recipes()
+            .iter()
+            .position(|recipe| recipe.id == id)
+        else {
+            return false;
+        };
+        self.selected_recipe = Some(index);
+        true
+    }
+
+    fn selected_recipe(&self) -> Option<&ProductionRecipe> {
+        self.selected_recipe
+            .and_then(|index| self.definition.recipes().get(index))
     }
 
     pub fn target_load(&self) -> f32 {
@@ -71,6 +96,9 @@ impl Building {
 
     pub fn set_active(&mut self, active: bool) {
         self.is_active = active;
+        if !active {
+            self.current_workers = 0;
+        }
     }
 
     /// Staff requested at a given load; the same rounding as the turn's labour demand.
@@ -78,7 +106,8 @@ impl Building {
         (f64::from(max_workers) * f64::from(load)).floor() as u32
     }
 
-    /// Staff this building requests from the next allocation; zero when inactive.
+    /// Staff target counted against the settlement workforce budget; zero when inactive.
+    /// The actual production request may be empty if an alternative recipe is unselected.
     pub fn requested_workers(&self) -> u32 {
         if self.is_active {
             Self::workers_at_load(self.definition.max_workers(), self.target_load)
@@ -123,6 +152,7 @@ impl Building {
         position: Position,
         definition: Arc<BuildingDefinition>,
     ) -> Self {
+        let selected_recipe = (definition.recipes().len() == 1).then_some(0);
         Self {
             instance_id,
             position,
@@ -131,11 +161,13 @@ impl Building {
             location_productivity: LocationProductivity::FULL,
             is_active: true,
             current_workers: 0,
+            selected_recipe,
         }
     }
 
     pub fn upgrade(&mut self, new_definition: Arc<BuildingDefinition>) {
         self.current_workers = self.current_workers.min(new_definition.max_workers());
+        self.selected_recipe = (new_definition.recipes().len() == 1).then_some(0);
         self.definition = new_definition;
     }
 }
@@ -213,10 +245,10 @@ mod tests {
         let def = create_test_def(
             "repeated",
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 1), (material("wood"), 1)],
-                outputs: vec![(material("stone"), 2)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 1), (material("wood"), 1)],
+                vec![(material("stone"), 2)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), 1)]);
@@ -230,10 +262,10 @@ mod tests {
         let def = create_test_def(
             "fractional",
             3,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 7), (material("grain"), 3)],
-                outputs: vec![(material("stone"), 9)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), 7), (material("grain"), 3)],
+                vec![(material("stone"), 9)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([
@@ -253,10 +285,10 @@ mod tests {
         let def = create_test_def(
             "large",
             1,
-            vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), amount)],
-                outputs: vec![(material("stone"), amount)],
-            }],
+            vec![BuildingBehavior::production(
+                vec![(material("wood"), amount)],
+                vec![(material("stone"), amount)],
+            )],
         );
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         let grants = HashMap::from([(ResourceType::Labour, 1), (material("wood"), amount)]);
@@ -317,10 +349,7 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_no_workers_no_production() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 10)],
-        };
+        let behavior = BuildingBehavior::production(vec![], vec![(material("wood"), 10)]);
         let def = create_test_def("free_wood", 5, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -344,10 +373,7 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_inactive_building() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 10)],
-        };
+        let behavior = BuildingBehavior::production(vec![], vec![(material("wood"), 10)]);
         let def = create_test_def("free_wood", 5, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
         building.is_active = false;
@@ -379,10 +405,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_full_efficiency() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10)],
+            vec![(material("stone"), 20)],
+        );
         let def = create_test_def("stone_maker", 10, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -404,10 +430,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_partial_efficiency() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 20)],
-            outputs: vec![(material("stone"), 40)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 20)],
+            vec![(material("stone"), 40)],
+        );
         let def = create_test_def("stone_maker", 10, vec![behavior]);
         let mut building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, def);
 
@@ -433,10 +459,10 @@ mod tests {
 
     #[test]
     fn test_resolve_allocation_fractional_production_with_bottleneck() {
-        let behavior = BuildingBehavior::Production {
-            inputs: vec![(material("wood"), 10), (material("grain"), 5)],
-            outputs: vec![(material("stone"), 20)],
-        };
+        let behavior = BuildingBehavior::production(
+            vec![(material("wood"), 10), (material("grain"), 5)],
+            vec![(material("stone"), 20)],
+        );
 
         let def = Arc::new(
             BuildingDefinition::new(

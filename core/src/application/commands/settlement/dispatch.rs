@@ -29,6 +29,17 @@ impl<'a> CommandDispatch<'a> {
         action: &SettlementAction,
     ) -> Result<ActionEffect, ActionError> {
         match action {
+            SettlementAction::Demolish { building_id } => {
+                self.world
+                    .demolish_building(id, *building_id)
+                    .map_err(|error| match error {
+                        WorldError::Building(error) => building_error(error),
+                        _ => ActionError::ExecutionFailed,
+                    })?;
+                Ok(ActionEffect::BuildingDemolished {
+                    building_id: *building_id,
+                })
+            }
             SettlementAction::Construct {
                 building_type,
                 position,
@@ -95,6 +106,20 @@ impl<'a> CommandDispatch<'a> {
                     workers: *workers,
                 })
             }
+            SettlementAction::SetBuildingRecipe {
+                building_id,
+                recipe_id,
+            } => {
+                self.world
+                    .settlement_mut(id)
+                    .expect("settlement checked")
+                    .set_building_recipe(*building_id, recipe_id)
+                    .map_err(building_error)?;
+                Ok(ActionEffect::BuildingRecipeSet {
+                    building_id: *building_id,
+                    recipe_id: recipe_id.clone(),
+                })
+            }
             SettlementAction::SetStorageOrder { order } => {
                 self.world
                     .settlement_mut(id)
@@ -104,7 +129,10 @@ impl<'a> CommandDispatch<'a> {
                 Ok(ActionEffect::StorageOrderSet)
             }
             SettlementAction::PublishMarketOffers { offers } => {
-                let offers = resolve_offers(offers)?;
+                let offers = offers
+                    .iter()
+                    .map(|offer| (offer.resource.clone(), offer.to_offer()))
+                    .collect();
                 self.world
                     .settlement_mut(id)
                     .expect("settlement checked")
@@ -163,6 +191,7 @@ fn project_error(error: WorldError, site: Option<Position>) -> ActionError {
         WorldError::Project(ProjectError::BuildingAlreadyUpgrading(building_id)) => {
             ActionError::BuildingAlreadyUpgrading { building_id }
         }
+        WorldError::Project(ProjectError::BuildingRule(rule)) => ActionError::BuildingRule { rule },
         WorldError::Project(ProjectError::MissingProject(project_id)) => {
             ActionError::UnknownProject { project_id }
         }
@@ -209,6 +238,13 @@ fn building_error(error: BuildingCommandError) -> ActionError {
         BuildingCommandError::MissingBuilding(building_id) => {
             ActionError::UnknownBuilding { building_id }
         }
+        BuildingCommandError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        } => ActionError::UnknownRecipe {
+            building_id,
+            recipe_id,
+        },
         BuildingCommandError::WorkersAboveCapacity {
             building_id,
             workers,
@@ -238,9 +274,12 @@ fn building_error(error: BuildingCommandError) -> ActionError {
 
 pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
     match error {
+        TradeCommandError::MarketCapacityExceeded => ActionError::MarketCapacityExceeded,
+        TradeCommandError::CaravanCapacityExceeded => ActionError::CaravanCapacityExceeded,
         TradeCommandError::UnknownMaterial(resource) => ActionError::UnknownMaterial { resource },
         TradeCommandError::LabourIsNotTradable => ActionError::LabourIsNotTradable,
         TradeCommandError::ZeroUnits(resource) => ActionError::ZeroUnits { resource },
+        TradeCommandError::DuplicateOffer(resource) => ActionError::DuplicateOffer { resource },
         TradeCommandError::EmptyOrder => ActionError::EmptyOrder,
         TradeCommandError::NothingToCarry => ActionError::NothingToCarry,
         TradeCommandError::TradeWithSelf => ActionError::TradeWithSelf,

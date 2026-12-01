@@ -1,7 +1,7 @@
 //! Building registration, activity, utilization and productivity settings.
 use super::super::{BuildingCommandError, Settlement};
 use crate::domain::buildings::Building;
-use crate::domain::buildings::definition::{BuildingBehavior, BuildingDefinition};
+use crate::domain::buildings::definition::BuildingDefinition;
 use crate::domain::buildings::productivity::BuildingProductivityCalculator;
 use crate::domain::buildings::productivity::{ProductionModifierStrategy, TravelCostSource};
 use crate::domain::economy::ResourceType;
@@ -22,14 +22,10 @@ impl Settlement {
         &self,
         definition: &BuildingDefinition,
     ) -> Option<ResourceType> {
-        let recipes = definition
-            .behaviors()
+        definition
+            .recipes()
             .iter()
-            .flat_map(|behavior| match behavior {
-                BuildingBehavior::Production { inputs, outputs } => inputs.iter().chain(outputs),
-                BuildingBehavior::StatModifier { .. } => [].iter().chain(&[]),
-            });
-        recipes
+            .flat_map(|recipe| recipe.inputs.iter().chain(&recipe.outputs))
             .map(|(resource, _)| resource)
             .chain(definition.construction_cost().needed_resources.keys())
             .chain(definition.site_requirements().deposits())
@@ -51,6 +47,8 @@ impl Settlement {
         if let Some(resource) = self.first_unknown_building_material(building.definition()) {
             return Err(BuildingCommandError::UnknownMaterial(resource));
         }
+        self.validate_new_building_rules(building.definition())
+            .map_err(BuildingCommandError::BuildingRule)?;
         environment
             .evaluate_site(position, building.definition().site_requirements())
             .map_err(BuildingCommandError::Territory)?;
@@ -67,6 +65,26 @@ impl Settlement {
         self.building_manager
             .construct_building(building, environment)
             .expect("building ID was checked before spatial registration");
+        self.refresh_warehouse_capacity();
+        Ok(())
+    }
+
+    /// Switches the selected recipe of an existing building; an invalid ID changes nothing.
+    pub fn set_building_recipe(
+        &mut self,
+        building_id: BuildingId,
+        recipe_id: &str,
+    ) -> Result<(), BuildingCommandError> {
+        let building = self
+            .building_manager
+            .get_mut(building_id)
+            .ok_or(BuildingCommandError::MissingBuilding(building_id))?;
+        if !building.select_recipe(recipe_id) {
+            return Err(BuildingCommandError::UnknownRecipe {
+                building_id,
+                recipe_id: recipe_id.to_owned(),
+            });
+        }
         Ok(())
     }
 
@@ -91,6 +109,7 @@ impl Settlement {
             .get_mut(id)
             .ok_or(BuildingCommandError::MissingBuilding(id))?
             .set_active(active);
+        self.refresh_warehouse_capacity();
         Ok(())
     }
 

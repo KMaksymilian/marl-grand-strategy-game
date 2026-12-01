@@ -2,12 +2,14 @@
 //! Commands and turn processing are implemented on the same type in child modules.
 mod commands;
 mod economy;
+mod passive_buildings;
 pub mod projects;
 mod trading;
 mod turn;
 
 pub use commands::TradeCommandError;
-pub use economy::{NeedRegistry, NeedTier};
+pub(crate) use commands::{CaravanUsage, offer_units};
+pub use economy::{NeedRegistry, NeedTier, NeedsConfigError};
 pub use trading::CaravanOrder;
 pub use turn::report as turn_report;
 pub(crate) use turn::{PreparedTurn, ProducedTurn};
@@ -31,6 +33,10 @@ pub enum BuildingCommandError {
     DuplicateBuilding(BuildingId),
     Territory(crate::domain::spatial::TerritoryError),
     MissingBuilding(BuildingId),
+    UnknownRecipe {
+        building_id: BuildingId,
+        recipe_id: String,
+    },
     WorkersAboveCapacity {
         building_id: BuildingId,
         workers: u32,
@@ -45,6 +51,7 @@ pub enum BuildingCommandError {
         available: u32,
     },
     InvalidLoad,
+    BuildingRule(crate::domain::buildings::passive::BuildingRuleError),
 }
 
 /// Managers are implementation details; public views cannot mutate their collections.
@@ -63,6 +70,7 @@ pub struct Settlement {
     trade: TradeManager,
     building_manager: BuildingManager,
     population_manager: PopulationManager,
+    last_needs_satisfaction: Option<f32>,
     project_manager: ProjectManager,
 }
 
@@ -98,8 +106,13 @@ impl Settlement {
             trade: TradeManager::default(),
             building_manager: BuildingManager::new(),
             population_manager: PopulationManager::new(initial_population, need_registry),
+            last_needs_satisfaction: None,
             project_manager: ProjectManager::new(),
         }
+    }
+
+    pub(crate) fn last_needs_satisfaction(&self) -> Option<f32> {
+        self.last_needs_satisfaction
     }
 
     pub fn id(&self) -> SettlementId {

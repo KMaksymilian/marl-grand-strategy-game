@@ -1,6 +1,9 @@
 //! Published market offers, caravan orders, funded departures and returns waiting to be unloaded.
 mod lifecycle;
+mod market_offers;
+pub(super) use market_offers::MarketOffers;
 
+use crate::domain::buildings::passive::TradeLimitBonuses;
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::SettlementId;
 use crate::domain::intelligence::InformationSnapshot;
@@ -41,8 +44,9 @@ impl CaravanOrder {
 
 #[derive(Debug, Default)]
 pub(in crate::domain::settlement) struct TradeManager {
+    pub(super) base_limits: Option<TradeLimitBonuses>,
     /// Copied into the market book and funded at the start of every turn.
-    pub(in crate::domain::settlement) market_offers: HashMap<ResourceType, TradeOffer>,
+    pub(in crate::domain::settlement) market_offers: MarketOffers,
     /// Funds withdrawn at acceptance; released for departure in queue order.
     pub(in crate::domain::settlement) orders: Vec<CaravanOrder>,
     /// Due for departure this turn; collected by the world coordinator.

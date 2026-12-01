@@ -24,17 +24,23 @@ generation: [application/queries/observe_settlement.rs](../../../core/src/applic
 | `turn`, `settlement_id`, `province_id` | Completed global turns and identity. |
 | `population`, `gold` | Population size and treasury. |
 | `inventory` | `capacity`, `stored` (materials, no Labour), `stored_total`, `pending` buffer, `storage_order`. |
-| `workforce` | `available` (population), `requested` (staff of active buildings), `employed` (staff received in the last allocation). |
+| `workforce` | `available` (population), `requested` (staffing targets of active buildings, including unselected recipes), `employed` (staff received in the last allocation). |
 | `needs_per_turn` | Materials the population requests each turn. |
-| `buildings` | Ascending ID: type, position, active, `max_workers`, `requested_workers`, `current_workers`, `location_productivity`. |
+| `buildings` | Ascending ID: type, position, active, `max_workers`, `requested_workers`, `current_workers`, `selected_recipe_id`, `location_productivity`. |
 | `projects` | Queue order: `target` (`construct` with type and position, `upgrade` with building and type), remaining materials and turns. |
 | `next_project_id` | ID the next accepted construction or upgrade receives. |
 | `trade` | Own `market_offers`, caravan counts and `known_markets` delivered by returning caravans. Each known market includes its settlement, province, observation turn and observed offers. |
 | `last_turn` | Satisfaction, missing needs, produced, consumed by population/projects/production, lost, trade reserved/received, gold received, market trade count, caravans dispatched, unfunded caravan orders, completed and failed project IDs. |
 | `territory` | Every tile of the own province in row-major order: elevation, moisture, optional `deposit`, `coastal`, occupancy and `buildable`. |
 | `trade_partners` | Other settlements as `{settlement_id, province_id, nation_id, trade_allowed}`, ascending ID; `nation_id` is the public owner, `trade_allowed` is false while the two nations are at war or under an embargo. |
-| `building_types` | The public catalog: name, tier, `max_workers`, construction cost and turns, recipes and optional `required_deposit` and `requires_coast`. |
+| `building_types` | The public catalog: name, tier, `max_workers`, construction cost and turns, named recipes with full-turn input/output amounts, optional `required_deposit` and `requires_coast`. |
 | `nation` | The owner's policy: `nation_id`, `tax_rate`, `capital`, `is_capital`, `active_decrees`, `at_war_with`. Every settlement belongs to a nation. See [Nations](nations.md). |
+
+A building with multiple recipes does not request production resources until an
+agent chooses a recipe through `set_building_recipe`. The selected ID is visible
+in `selected_recipe_id`. Staffing targets are remembered and count against the
+settlement's workforce budget, but an unselected recipe receives no staff.
+Recipe IDs are included in the catalog observation.
 
 `buildable` covers province membership, land and vacancy. For a particular
 blueprint, the command also checks that the tile has its `required_deposit`,

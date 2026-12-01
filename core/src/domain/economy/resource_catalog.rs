@@ -1,7 +1,8 @@
 use super::{ResourceId, ResourceType};
+use crate::domain::world::terrain::biome::Biome;
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::Path;
@@ -34,7 +35,20 @@ pub struct ResourceDefinition {
     category: ResourceCategory,
     #[serde(default)]
     aliases: Vec<String>,
+    deposit: Option<DepositDefinition>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DepositDefinition {
     max_vein_tiles: Option<NonZeroU32>,
+    probabilities: BTreeMap<Biome, u8>,
+}
+
+impl DepositDefinition {
+    pub(crate) fn chance_for(&self, biome: Biome) -> u8 {
+        self.probabilities.get(&biome).copied().unwrap_or_default()
+    }
 }
 
 impl ResourceDefinition {
@@ -55,7 +69,11 @@ impl ResourceDefinition {
     }
 
     pub fn max_vein_tiles(&self) -> Option<NonZeroU32> {
-        self.max_vein_tiles
+        self.deposit.as_ref()?.max_vein_tiles
+    }
+
+    pub(crate) fn deposit(&self) -> Option<&DepositDefinition> {
+        self.deposit.as_ref()
     }
 
     pub fn food_class(&self) -> Option<FoodClass> {
@@ -74,11 +92,20 @@ pub enum ResourceCatalogError {
     InvalidIdentifier(String),
     LabourIsNotMaterial,
     DuplicateMaterial(ResourceType),
-    InvalidTier { resource: ResourceType, tier: u8 },
+    InvalidTier {
+        resource: ResourceType,
+        tier: u8,
+    },
     EmptyName(ResourceType),
     InvalidAlias(String),
     DuplicateIdentifier(String),
     InvalidCoalAlias(&'static str),
+    OceanDeposit(ResourceType),
+    InvalidDepositProbability {
+        resource: ResourceType,
+        biome: Biome,
+        probability: u8,
+    },
 }
 
 impl fmt::Display for ResourceCatalogError {
@@ -99,6 +126,20 @@ impl fmt::Display for ResourceCatalogError {
             Self::InvalidAlias(id) => write!(f, "invalid material alias {id:?}"),
             Self::DuplicateIdentifier(id) => write!(f, "duplicate material identifier {id:?}"),
             Self::InvalidCoalAlias(id) => write!(f, "material alias {id:?} must resolve to coal"),
+            Self::OceanDeposit(resource) => {
+                write!(
+                    f,
+                    "material {resource:?} cannot define deposits in the ocean"
+                )
+            }
+            Self::InvalidDepositProbability {
+                resource,
+                biome,
+                probability,
+            } => write!(
+                f,
+                "material {resource:?} has a deposit probability of {probability}% in {biome:?}; expected 0 through 100"
+            ),
         }
     }
 }
@@ -213,6 +254,20 @@ impl ResourceCatalog {
         }
         if definition.name.trim().is_empty() {
             return Err(ResourceCatalogError::EmptyName(resource));
+        }
+        if let Some(deposit) = &definition.deposit {
+            if deposit.probabilities.contains_key(&Biome::Ocean) {
+                return Err(ResourceCatalogError::OceanDeposit(resource));
+            }
+            for (&biome, &probability) in &deposit.probabilities {
+                if probability > 100 {
+                    return Err(ResourceCatalogError::InvalidDepositProbability {
+                        resource,
+                        biome,
+                        probability,
+                    });
+                }
+            }
         }
         self.register_id(&definition.id, &resource)?;
         for alias in &definition.aliases {

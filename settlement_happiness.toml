@@ -1,0 +1,29 @@
+# Happiness points, except rates explicitly stated in basis points.
+max_monument_happiness = 20
+tax_neutral_percentage_points = 10
+conquest_initial_penalty = 20
+conquest_recovery_per_turn = 5
+capital_loss_penalty = 10
+capital_loss_duration = 10
+gold_per_person_basis_points = 10000
+gold_happiness_baseline = 50
+
+[[bands]]
+minimum_happiness = 0
+population_change_basis_points = -200
+
+[[bands]]
+minimum_happiness = 30
+population_change_basis_points = -100
+
+[[bands]]
+minimum_happiness = 50
+population_change_basis_points = 0
+
+[[bands]]
+minimum_happiness = 55
+population_change_basis_points = 100
+
+[[bands]]
+minimum_happiness = 80
+population_change_basis_points = 200

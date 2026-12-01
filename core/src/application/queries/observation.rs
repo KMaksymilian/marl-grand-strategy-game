@@ -8,6 +8,10 @@
 //! live offers, caravans and any tile outside the own province. Returned
 //! caravans supply dated foreign-market snapshots.
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
+use crate::domain::buildings::effects::StatType;
+use crate::domain::buildings::passive::{
+    PassiveBuildingEffects, PassiveBuildingRules, TradeLimitBonuses,
+};
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
 use crate::domain::nation::decree::DecreeId;
@@ -28,8 +32,12 @@ pub struct SettlementObservation {
     pub settlement_id: SettlementId,
     pub province_id: usize,
     pub population: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happiness: Option<f64>,
     pub gold: u64,
     pub inventory: InventoryObservation,
+    #[serde(default)]
+    pub passive_building_effects: PassiveBuildingEffects,
     pub workforce: WorkforceObservation,
     /// Materials the population requests every turn at its current size.
     pub needs_per_turn: ResourceAmounts,
@@ -76,7 +84,7 @@ pub struct InventoryObservation {
 pub struct WorkforceObservation {
     /// Workers available each turn (the population).
     pub available: u32,
-    /// Staff requested by all active buildings for the next turn.
+    /// Combined staffing targets of active buildings, including unselected recipes.
     pub requested: u64,
     /// Staff the buildings actually received in the last allocation.
     pub employed: u64,
@@ -90,10 +98,13 @@ pub struct BuildingObservation {
     pub position: Position,
     pub active: bool,
     pub max_workers: u32,
-    /// Staff requested from the next allocation (zero when inactive).
+    /// Staffing target counted against the workforce budget (zero when inactive).
     pub requested_workers: u32,
     /// Staff received in the last allocation.
     pub current_workers: u32,
+    /// Current named recipe. Alternative recipes require an explicit selection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_recipe_id: Option<String>,
     /// Output multiplier from travel distance, in 0..=1.
     pub location_productivity: f64,
 }
@@ -127,6 +138,8 @@ pub enum ProjectTarget {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradeObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<TradeLimitBonuses>,
     /// Published market offers, ascending resource.
     pub market_offers: Vec<OfferSpec>,
     /// Latest delivered snapshot per foreign market, ascending market settlement ID.
@@ -159,8 +172,10 @@ pub struct KnownMarketOffer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LastTurnObservation {
-    /// Share of the population's needs met, in percent.
+    /// Share of the population's needs met, from 0.0 to 1.0.
     pub satisfaction_percent: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happiness: Option<crate::domain::settlement::turn_report::HappinessTurnReport>,
     pub missing_needs: Vec<ResourceType>,
     pub produced: ResourceTotals,
     pub population_consumed: ResourceTotals,
@@ -256,13 +271,33 @@ pub struct BuildingTypeObservation {
     pub required_deposit: Option<ResourceType>,
     #[serde(default)]
     pub requires_coast: bool,
-    /// Inputs and outputs per turn at full staff.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub requires_province_deposit: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub biome_efficiencies:
+        Option<std::collections::BTreeMap<crate::domain::world::terrain::biome::Biome, u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passive_rules: Option<PassiveBuildingRules>,
+    /// Quantities per fully staffed turn.
     pub recipes: Vec<RecipeObservation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_modifiers: Vec<StatModifierObservation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatModifierObservation {
+    pub stat: StatType,
+    pub base_amount: u32,
+    pub per_worker_amount: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecipeObservation {
+    /// Named recipe ID for the set_building_recipe action; optional when reading older observations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub inputs: ResourceAmounts,
     pub outputs: ResourceAmounts,
 }

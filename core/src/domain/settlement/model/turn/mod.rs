@@ -1,16 +1,17 @@
 //! Settlement phases shared by local turns and the global coordinator.
 pub mod report;
 use super::Settlement;
+use super::economy::BuildingRequests;
 use super::projects::ProjectOutcome;
 use super::turn_report::TradeTurnReport;
 use super::turn_report::{ConsumptionResult, InventoryTurnReport, MaterialTotals, TurnReport};
 use crate::domain::buildings::productivity::TravelCostSource;
 use crate::domain::economy::ResourceType;
-use crate::domain::economy::allocation::{
-    AllocationEngine, AllocationRecipient, AllocationResult, DemandRequest,
-};
+use crate::domain::economy::allocation::{AllocationEngine, AllocationRecipient, AllocationResult};
 use crate::domain::ids::BuildingId;
 use crate::domain::nation::taxation::tax_amount;
+use crate::domain::settlement::happiness::{HappinessOutcome, HappinessRules};
+use crate::domain::settlement::turn_report::HappinessTurnReport;
 use crate::domain::spatial::ConstructionSpace;
 use crate::domain::spatial::site::SiteEvaluation;
 use crate::domain::trade::caravan::Caravan;
@@ -20,8 +21,8 @@ pub(crate) struct PreparedTurn {
     trade: TradeTurnReport,
     projects: Vec<ProjectOutcome>,
     opening_stock: MaterialTotals,
-    building_requests: Vec<DemandRequest>,
-    sites: HashMap<BuildingId, SiteEvaluation>,
+    retained_stock_limit: Option<u32>,
+    building_requests: BuildingRequests,
 }
 
 pub(crate) struct AllocatedTurn {
@@ -29,6 +30,7 @@ pub(crate) struct AllocatedTurn {
     projects: Vec<ProjectOutcome>,
     allocations: AllocationResult,
     sites: HashMap<BuildingId, SiteEvaluation>,
+    retained_stock_limit: Option<u32>,
     inventory: InventoryTurnReport,
 }
 
@@ -88,10 +90,11 @@ impl Settlement {
         province_id: usize,
     ) -> PreparedTurn {
         self.building_manager.refresh_productivity(environment);
-        let mut opening_stock = InventoryTurnReport::snapshot(
-            &self.inventory_manager.main,
-            &self.inventory_manager.pending_production,
-        );
+        let main = &self.inventory_manager.main;
+        let retained_stock_limit = (main.total_amount() > u64::from(main.capacity()))
+            .then(|| u32::try_from(main.total_amount()).expect("stock fit the previous capacity"));
+        let mut opening_stock =
+            InventoryTurnReport::snapshot(main, &self.inventory_manager.pending_production);
         for (resource, amount) in self.trade.escrowed_goods() {
             *opening_stock.entry(resource.clone()).or_default() += u64::from(amount);
         }
@@ -101,7 +104,7 @@ impl Settlement {
         let mut trade = TradeTurnReport::default();
         self.reserve_market(&mut trade);
         self.trade_with_visitors(visitors, &mut trade, turn, province_id);
-        let (building_requests, sites) = self.building_manager.generate_requests(|building| {
+        let building_requests = self.building_manager.generate_requests(|building| {
             environment
                 .evaluate_site(
                     building.position(),
@@ -113,8 +116,8 @@ impl Settlement {
             trade,
             projects,
             opening_stock,
+            retained_stock_limit,
             building_requests,
-            sites,
         }
     }
 
@@ -122,14 +125,15 @@ impl Settlement {
         let mut requests = Vec::new();
         requests.extend(self.population_manager.generate_requests());
         requests.extend(self.project_manager.generate_requests());
-        requests.extend(prepared.building_requests);
+        requests.extend(prepared.building_requests.demands);
         let allocations = AllocationEngine::execute(&mut self.inventory_manager.main, requests);
         let inventory = InventoryTurnReport::from_allocations(prepared.opening_stock, &allocations);
         AllocatedTurn {
             trade: prepared.trade,
             projects: prepared.projects,
             allocations,
-            sites: prepared.sites,
+            sites: prepared.building_requests.sites,
+            retained_stock_limit: prepared.retained_stock_limit,
             inventory,
         }
     }
@@ -138,6 +142,7 @@ impl Settlement {
         let consumption = self
             .population_manager
             .process_allocation(allocated.allocations.get(&AllocationRecipient::Population));
+        self.last_needs_satisfaction = Some(consumption.satisfaction_percent);
         ConsumedTurn {
             allocated,
             consumption,
@@ -172,7 +177,7 @@ impl Settlement {
         let ProducedTurn {
             consumed,
             produced,
-            returned,
+            mut returned,
         } = produced;
         let ConsumedTurn {
             allocated,
@@ -182,18 +187,33 @@ impl Settlement {
             mut trade,
             mut projects,
             mut inventory,
+            retained_stock_limit,
             ..
         } = allocated;
         self.realize_caravan_orders(&mut trade);
         let mut incoming = produced;
-        for (resource, amount) in self.collect_trade_returns(&mut trade) {
+        let mut trade_returns = self.collect_trade_returns(&mut trade);
+        if let Some(limit) = retained_stock_limit {
+            for (resource, &units) in &trade.market_unsold {
+                *trade_returns
+                    .get_mut(resource)
+                    .expect("unsold stock was returned") -= units;
+                *returned.entry(resource.clone()).or_default() += units;
+            }
+            inventory.losses.extend(
+                self.inventory_manager
+                    .restore_reserved_stock(std::mem::take(&mut returned), limit),
+            );
+        }
+        for (resource, amount) in trade_returns {
             *incoming.entry(resource).or_default() += amount;
         }
         inventory.trade_reserved = trade.reserved();
         inventory.trade_received = trade.received.clone();
-        inventory.losses = self
-            .inventory_manager
-            .process_production_results(incoming, returned);
+        inventory.losses.extend(
+            self.inventory_manager
+                .process_production_results(incoming, returned),
+        );
         inventory
             .losses
             .extend(self.inventory_manager.commit_pending_production());
@@ -202,13 +222,35 @@ impl Settlement {
             &self.inventory_manager.pending_production,
         );
         projects.extend(self.resolve_completed_projects(environment));
+        // Staffing changes take effect after the current turn has settled its stock.
+        self.refresh_warehouse_capacity();
         TurnReport {
             trade,
             consumption,
             projects,
             inventory,
             taxation: None,
+            happiness: None,
         }
+    }
+
+    pub(crate) fn finish_happiness_turn(
+        &mut self,
+        rules: &HappinessRules,
+        happiness: HappinessOutcome,
+        report: &mut TurnReport,
+    ) {
+        let opening_population = self.population();
+        let demographics = rules.demographics(&happiness, opening_population);
+        let gold_income = rules.gross_gold_income(opening_population, &happiness);
+        let gold_credited = self.gold_inventory.add(gold_income);
+        self.population_manager.population = demographics.closing_population;
+        report.happiness = Some(HappinessTurnReport {
+            score: happiness.score(),
+            demographics,
+            gold_income,
+            gold_credited,
+        });
     }
 }
 
@@ -224,6 +266,41 @@ mod tests {
     use crate::domain::world::map as core_map;
     use crate::domain::world::pathfinding::path_finder as test_path;
     use crate::domain::world::terrain::area as test_area;
+
+    #[test]
+    fn recurring_gold_income_reports_only_what_fits_in_the_existing_balance() {
+        use crate::application::simulation::Simulation;
+        use crate::domain::economy::gold_inventory::GoldInventory;
+        use crate::domain::world::{Province, World};
+
+        let mut settlement = Settlement::new(SettlementId(1), 100, 1_000, Arc::default());
+        settlement.gold_inventory = GoldInventory::new(u64::MAX - 3);
+        let mut world = World::new(test_map(), vec![Province::new(0)]);
+        world.add_settlement(0, settlement).unwrap();
+        world
+            .set_happiness_rules(
+                HappinessRules::from_toml(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../settlement_happiness.toml",
+                )))
+                .unwrap(),
+            )
+            .unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        for expected_credit in [3, 0] {
+            let report = simulation.step().unwrap();
+            let happiness = report.settlements[&SettlementId(1)]
+                .happiness
+                .as_ref()
+                .unwrap();
+            assert!(happiness.gold_income > 3);
+            assert_eq!(happiness.gold_credited, expected_credit);
+            assert_eq!(
+                simulation.settlement(SettlementId(1)).unwrap().gold(),
+                u64::MAX
+            );
+        }
+    }
 
     fn test_map() -> core_map::Map {
         core_map::Map::new(
@@ -263,10 +340,7 @@ mod tests {
     }
 
     fn recipe(input: ResourceType, output: ResourceType) -> BuildingBehavior {
-        BuildingBehavior::Production {
-            inputs: vec![(input, 1)],
-            outputs: vec![(output, 1)],
-        }
+        BuildingBehavior::production(vec![(input, 1)], vec![(output, 1)])
     }
 
     fn add_building(
@@ -325,10 +399,10 @@ mod tests {
                 .concat(),
             )
             .unwrap();
-        let blueprint = definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), 3), (material("grain"), 3)],
-        }]);
+        let blueprint = definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("wood"), 3), (material("grain"), 3)],
+        )]);
         add_building(&mut food_first, 1, blueprint.clone(), &mut territory);
         add_building(&mut wood_first, 1, blueprint, &mut territory);
         let food_report = food_first.process_turn_for_test(
@@ -365,10 +439,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 3), (material("grain"), 3)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 3), (material("grain"), 3)],
+            )]),
             &mut territory,
         );
         assert!(
@@ -434,10 +508,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 4), (material("grain"), 4)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 4), (material("grain"), 4)],
+            )]),
             &mut territory,
         );
         let report = settlement.process_turn_for_test(
@@ -490,18 +564,15 @@ mod tests {
             .unwrap();
         settlement.inventory_manager.main.add(material("grain"), 10);
         settlement
-            .publish_trade_offers(HashMap::from([(
-                material("grain"),
-                TradeOffer::sell(10, 1),
-            )]))
+            .publish_trade_offers(vec![(material("grain"), TradeOffer::sell(10, 1))])
             .unwrap();
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("wood"), 10)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("wood"), 10)],
+            )]),
             &mut territory,
         );
 
@@ -537,10 +608,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![(material("wood"), 2)],
-                outputs: vec![(material("stone"), 5)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![(material("wood"), 2)],
+                vec![(material("stone"), 5)],
+            )]),
             &mut territory,
         );
         let report = settlement.process_turn_for_test(
@@ -559,10 +630,10 @@ mod tests {
     fn combined_building_production_can_exceed_u32_without_wrapping() {
         let mut territory = TerritoryManager::default();
         let mut settlement = Settlement::new(SettlementId(1), u32::MAX, 2, Arc::default());
-        let blueprint = definition(vec![BuildingBehavior::Production {
-            inputs: vec![],
-            outputs: vec![(material("wood"), u32::MAX)],
-        }]);
+        let blueprint = definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("wood"), u32::MAX)],
+        )]);
         add_building(&mut settlement, 1, blueprint.clone(), &mut territory);
         add_building(&mut settlement, 2, blueprint, &mut territory);
         let report = settlement.process_turn_for_test(
@@ -633,10 +704,10 @@ mod tests {
                 add_building(
                     &mut settlement,
                     id,
-                    definition(vec![BuildingBehavior::Production {
-                        inputs: vec![],
-                        outputs: vec![(output, 3)],
-                    }]),
+                    definition(vec![BuildingBehavior::production(
+                        vec![],
+                        vec![(output, 3)],
+                    )]),
                     &mut territory,
                 );
             }
@@ -1219,16 +1290,16 @@ mod tests {
     }
 
     #[test]
-    fn shared_recipe_inputs_are_consumed_only_once() {
+    fn duplicate_recipe_inputs_are_counted_together() {
         let mut territory = TerritoryManager::default();
         let mut settlement = Settlement::new(SettlementId(1), 100, 1, Arc::default());
         add_building(
             &mut settlement,
             1,
-            definition(vec![
-                recipe(material("wood"), material("stone")),
-                recipe(material("wood"), material("grain")),
-            ]),
+            definition(vec![BuildingBehavior::production(
+                vec![(material("wood"), 1), (material("wood"), 1)],
+                vec![(material("stone"), 2)],
+            )]),
             &mut territory,
         );
         settlement.inventory_manager.main.add(material("wood"), 1);
@@ -1315,10 +1386,10 @@ mod tests {
         add_building(
             &mut settlement,
             1,
-            definition(vec![BuildingBehavior::Production {
-                inputs: vec![],
-                outputs: vec![(material("grain"), 1)],
-            }]),
+            definition(vec![BuildingBehavior::production(
+                vec![],
+                vec![(material("grain"), 1)],
+            )]),
             &mut territory,
         );
         add_building(

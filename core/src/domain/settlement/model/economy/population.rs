@@ -1,8 +1,13 @@
+mod config;
+
 use crate::domain::economy::ResourceType;
 use crate::domain::economy::allocation::{AllocationRecipient, DemandRequest};
 use serde::Serialize;
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+pub use config::NeedsConfigError;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ConsumptionResult {
@@ -23,7 +28,7 @@ pub struct NeedRegistry {
 
 impl NeedRegistry {
     pub fn new(mut tiers: Vec<NeedTier>) -> Self {
-        tiers.sort_by_key(|b| std::cmp::Reverse(b.min_population));
+        tiers.sort_by_key(|tier| Reverse(tier.min_population));
         Self { tiers }
     }
 
@@ -70,6 +75,13 @@ impl PopulationManager {
     /// Use the same whole resource units as inventories, recipes and projects.
     /// Request generation and satisfaction evaluation share this demand.
     pub(crate) fn calculate_demand(&self) -> HashMap<ResourceType, u32> {
+        self.material_demand()
+            .into_iter()
+            .map(|(resource, amount)| (resource, inventory_quantity(amount)))
+            .collect()
+    }
+
+    fn material_demand(&self) -> HashMap<ResourceType, u64> {
         if self.population == 0 {
             return HashMap::new();
         }
@@ -85,37 +97,40 @@ impl PopulationManager {
         per_capita
             .into_iter()
             .filter_map(|(resource, amount)| {
-                let required = amount
-                    .checked_mul(self.population)
-                    .expect("population demand exceeds u32 capacity");
+                let required = u64::from(amount) * u64::from(self.population);
                 (required > 0).then_some((resource, required))
             })
             .collect()
     }
 
-    pub fn process_allocation(
+    pub(in crate::domain::settlement) fn process_allocation(
         &self,
-        granted_resources: Option<&HashMap<ResourceType, u32>>,
+        grants: Option<&HashMap<ResourceType, u32>>,
     ) -> ConsumptionResult {
-        let mut total_demanded = 0_u64;
-        let mut total_satisfied = 0_u64;
+        let mut material_required = 0_u128;
+        let mut material_satisfied = 0_u128;
         let mut missing_resources = Vec::new();
+        let received = |resource: &ResourceType| {
+            u64::from(
+                grants
+                    .and_then(|grants| grants.get(resource))
+                    .copied()
+                    .unwrap_or(0),
+            )
+        };
 
-        let empty_grants = HashMap::new();
-        let granted = granted_resources.unwrap_or(&empty_grants);
-
-        for (res, required) in self.calculate_demand() {
-            total_demanded += u64::from(required);
-            let received = granted.get(&res).copied().unwrap_or(0);
-            total_satisfied += u64::from(received.min(required));
-            if received < required {
-                missing_resources.push(res);
+        for (resource, required) in self.material_demand() {
+            material_required += u128::from(required);
+            let satisfied = received(&resource).min(required);
+            material_satisfied += u128::from(satisfied);
+            if satisfied < required {
+                missing_resources.push(resource);
             }
         }
-        missing_resources.sort_unstable();
 
-        let satisfaction_percent = if total_demanded > 0 {
-            (total_satisfied as f64 / total_demanded as f64) as f32
+        missing_resources.sort_unstable();
+        let satisfaction_percent = if material_required > 0 {
+            (material_satisfied as f64 / material_required as f64) as f32
         } else {
             1.0
         };
@@ -125,6 +140,10 @@ impl PopulationManager {
             missing_resources,
         }
     }
+}
+
+fn inventory_quantity(amount: u64) -> u32 {
+    u32::try_from(amount).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -254,9 +273,14 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "population demand exceeds u32 capacity")]
-    fn overflowing_population_demand_is_rejected() {
-        manager_with_tiers(2, &[&[(material("grain"), u32::MAX)]]).generate_requests();
+    fn large_population_demand_caps_the_request_but_reports_the_shortage() {
+        let resource = material("grain");
+        let manager = manager_with_tiers(2, &[&[(resource.clone(), u32::MAX)]]);
+        assert_eq!(manager.generate_requests()[0].demand[&resource], u32::MAX);
+        let grants = HashMap::from([(resource.clone(), u32::MAX)]);
+        let result = manager.process_allocation(Some(&grants));
+        assert_eq!(result.satisfaction_percent, 0.5);
+        assert_eq!(result.missing_resources, vec![resource]);
     }
 
     fn create_test_registry() -> Arc<NeedRegistry> {

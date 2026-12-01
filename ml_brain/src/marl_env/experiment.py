@@ -6,12 +6,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
-from .environment import Action, Observation
+from .environment import Action, BridgeError, Observation
 from .experiment_artifacts import RuntimeMetadata, validate_artifacts
-from .experiment_evaluation import evaluate_series, per_settlement_actions, record_policy_episode
+from .experiment_evaluation import evaluate_series, record_policy_episode, replay_episode
 from .experiment_jobs import JobStatus, WorkerSettings, code_revision
 from .experiment_protocol import ExperimentProtocol, RunSpec, load_protocol
 from .experiment_training import train_series
+from .policy import LocalPolicy
 
 
 def record_episode(
@@ -25,7 +26,7 @@ def record_episode(
     """Run a supplied policy with local observations and record each completed turn."""
     record_policy_episode(
         bridge_path, output_directory, protocol, run, runtime,
-        lambda _: per_settlement_actions(choose_actions),
+        lambda _: LocalPolicy(choose_actions),
     )
 
 
@@ -59,6 +60,10 @@ def main() -> None:
     train.add_argument("--training-scenario", help="Required when the protocol names several scenarios")
     evaluate = subcommands.add_parser("evaluate", help="Evaluate frozen policies on a scheduled split")
     _worker_arguments(evaluate)
+    evaluate.add_argument("--trace", action="store_true", help="Record actions and outcomes for replay")
+    replay = subcommands.add_parser("replay", help="Verify a recorded episode without invoking its policy")
+    replay.add_argument("run_directory", type=Path)
+    replay.add_argument("--bridge", required=True, type=Path)
     args = parser.parse_args()
 
     try:
@@ -79,11 +84,17 @@ def main() -> None:
             workers = WorkerSettings(tuple(args.device or ["cpu"]), args.workers_per_device)
             _print_status(evaluate_series(
                 args.bridge, args.output, protocol, runs, workers,
-                revision=args.revision or code_revision(),
+                revision=args.revision or code_revision(), trace=args.trace,
             ))
             return
+        if args.command == "replay":
+            run = next((item for item in runs if item.run_id == args.run_directory.name), None)
+            if run is None:
+                raise ValueError("run directory does not match the protocol and selected split")
+            print(json.dumps(replay_episode(args.bridge, args.run_directory, protocol, run), indent=2))
+            return
         issues = validate_artifacts(args.artifacts, protocol, runs=runs)
-    except (OSError, ValueError) as error:
+    except (BridgeError, OSError, ValueError) as error:
         parser.exit(2, f"{error}\n")
     if issues:
         parser.exit(1, "\n".join(issues) + "\n")

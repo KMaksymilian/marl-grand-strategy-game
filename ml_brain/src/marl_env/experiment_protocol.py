@@ -4,7 +4,7 @@ import hashlib
 import re
 import tomllib
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -30,6 +30,8 @@ class StrategySpec:
     id: str
     kind: str
     checkpoints: tuple[tuple[int, Path], ...] = ()
+    factory: str | None = None
+    options: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -160,6 +162,8 @@ def _strategies(
         kind = item.get("kind")
         keys = {"id", "kind"}
         checkpoints = ()
+        factory = None
+        options = {}
         if kind == "checkpoint":
             keys.add("checkpoints")
             checkpoint_paths = item.get("checkpoints")
@@ -171,10 +175,25 @@ def _strategies(
             )
             if len({path for _, path in checkpoints}) != len(checkpoints):
                 raise ProtocolError(f"strategy {strategy_id} requires a distinct checkpoint per training seed")
+        elif kind in ("python", "http", "llm"):
+            if kind == "python":
+                keys.add("factory")
+                factory = item.get("factory")
+                if not isinstance(factory, str) or not re.fullmatch(r"[^:\s]+:[^:\s]+", factory):
+                    raise ProtocolError(f"strategy {strategy_id} requires factory = 'module:name'")
+            if "options" in item:
+                keys.add("options")
+                options = item["options"]
+                if not isinstance(options, dict):
+                    raise ProtocolError(f"strategy {strategy_id} options must be a table")
+            required = {"http": ("url",), "llm": ("endpoint", "model")}.get(kind, ())
+            for name in required:
+                if not isinstance(options.get(name), str) or not options[name].strip():
+                    raise ProtocolError(f"strategy {strategy_id} requires options.{name}")
         elif kind != "baseline":
-            raise ProtocolError(f"strategy {strategy_id} kind must be baseline or checkpoint")
+            raise ProtocolError(f"strategy {strategy_id} kind must be baseline, checkpoint, python, http, or llm")
         _validate_keys(item, keys, f"strategy {strategy_id}")
-        strategies.append(StrategySpec(strategy_id, kind, checkpoints))
+        strategies.append(StrategySpec(strategy_id, kind, checkpoints, factory, options))
     return tuple(strategies)
 
 

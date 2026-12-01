@@ -146,12 +146,15 @@ class RunArtifactWriter:
         protocol: ExperimentProtocol,
         run: RunSpec,
         runtime: RuntimeMetadata,
+        *,
+        trace: bool = False,
     ):
         if run not in protocol.expected_runs(run.split, strategy_ids=(run.strategy_id,)):
             raise ValueError(f"{run.run_id}: run is not scheduled by the protocol")
         self._destination = Path(directory) / run.run_id
         self._horizon = run.horizon
         self._checkpoint = run.checkpoint
+        self._trace = trace
         self._metadata = {
             **_identity(protocol, run),
             "revision": runtime.revision,
@@ -181,17 +184,31 @@ class RunArtifactWriter:
             )
             self._csv = csv.writer(self._stream)
             self._csv.writerow(_COLUMNS)
+            if self._trace:
+                self._decisions = self._stack.enter_context(
+                    (self._stage / "decisions.jsonl").open("w", encoding="utf-8")
+                )
             return self
         except BaseException:
             self._stack.close()
             raise
 
-    def append_turn(self, turn: int, metrics: TurnMetrics) -> None:
+    def append_turn(
+        self, turn: int, metrics: TurnMetrics, *,
+        policy_metrics: Mapping[str, int | float] | None = None,
+        decision: dict | None = None,
+    ) -> None:
         if self._csv is None:
             raise RuntimeError("open the artifact writer before appending turns")
         if type(turn) is not int or turn != self._turns_written + 1 or turn > self._horizon:
             raise ValueError("append turns in order from 1 through the scheduled horizon")
+        if self._trace:
+            if decision is None or decision.get("turn") != turn:
+                raise ValueError("record one decision per traced turn")
+            self._decisions.write(json.dumps(decision, allow_nan=False, separators=(",", ":")) + "\n")
         self._csv.writerows(_turn_rows(turn, metrics))
+        if policy_metrics:
+            self._csv.writerows((turn, "", name, "", value) for name, value in policy_metrics.items())
         self._turns_written = turn
 
     def __exit__(self, exc_type, exc, traceback) -> None:
@@ -204,6 +221,9 @@ class RunArtifactWriter:
                     )
                 self._stream.close()
                 self._metadata["metrics_sha256"] = file_sha256(self._metrics_path)
+                if self._trace:
+                    self._decisions.close()
+                    self._metadata["decisions_sha256"] = file_sha256(self._stage / "decisions.jsonl")
                 (self._stage / "metadata.json").write_text(
                     json.dumps(self._metadata, indent=2, sort_keys=True, allow_nan=False) + "\n",
                     encoding="utf-8",
@@ -281,5 +301,11 @@ def validate_artifacts(
             _validate_metrics(metrics_path, run.horizon)
         except (OSError, ValueError, csv.Error) as error:
             errors.append(f"invalid metrics CSV: {error}")
+        if "decisions_sha256" in metadata:
+            try:
+                if file_sha256(run_directory / "decisions.jsonl") != metadata["decisions_sha256"]:
+                    errors.append("mismatched decisions_sha256")
+            except OSError as error:
+                errors.append(f"cannot read decisions trace: {error}")
         issues.extend(f"{run.run_id}: {error}" for error in errors)
     return issues

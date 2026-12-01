@@ -29,7 +29,7 @@ repository root. On Windows append `.exe` to the bridge path.
 ## Run a pilot
 
 ```text
-python -m marl_env.experiment --protocol scenarios/experiments/parallel-pilot.toml train --bridge target/release/settlement_bridge --output .local/parallel-pilot --device auto --environments 4 --rollout-steps 64
+python -m marl_env.experiment --protocol scenarios/experiments/parallel-pilot.toml train --bridge target/release/settlement_bridge --output .local/parallel-pilot --device cpu --environments 4 --rollout-steps 64
 python -m marl_env.experiment --protocol scenarios/experiments/parallel-pilot.toml evaluate --bridge target/release/settlement_bridge --output .local/parallel-pilot/evaluation --device cpu --workers-per-device 4
 python -m marl_env.experiment --protocol scenarios/experiments/parallel-pilot.toml validate .local/parallel-pilot/evaluation
 python -m pip install -r ml_brain/src/requirements-report.txt
@@ -43,13 +43,39 @@ protocol checkpoint path and output directory for a fresh series.
 
 Use explicit `--device cuda:0` to require CUDA. On a multi-GPU machine, repeat
 the flag with a distinct index for each card. Start with one job per GPU, then
-measure before increasing `--workers-per-device`. The two-settlement pilot has
-little GPU work per bridge call. CPU is a useful baseline for latency and the
-default for frozen-policy evaluation.
+measure before increasing `--workers-per-device`. Use `--device auto` to
+choose CUDA when available. CPU is the measured faster setting on this
+two-settlement workload and the default for frozen-policy evaluation.
 
 The pilot runs three training seeds per model and schedules 20 test seeds at
 500 turns each. The authored map retains the same layout for all seeds.
 It exercises the workflow and permits controlled comparisons on that map.
 Scenario diversity and the B1 benchmark are separate from this pilot.
+
+## Pilot measurements
+
+The Windows pilot at revision `cd26826` used PyTorch 2.12.0+cu130 and an
+NVIDIA RTX 4070 Ti SUPER. Each of six independent training jobs ran
+2,048 world turns over four parallel Rust worlds. End-to-end training took
+102.9 seconds on CUDA and 39.6 seconds in a separate CPU series with the same
+budget and seeds. Both timings include Python startup, bridge traffic, and
+training artifact writes. The CUDA checkpoints were evaluated across 160
+500-turn episodes on CPU with four workers in 76.6 seconds.
+
+| Policy | Episodes | Mean reward | Fixed-basket fulfillment | Mean rejection rate |
+|---|---:|---:|---:|---:|
+| Fixed-rule | 20 | 0.730 | 0.284 | 0% |
+| Shortage-aware | 20 | 0.732 | 0.278 | 0% |
+| IPPO | 60 | 0.603 | 0.357 | 11.1% |
+| MAPPO | 60 | 0.603 | 0.357 | 1.5% |
+
+Both reference policies traded beer and bread. The learned policies recorded
+zero market-traded units. The fixed layout and short training budget limit
+comparisons to this pilot. Retain the fixed-basket metric alongside reward to
+track changes to the set of needs a settlement has to meet.
+
+The release bridge benchmark measured approximately 1,643 turns/s for the
+two-settlement pilot and 163 turns/s for a synthetic 20-settlement world.
+These bridge measurements include JSON transport and exclude model inference.
 
 For custom models, see [Model policy API](model_policy_api.md).

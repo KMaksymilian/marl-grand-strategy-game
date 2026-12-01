@@ -5,6 +5,7 @@ mod decrees;
 mod diplomacy;
 mod happiness;
 mod inspection;
+mod intelligence;
 mod map_commands;
 mod military;
 mod nations;

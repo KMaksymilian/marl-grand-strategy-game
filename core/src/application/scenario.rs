@@ -102,12 +102,23 @@ struct BuildingConfig {
 
 impl Scenario {
     pub fn load(path: impl AsRef<Path>) -> Result<Self, ScenarioError> {
+        Self::load_with_seed(path, None)
+    }
+
+    /// Builds a fresh scenario using the given seed, or the configured seed when omitted.
+    pub fn load_with_seed(
+        path: impl AsRef<Path>,
+        seed: Option<u64>,
+    ) -> Result<Self, ScenarioError> {
         let path = path.as_ref();
         let load = || {
             let source = std::fs::read_to_string(path)
                 .map_err(|error| ScenarioError(format!("cannot read scenario: {error}")))?;
-            let config: ScenarioConfig = toml::from_str(&source)
+            let mut config: ScenarioConfig = toml::from_str(&source)
                 .map_err(|error| ScenarioError(format!("invalid scenario TOML: {error}")))?;
+            if let Some(seed) = seed {
+                config.seed = seed;
+            }
             config.build(path.parent().unwrap_or_else(|| Path::new(".")))
         };
         load().map_err(|error| ScenarioError(format!("{}: {error}", path.display())))

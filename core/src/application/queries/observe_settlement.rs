@@ -363,6 +363,12 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
     for loss in &report.inventory.losses {
         *lost.entry(loss.resource.clone()).or_default() += loss.amount;
     }
+    let mut market_trade_units = std::collections::BTreeMap::new();
+    for trade in &report.trade.market_trades {
+        *market_trade_units
+            .entry(trade.execution.resource.clone())
+            .or_default() += u64::from(trade.execution.units);
+    }
     let ids = |completed: bool| {
         report
             .projects
@@ -384,6 +390,7 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
         trade_received: report.inventory.trade_received.clone(),
         gold_received: report.trade.gold_received,
         market_trades: report.trade.market_trades.len(),
+        market_trade_units,
         caravans_dispatched: report.trade.caravans_dispatched.len(),
         unfunded_caravan_orders: report.trade.unfunded_caravan_orders.len(),
         completed_projects: ids(true),

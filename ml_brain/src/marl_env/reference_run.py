@@ -2,14 +2,13 @@
 
 import argparse
 import json
-from collections import Counter
 from pathlib import Path
-from statistics import mean
 
 from .environment import SettlementEnvironment
-from .metrics import shrinking_basket_warnings, summarize_turn
+from .episode import Episode
 from .model_api import HttpPolicy, PolicyError, load_custom_policy
-from .policies import FixedRulePolicy, SettlementPolicy, ShortageAwarePolicy
+from .policies import FixedRulePolicy, ShortageAwarePolicy
+from .policy import SettlementPolicy
 
 
 def run_episode(
@@ -18,46 +17,10 @@ def run_episode(
     seed: int | None = None,
 ) -> dict:
     """Run one complete episode and summarize the shared evaluation metrics."""
-    initial = before = environment.reset(seed)
-    rewards = []
-    fixed_scores = []
-    shortage_turns = 0
-    shrink_warnings = 0
-    market_units = Counter()
-    received = Counter()
-    previous = None
-
-    while not environment.episode_ended:
-        actions = {agent_id: policy.actions(observation) for agent_id, observation in before.items()}
-        turn = environment.step(actions)
-        metrics = summarize_turn(initial, before, turn.observations, turn.outcomes)
-        rewards.append(metrics.reward)
-        fixed_scores.append(mean(row.fixed_basket_fulfillment for row in metrics.settlements.values()))
-        for row in metrics.settlements.values():
-            shortage_turns += row.shortage
-            market_units.update(row.market_trade_units)
-            received.update(row.trade_received)
-        if previous is not None:
-            shrink_warnings += len(shrinking_basket_warnings(previous, metrics))
-        previous, before = metrics, turn.observations
-
-    attempts = environment.attempted_actions
-    rejected = environment.rejected_actions
-    return {
-        "turns": len(rewards),
-        "settlements": list(environment.agent_ids),
-        "mean_reward": mean(rewards),
-        "mean_fixed_basket_fulfillment": mean(fixed_scores),
-        "settlement_turns_with_shortages": shortage_turns,
-        "shrinking_basket_warnings": shrink_warnings,
-        "market_trade_units_by_material": dict(market_units),
-        "trade_received_units_including_unsold_stock": dict(received),
-        "initial_population": {key: value["population"] for key, value in initial.items()},
-        "final_population": {key: value["population"] for key, value in before.items()},
-        "attempted_actions": attempts,
-        "rejected_actions": rejected,
-        "rejection_rate": rejected / attempts if attempts else None,
-    }
+    episode = Episode(environment, seed)
+    for _ in episode.play(policy):
+        pass
+    return episode.summary()
 
 
 def main() -> None:

@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from .policies import Action, Observation, SettlementPolicy
+from .environment import Action, Observation
+from .policy import SettlementPolicy
 
 if TYPE_CHECKING:
     from torch import nn

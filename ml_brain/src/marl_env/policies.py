@@ -2,7 +2,9 @@
 
 from collections.abc import Mapping, Sequence
 from fractions import Fraction
-from typing import Any, Protocol
+from typing import Any
+
+from .policy import SettlementPolicy
 
 
 Observation = Mapping[str, Any]
@@ -14,12 +16,6 @@ _FIXED_TRADE_PERIOD = 4
 _EXPLORATION_PERIOD = 3
 _MAX_MARKET_AGE = 6
 _MAX_BUY_PRICE = 4
-
-
-class SettlementPolicy(Protocol):
-    """Choose ordered commands from one settlement's local observation."""
-
-    def actions(self, observation: Observation) -> list[Action]: ...
 
 
 def _offer(material: str, side: str, units: int, price: int) -> Action:

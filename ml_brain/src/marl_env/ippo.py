@@ -3,7 +3,6 @@
 import argparse
 import json
 import math
-from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
@@ -17,7 +16,7 @@ from torch.distributions import Categorical
 
 from .actor_checkpoint import load_checkpoint_actor, read_checkpoint, save_checkpoint, transform_features
 from .environment import Observation, SettlementEnvironment, TurnResult
-from .metrics import shrinking_basket_warnings, summarize_turn
+from .episode import Episode
 from .ppo import ActorCritic, PPOConfig, Rollout, update_ppo
 from .ppo_actions import ACTION_NAMES, decode_action
 
@@ -84,69 +83,68 @@ def _log(stream: TextIO, record: dict) -> None:
     stream.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
 
 
-class _Episode:
-    def __init__(self, environment: SettlementEnvironment, seed: int):
-        self.environment = environment
-        self.initial = self.observations = environment.reset(seed)
-        self.previous_metrics = None
-        self.turns = 0
-        self.reward_sum = 0.0
-        self.fixed_basket_sum = 0.0
-        self.market_trade_units = Counter()
-        self.rejection_reasons = Counter()
-        self.shrinking_basket_warnings = 0
+def _step_episode(episode: Episode, selected: Sequence[int]) -> tuple[TurnResult, float, dict]:
+    choices = dict(zip(episode.environment.agent_ids, selected, strict=True))
+    actions = {
+        agent: decode_action(index, episode.observations[agent])
+        for agent, index in choices.items()
+    }
+    turn = episode.step(actions)
+    record = {
+        "event": "turn",
+        "turn": turn.result.turn,
+        "reward": turn.metrics.reward,
+        "fixed_basket_fulfillment": turn.fixed_basket_fulfillment,
+        "population": turn.population,
+        "shrinking_basket_warnings": turn.warnings,
+        "actions": {agent: ACTION_NAMES[index] for agent, index in choices.items()},
+        "commands": actions,
+        "outcomes": turn.result.outcomes,
+        "attempted_actions": turn.result.attempted_actions,
+        "rejected_actions": turn.result.rejected_actions,
+    }
+    return turn.result, turn.metrics.reward, record
 
-    def step(self, selected: Sequence[int]) -> tuple[TurnResult, float, dict]:
-        agents = self.environment.agent_ids
-        choices = dict(zip(agents, selected, strict=True))
-        actions = {agent: decode_action(index, self.observations[agent]) for agent, index in choices.items()}
-        turn = self.environment.step(actions)
-        metrics = summarize_turn(self.initial, self.observations, turn.observations, turn.outcomes)
-        warnings = () if self.previous_metrics is None else shrinking_basket_warnings(self.previous_metrics, metrics)
-        fixed_basket = sum(row.fixed_basket_fulfillment for row in metrics.settlements.values()) / len(agents)
-        self.turns += 1
-        self.reward_sum += metrics.reward
-        self.fixed_basket_sum += fixed_basket
-        self.shrinking_basket_warnings += len(warnings)
-        for row in metrics.settlements.values():
-            self.market_trade_units.update(row.market_trade_units)
-        for outcomes in turn.outcomes.values():
-            for result in outcomes:
-                outcome = result["outcome"]
-                if outcome["status"] == "rejected":
-                    self.rejection_reasons[outcome["error"]["reason"]] += 1
-        record = {
-            "event": "turn",
-            "turn": turn.turn,
-            "reward": metrics.reward,
-            "fixed_basket_fulfillment": fixed_basket,
-            "population": {agent: obs["population"] for agent, obs in turn.observations.items()},
-            "shrinking_basket_warnings": warnings,
-            "actions": {agent: ACTION_NAMES[index] for agent, index in choices.items()},
-            "commands": actions,
-            "outcomes": turn.outcomes,
-            "attempted_actions": turn.attempted_actions,
-            "rejected_actions": turn.rejected_actions,
-        }
-        self.previous_metrics = metrics
-        self.observations = turn.observations
-        return turn, metrics.reward, record
 
-    def summary(self) -> dict:
-        attempted = self.environment.attempted_actions
-        rejected = self.environment.rejected_actions
-        return {
-            "turns": self.turns,
-            "mean_reward": self.reward_sum / self.turns,
-            "mean_fixed_basket_fulfillment": self.fixed_basket_sum / self.turns,
-            "market_trade_units": dict(self.market_trade_units),
-            "population": {agent: obs["population"] for agent, obs in self.observations.items()},
-            "attempted_actions": attempted,
-            "rejected_actions": rejected,
-            "rejection_rate": rejected / attempted if attempted else None,
-            "rejection_reasons": dict(self.rejection_reasons),
-            "shrinking_basket_warnings": self.shrinking_basket_warnings,
-        }
+def _episode_summary(episode: Episode) -> dict:
+    summary = episode.summary()
+    return {
+        "turns": summary["turns"],
+        "mean_reward": summary["mean_reward"],
+        "mean_fixed_basket_fulfillment": summary["mean_fixed_basket_fulfillment"],
+        "market_trade_units": summary["market_trade_units_by_material"],
+        "population": summary["final_population"],
+        "attempted_actions": summary["attempted_actions"],
+        "rejected_actions": summary["rejected_actions"],
+        "rejection_rate": summary["rejection_rate"],
+        "rejection_reasons": summary["rejection_reasons"],
+        "shrinking_basket_warnings": summary["shrinking_basket_warnings"],
+    }
+
+
+@dataclass(frozen=True)
+class _RolloutRound:
+    features: Tensor
+    critic_features: Tensor | None
+    actions: Tensor
+    log_probs: Tensor
+    values: Tensor
+    rewards: Tensor
+    dones: Tensor
+
+
+def _stack_rounds(rounds: Sequence[_RolloutRound], bootstrap: Tensor) -> Rollout:
+    critics = [row.critic_features for row in rounds if row.critic_features is not None]
+    return Rollout(
+        features=torch.stack([row.features for row in rounds]),
+        actions=torch.stack([row.actions for row in rounds]),
+        old_log_probs=torch.stack([row.log_probs for row in rounds]),
+        values=torch.stack([row.values for row in rounds]),
+        rewards=torch.stack([row.rewards for row in rounds]),
+        dones=torch.stack([row.dones for row in rounds]),
+        bootstrap_values=bootstrap,
+        critic_features=torch.stack(critics) if critics else None,
+    )
 
 
 def train(
@@ -166,8 +164,8 @@ def train(
     device = resolve_device(config.device)
     seeds = config.rollout_seeds or (config.scenario_seed,)
 
-    def reset(lane: int, episode_index: int) -> _Episode:
-        return _Episode(environments[lane], seeds[episode_index % len(seeds)])
+    def reset(lane: int, episode_index: int) -> Episode:
+        return Episode(environments[lane], seeds[episode_index % len(seeds)])
 
     episode_indices = list(range(world_count))
     episodes = [reset(lane, index) for lane, index in enumerate(episode_indices)]
@@ -203,16 +201,16 @@ def train(
         collect = workers.map if workers is not None else map
         rounds = config.steps // world_count
         for offset in range(0, rounds, config.rollout_steps):
-            features, critics, actions, probabilities, values, rewards, terminal = ([] for _ in range(7))
+            samples = []
             for round_index in range(offset, min(rounds, offset + config.rollout_steps)):
                 local, critic = observations()
                 with torch.no_grad():
                     logits, value = model(local, critic)
                     distribution = Categorical(logits=logits)
                     selected = torch.multinomial(distribution.probs, 1, generator=generator).squeeze(-1)
-                    probabilities.append(distribution.log_prob(selected))
+                    log_probs = distribution.log_prob(selected)
                 choices = selected.reshape(world_count, agent_count).tolist()
-                results = collect(_Episode.step, episodes, choices)
+                results = collect(_step_episode, episodes, choices)
                 round_rewards = []
                 round_dones = []
                 for lane, (turn, reward, record) in enumerate(results):
@@ -224,25 +222,23 @@ def train(
                     round_rewards.append(reward)
                     round_dones.append(turn.episode_ended)
                     if turn.episode_ended:
-                        _log(log, {"event": "episode", "episode": episode_index + 1, **episodes[lane].summary()})
+                        _log(log, {"event": "episode", "episode": episode_index + 1, **_episode_summary(episodes[lane])})
                         completed += 1
                         episode_indices[lane] += world_count
                         episodes[lane] = reset(lane, episode_indices[lane])
-                features.append(local)
-                if critic is not None:
-                    critics.append(critic)
-                actions.append(selected)
-                values.append(value)
-                rewards.append(torch.tensor(round_rewards, device=device, dtype=value.dtype).repeat_interleave(agent_count))
-                terminal.append(torch.tensor(round_dones, device=device, dtype=torch.bool).repeat_interleave(agent_count))
+                samples.append(_RolloutRound(
+                    features=local,
+                    critic_features=critic,
+                    actions=selected,
+                    log_probs=log_probs,
+                    values=value,
+                    rewards=torch.tensor(round_rewards, device=device, dtype=value.dtype).repeat_interleave(agent_count),
+                    dones=torch.tensor(round_dones, device=device, dtype=torch.bool).repeat_interleave(agent_count),
+                ))
             with torch.no_grad():
                 local, critic = observations()
                 bootstrap = model.critic(local if critic is None else critic).squeeze(-1)
-            rollout = Rollout(
-                torch.stack(features), torch.stack(actions), torch.stack(probabilities),
-                torch.stack(values), torch.stack(rewards), torch.stack(terminal), bootstrap,
-                torch.stack(critics) if critics else None,
-            )
+            rollout = _stack_rounds(samples, bootstrap)
             losses = update_ppo(model, optimizer, rollout, config.ppo, generator=generator)
             updates += 1
             _log(log, {"event": "update", "step": (round_index + 1) * world_count, "update": updates, **losses})
@@ -274,15 +270,15 @@ def evaluate(
     *, device: str = "cpu",
 ) -> dict:
     target = resolve_device(device)
-    episode = _Episode(environment, scenario_seed)
+    episode = Episode(environment, scenario_seed)
     actor = load_checkpoint_actor(checkpoint, environment.feature_names, device=target)
     _log(log, {"event": "start", "mode": "evaluate", "scenario_seed": scenario_seed, "device": str(target)})
     while not environment.episode_ended:
         with torch.inference_mode():
             selected = actor(_features(environment, episode.observations, target)).argmax(dim=-1)
-        _, _, record = episode.step(selected.tolist())
+        _, _, record = _step_episode(episode, selected.tolist())
         _log(log, {**record, "episode": 1, "step": episode.turns})
-    summary = episode.summary()
+    summary = _episode_summary(episode)
     _log(log, {"event": "episode", "episode": 1, **summary})
     return summary
 

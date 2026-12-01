@@ -2,6 +2,7 @@
 //! of each own settlement. Other nations appear only by ID; settlement agents
 //! see the owner of each trade partner.
 use super::observation::ResourceAmounts;
+use super::troop_observation::TroopObservation;
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use crate::domain::military::{Recruitment, Unit};
 use crate::domain::nation::decree::{DecreeEffects, DecreeId, DecreeState};
@@ -40,6 +41,10 @@ pub struct NationObservation {
     pub diplomacy: DiplomacyObservation,
     /// Armies, recruitments, conscription pools and upkeep (§10).
     pub military: MilitaryObservation,
+    /// Latest troop observation of each province from own and allied armies
+    /// and settlements, ascending province ID (MGS-45). A province missing
+    /// here was never observed.
+    pub troops: Vec<TroopObservation>,
     /// The nation's report of the latest completed turn; None before the first.
     pub last_turn: Option<NationTurnReport>,
 }
@@ -55,6 +60,8 @@ pub struct OwnedSettlementObservation {
     pub conquest_turns: u32,
     /// An enemy army stands in the province: the settlement pays no tax.
     pub under_attack: bool,
+    /// Garrison soldiers now (§11.4).
+    pub garrison: u32,
     /// Free warehouse space, the limit for material subsidies.
     pub free_capacity: u64,
 }
@@ -128,6 +135,8 @@ pub struct ArmyObservation {
     pub province_id: usize,
     /// Provinces per turn: the speed of the slowest unit.
     pub movement: u32,
+    /// The province the army marches to; None when it stays.
+    pub destination: Option<usize>,
     pub soldiers: u32,
     /// In army order; positions are used by `split_army`.
     pub units: Vec<Unit>,

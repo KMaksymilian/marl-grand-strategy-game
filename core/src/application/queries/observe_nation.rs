@@ -7,6 +7,7 @@ use super::nation_observation::{
     ArmyObservation, DecreesObservation, DiplomacyObservation, MilitaryObservation,
     NationObservation, OwnedSettlementObservation, RelationObservation,
 };
+use super::troop_observation::troop_observations;
 use crate::domain::ids::NationId;
 use crate::domain::nation::diplomacy::Proposal;
 use crate::domain::nation::report::NationTurnReport;
@@ -35,6 +36,9 @@ pub(crate) fn observe_nation(
                 gold: settlement.gold(),
                 conquest_turns: ownership.conquest_turns(),
                 under_attack: ownership.is_under_attack(),
+                garrison: world
+                    .garrison(settlement_id)
+                    .map_or(0, |garrison| garrison.soldiers),
                 free_capacity: u64::from(inventory.capacity())
                     .saturating_sub(inventory.total_amount()),
             })
@@ -61,6 +65,7 @@ pub(crate) fn observe_nation(
         decrees: observe_decrees(world, nation_id)?,
         diplomacy: observe_diplomacy(world, nation_id),
         military: observe_military(world, nation_id)?,
+        troops: troop_observations(world, Some(nation_id), nation.known_troops()),
         last_turn: last_turn.cloned(),
     })
 }
@@ -143,6 +148,7 @@ fn observe_military(world: &World, nation_id: NationId) -> Result<MilitaryObserv
                 army_id: army.id(),
                 province_id: army.province(),
                 movement: world.army_movement(army),
+                destination: army.destination(),
                 soldiers: army.soldiers(),
                 units: army.units().to_vec(),
             })

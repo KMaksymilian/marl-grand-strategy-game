@@ -1,4 +1,4 @@
-"""Plan experiments and verify recorded artifacts against their protocol."""
+"""Plan, run, and verify reproducible settlement experiments."""
 
 import argparse
 import json
@@ -6,10 +6,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
-from .environment import Action, Observation, SettlementEnvironment
-from .experiment_artifacts import RunArtifactWriter, RuntimeMetadata, validate_artifacts
+from .environment import Action, Observation
+from .experiment_artifacts import RuntimeMetadata, validate_artifacts
+from .experiment_evaluation import evaluate_series, per_settlement_actions, record_policy_episode
+from .experiment_jobs import JobStatus, WorkerSettings, code_revision
 from .experiment_protocol import ExperimentProtocol, RunSpec, load_protocol
-from .metrics import summarize_turn
+from .experiment_training import train_series
 
 
 def record_episode(
@@ -21,39 +23,64 @@ def record_episode(
     choose_actions: Callable[[Observation], Sequence[Action]],
 ) -> None:
     """Run a supplied policy with local observations and record each completed turn."""
-    scenario = next(spec for spec in protocol.scenarios if spec.id == run.scenario_id)
-    with (
-        SettlementEnvironment(bridge_path, scenario.path) as environment,
-        RunArtifactWriter(Path(output_directory), protocol, run, runtime) as writer,
-    ):
-        initial = before = environment.reset(run.seed)
-        for _ in range(run.horizon):
-            actions = {
-                settlement_id: choose_actions(observation)
-                for settlement_id, observation in before.items()
-            }
-            result = environment.step(actions)
-            metrics = summarize_turn(initial, before, result.observations, result.outcomes)
-            writer.append_turn(result.turn, metrics)
-            before = result.observations
+    record_policy_episode(
+        bridge_path, output_directory, protocol, run, runtime,
+        lambda _: per_settlement_actions(choose_actions),
+    )
+
+
+def _worker_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--bridge", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--device", action="append", help="Repeat with explicit indices for multiple GPUs")
+    parser.add_argument("--workers-per-device", type=int, default=1)
+    parser.add_argument("--revision", help="Git revision or release identifier (defaults to source checkout)")
+
+
+def _print_status(status: list[JobStatus]) -> None:
+    print(json.dumps([asdict(job) for job in status], indent=2))
+    if any(job.status == "failed" for job in status):
+        raise SystemExit(1)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", required=True, type=Path)
     parser.add_argument("--split", choices=("validation", "test"), default="test")
-    parser.add_argument("--strategy", action="append", help="Limit validation or planning to this ID")
+    parser.add_argument("--strategy", action="append", help="Limit the schedule to this strategy ID")
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("plan", help="Print the expected evaluation runs")
     validate = subcommands.add_parser("validate", help="Check all expected run artifacts")
     validate.add_argument("artifacts", type=Path)
+    train = subcommands.add_parser("train", help="Train configured models and resume incomplete jobs")
+    _worker_arguments(train)
+    train.add_argument("--environments", type=int, default=1)
+    train.add_argument("--rollout-steps", type=int, default=128)
+    train.add_argument("--training-scenario", help="Required when the protocol names several scenarios")
+    evaluate = subcommands.add_parser("evaluate", help="Evaluate frozen policies on a scheduled split")
+    _worker_arguments(evaluate)
     args = parser.parse_args()
 
     try:
         protocol = load_protocol(args.protocol)
+        if args.command == "train":
+            workers = WorkerSettings(tuple(args.device or ["auto"]), args.workers_per_device)
+            _print_status(train_series(
+                args.bridge, args.output, protocol, workers, revision=args.revision or code_revision(),
+                environments=args.environments, rollout_steps=args.rollout_steps,
+                scenario_id=args.training_scenario, strategy_ids=args.strategy,
+            ))
+            return
         runs = protocol.expected_runs(args.split, strategy_ids=args.strategy)
         if args.command == "plan":
             print(json.dumps([asdict(run) for run in runs], default=str, indent=2))
+            return
+        if args.command == "evaluate":
+            workers = WorkerSettings(tuple(args.device or ["cpu"]), args.workers_per_device)
+            _print_status(evaluate_series(
+                args.bridge, args.output, protocol, runs, workers,
+                revision=args.revision or code_revision(),
+            ))
             return
         issues = validate_artifacts(args.artifacts, protocol, runs=runs)
     except (OSError, ValueError) as error:

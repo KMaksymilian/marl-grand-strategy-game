@@ -163,6 +163,8 @@ fn a_transfer_moves_ownership_and_capacity() {
             extinct: false,
             gold_lost: 0,
             stock_lost: BTreeMap::new(),
+            recruits_returned: 0,
+            equipment_returned: BTreeMap::new(),
         }
     );
     assert_eq!(world.nation_settlements(FIRST), Ok(vec![A, C]));

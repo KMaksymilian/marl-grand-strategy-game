@@ -16,8 +16,18 @@ use crate::domain::economy::gold_inventory::GoldInventory;
 use crate::domain::economy::{InventoryAddResult, ResourceInventory, ResourceType};
 use crate::domain::ids::{NationId, SettlementId};
 use crate::domain::intelligence::{Information, InformationSnapshot};
-use decree::DecreeBook;
+use decree::{DecreeBook, DecreeId, DecreeState};
+use decree_catalog::DecreeRules;
 use std::collections::BTreeMap;
+
+#[derive(Debug)]
+pub(crate) enum DecreeOperationError {
+    AlreadyEnacted,
+    OnCooldown(u32),
+    NoFreeSlot(usize),
+    MinimumDuration(u32),
+    NotActive,
+}
 
 /// One nation. Its settlements are not stored here: ownership lives in the
 /// registry, and the capital is always one of the owned settlements.
@@ -200,8 +210,61 @@ impl Nation {
         &self.decrees
     }
 
-    pub(crate) fn decrees_mut(&mut self) -> &mut DecreeBook {
-        &mut self.decrees
+    pub(crate) fn enact_decree(
+        &mut self,
+        decree: &DecreeId,
+        slots: usize,
+    ) -> Result<(), DecreeOperationError> {
+        match self.decrees.state(decree) {
+            Some(DecreeState::Pending | DecreeState::Active { .. }) => {
+                return Err(DecreeOperationError::AlreadyEnacted);
+            }
+            Some(DecreeState::Cooldown { turns_left }) => {
+                return Err(DecreeOperationError::OnCooldown(turns_left));
+            }
+            None => {}
+        }
+        if self.decrees.used_slots() >= slots {
+            return Err(DecreeOperationError::NoFreeSlot(slots));
+        }
+        self.decrees.enact(decree.clone());
+        Ok(())
+    }
+
+    pub(crate) fn revoke_decree(
+        &mut self,
+        decree: &DecreeId,
+        rules: DecreeRules,
+    ) -> Result<u32, DecreeOperationError> {
+        let Some(DecreeState::Active { turns_active }) = self.decrees.state(decree) else {
+            return Err(DecreeOperationError::NotActive);
+        };
+        if turns_active < rules.minimum_active_turns {
+            return Err(DecreeOperationError::MinimumDuration(
+                rules.minimum_active_turns - turns_active,
+            ));
+        }
+        self.decrees.revoke(decree, rules.cooldown_turns);
+        Ok(rules.cooldown_turns)
+    }
+
+    /// Pays a listed active decree or puts it on cooldown without debiting the treasury.
+    pub(crate) fn pay_decree_upkeep(
+        &mut self,
+        decree: &DecreeId,
+        upkeep: u64,
+        cooldown_turns: u32,
+    ) -> bool {
+        debug_assert!(matches!(
+            self.decrees.state(decree),
+            Some(DecreeState::Active { .. })
+        ));
+        if self.withdraw_gold(upkeep) {
+            true
+        } else {
+            self.decrees.revoke(decree, cooldown_turns);
+            false
+        }
     }
 
     /// Moves the capital after the old one was lost and starts the penalty.

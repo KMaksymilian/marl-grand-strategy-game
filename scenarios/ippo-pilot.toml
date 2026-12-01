@@ -1,0 +1,82 @@
+# An authored economic pilot with renewable wood and distinct processed goods.
+seed = 2026
+turn_limit = 500
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+]
+elevation = 0.5
+moisture = 0.55
+
+[[settlements]]
+province = 0
+capital = { x = 1, y = 1 }
+gold = 50000
+
+[settlements.start]
+population = 100
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 160, grain = 250, bread = 10, beer = 60 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "logging_camp"
+position = { x = 1, y = 0 }
+workers = 12
+
+[[settlements.buildings]]
+id = 2
+blueprint = "plantation"
+position = { x = 2, y = 1 }
+workers = 20
+
+[[settlements.buildings]]
+id = 3
+blueprint = "plantation"
+position = { x = 2, y = 2 }
+workers = 20
+
+[[settlements.buildings]]
+id = 4
+blueprint = "brewery"
+position = { x = 3, y = 1 }
+workers = 0
+
+[[settlements]]
+province = 1
+capital = { x = 8, y = 1 }
+gold = 50000
+
+[settlements.start]
+population = 100
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 160, grain = 250, bread = 75, beer = 2 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "logging_camp"
+position = { x = 8, y = 0 }
+workers = 12
+
+[[settlements.buildings]]
+id = 2
+blueprint = "plantation"
+position = { x = 7, y = 1 }
+workers = 20
+
+[[settlements.buildings]]
+id = 3
+blueprint = "plantation"
+position = { x = 7, y = 2 }
+workers = 20
+
+[[settlements.buildings]]
+id = 4
+blueprint = "bakery"
+position = { x = 6, y = 1 }
+workers = 0

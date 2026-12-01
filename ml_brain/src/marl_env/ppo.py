@@ -1,4 +1,4 @@
-"""Parameter-shared PPO with local actor and value inputs for IPPO."""
+"""Parameter-shared PPO with local actor inputs and optional central critic inputs."""
 
 import math
 from dataclasses import dataclass
@@ -9,12 +9,16 @@ from torch.distributions import Categorical
 
 
 class ActorCritic(nn.Module):
-    """Apply the same independent actor and critic to each local observation."""
+    """Run the actor on local data and the critic on its configured input."""
 
-    def __init__(self, observation_size: int, action_count: int, hidden_size: int = 64):
+    def __init__(
+        self, observation_size: int, action_count: int, hidden_size: int = 64,
+        *, critic_input_size: int | None = None,
+    ):
         super().__init__()
-        self.actor = self._network(observation_size, hidden_size, action_count, 0.01)
-        self.critic = self._network(observation_size, hidden_size, 1, 1.0)
+        self.actor = build_actor(observation_size, action_count, hidden_size)
+        value_size = observation_size if critic_input_size is None else critic_input_size
+        self.critic = self._network(value_size, hidden_size, 1, 1.0)
 
     @staticmethod
     def _network(inputs: int, hidden: int, outputs: int, output_gain: float) -> nn.Sequential:
@@ -26,13 +30,18 @@ class ActorCritic(nn.Module):
             nn.init.zeros_(layer.bias)
         return nn.Sequential(first, nn.Tanh(), second, nn.Tanh(), output)
 
-    def forward(self, features: Tensor) -> tuple[Tensor, Tensor]:
-        return self.actor(features), self.critic(features).squeeze(-1)
+    def forward(self, features: Tensor, critic_features: Tensor | None = None) -> tuple[Tensor, Tensor]:
+        critic_input = features if critic_features is None else critic_features
+        return self.actor(features), self.critic(critic_input).squeeze(-1)
+
+
+def build_actor(observation_size: int, action_count: int, hidden_size: int = 64) -> nn.Sequential:
+    return ActorCritic._network(observation_size, hidden_size, action_count, 0.01)
 
 
 @dataclass(frozen=True)
 class Rollout:
-    """Samples in turn-major order, with one column per settlement."""
+    """Samples in turn-major order, with a separate column for each agent timeline."""
 
     features: Tensor           # [turns, settlements, observation_size]
     actions: Tensor            # [turns, settlements]
@@ -41,6 +50,7 @@ class Rollout:
     rewards: Tensor
     dones: Tensor              # True when the transition ends an episode
     bootstrap_values: Tensor   # [settlements], ignored for a terminal final step
+    critic_features: Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +112,11 @@ def update_ppo(
             raise ValueError(f"{name} must have [turn, settlement] dimensions")
     if rollout.bootstrap_values.shape != shape[1:2]:
         raise ValueError("bootstrap_values must have one value per settlement")
+    critic_features = rollout.critic_features
+    if critic_features is not None:
+        if critic_features.ndim != 3 or critic_features.shape[:2] != shape[:2]:
+            raise ValueError("critic_features must have [turn, settlement, feature] dimensions")
+        critic_features = critic_features.detach().flatten(0, 1)
 
     advantages = generalized_advantages(rollout, config).flatten()
     targets = advantages + rollout.values.detach().flatten()
@@ -111,12 +126,14 @@ def update_ppo(
     actions = rollout.actions.flatten()
     old_log_probs = rollout.old_log_probs.detach().flatten()
     count = len(actions)
-    totals = dict.fromkeys(("policy_loss", "value_loss", "entropy", "approx_kl", "clip_fraction"), 0.0)
+    metric_names = ("policy_loss", "value_loss", "entropy", "approx_kl", "clip_fraction")
+    totals = torch.zeros(len(metric_names), device=features.device)
 
     for _ in range(config.epochs):
         order = torch.randperm(count, device=features.device, generator=generator)
         for indices in order.split(config.minibatch_size):
-            logits, values = model(features[indices])
+            critic_batch = None if critic_features is None else critic_features[indices]
+            logits, values = model(features[indices], critic_batch)
             distribution = Categorical(logits=logits)
             log_ratio = distribution.log_prob(actions[indices]) - old_log_probs[indices]
             ratio = log_ratio.exp()
@@ -135,14 +152,6 @@ def update_ppo(
             with torch.no_grad():
                 approx_kl = (ratio - 1 - log_ratio).mean()
                 clip_fraction = ((ratio - 1).abs() > config.clip_ratio).float().mean()
-                metrics = {
-                    "policy_loss": policy_loss,
-                    "value_loss": value_loss,
-                    "entropy": entropy,
-                    "approx_kl": approx_kl,
-                    "clip_fraction": clip_fraction,
-                }
-                for key, value in metrics.items():
-                    totals[key] += len(indices) * float(value)
+                totals += len(indices) * torch.stack((policy_loss, value_loss, entropy, approx_kl, clip_fraction))
 
-    return {key: value / (count * config.epochs) for key, value in totals.items()}
+    return dict(zip(metric_names, (totals / (count * config.epochs)).tolist(), strict=True))

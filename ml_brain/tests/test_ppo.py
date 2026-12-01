@@ -4,10 +4,26 @@ import unittest
 import torch
 from torch.distributions import Categorical
 
+from marl_env.ippo import centralized_features
 from marl_env.ppo import ActorCritic, PPOConfig, Rollout, generalized_advantages, update_ppo
 
 
 class PPOTests(unittest.TestCase):
+    def test_centralized_critic_sees_only_its_world_and_actor_stays_local(self):
+        torch.manual_seed(7)
+        model = ActorCritic(1, 2, hidden_size=4, critic_input_size=3)
+        local = torch.tensor([[[1.0], [2.0]], [[3.0], [4.0]]])
+        critic = centralized_features(local)
+        torch.testing.assert_close(
+            critic, torch.tensor([[[1.0, 1.0, 2.0], [2.0, 1.0, 2.0]], [[3.0, 3.0, 4.0], [4.0, 3.0, 4.0]]]),
+        )
+        logits, values = model(local, critic)
+        local[0, 1] = -9.0
+        updated_logits, updated_values = model(local, centralized_features(local))
+        torch.testing.assert_close(logits[0, 0], updated_logits[0, 0])
+        torch.testing.assert_close(values[1], updated_values[1])
+        self.assertNotEqual(values[0, 0].item(), updated_values[0, 0].item())
+
     def test_advantages_keep_separate_settlement_timelines_and_stop_at_terminal_steps(self):
         rollout = Rollout(
             features=torch.zeros(3, 2, 1),

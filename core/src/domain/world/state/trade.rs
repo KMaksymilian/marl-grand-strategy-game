@@ -57,6 +57,11 @@ impl World {
                 nation_id,
             });
         }
+        for settlement in [sender_id, receiver_id] {
+            if self.is_under_attack(settlement) {
+                return Err(TradeCommandError::SettlementUnderAttack(settlement));
+            }
+        }
         let usage = self.active_caravan_usage(sender_id);
         self.settlement_mut(sender_id)
             .expect("validated caravan sender")

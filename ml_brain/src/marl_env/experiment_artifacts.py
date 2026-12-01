@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import tempfile
+import tomllib
 from collections.abc import Iterable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -18,6 +19,11 @@ _VERSION = 1
 _COLUMNS = ("turn", "settlement_id", "metric", "material", "value")
 _MATERIAL_METRICS = (
     "demand", "consumed", "produced", "lost", "trade_received", "market_trade_units",
+)
+# Catalogs loaded by ScenarioConfig::build in the Rust bridge.
+_RULE_FILES = (
+    "buildings.toml", "configuration.toml", "decrees.toml", "diplomacy.toml",
+    "resources.toml", "settlement_happiness.toml", "settlement_needs.toml", "units.toml",
 )
 
 
@@ -48,9 +54,26 @@ def _runtime_errors(metadata: Mapping) -> list[str]:
     return errors
 
 
-def _file_sha256(path: Path) -> str:
+def file_sha256(path: Path) -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def rules_sha256(scenario: Path, source: str) -> str | None:
+    """Fingerprint the referenced rule catalogs with checkout-independent newlines."""
+    data = tomllib.loads(source)
+    if "rules_directory" not in data:
+        return None
+    directory = data["rules_directory"]
+    if not isinstance(directory, str):
+        raise ValueError(f"{scenario}: rules_directory must be a path")
+    rules = scenario.parent / directory
+    digest = hashlib.sha256()
+    for name in _RULE_FILES:
+        contents = (rules / name).read_text(encoding="utf-8").encode("utf-8")
+        digest.update(name.encode("ascii"))
+        digest.update(hashlib.sha256(contents).digest())
+    return digest.hexdigest()
 
 
 def _valid_sha256(value: object) -> bool:
@@ -59,7 +82,7 @@ def _valid_sha256(value: object) -> bool:
     )
 
 
-def _identity(protocol: ExperimentProtocol, run: RunSpec) -> dict:
+def _identity(protocol: ExperimentProtocol, run: RunSpec, *, fingerprint_rules: bool = True) -> dict:
     scenario = next((spec for spec in protocol.scenarios if spec.id == run.scenario_id), None)
     if scenario is None:
         raise ValueError(f"unknown scenario {run.scenario_id}")
@@ -70,7 +93,7 @@ def _identity(protocol: ExperimentProtocol, run: RunSpec) -> dict:
             checkpoint = Path(os.path.relpath(run.checkpoint, protocol.source_path.parent)).as_posix()
         except ValueError:
             checkpoint = run.checkpoint.as_posix()
-    return {
+    identity = {
         "version": _VERSION,
         "config_sha256": protocol.config_sha256,
         "run_id": run.run_id,
@@ -83,6 +106,11 @@ def _identity(protocol: ExperimentProtocol, run: RunSpec) -> dict:
         "horizon": run.horizon,
         "split": run.split,
     }
+    if fingerprint_rules:
+        fingerprint = rules_sha256(scenario.path, scenario_source)
+        if fingerprint is not None:
+            identity["rules_sha256"] = fingerprint
+    return identity
 
 
 def _turn_rows(turn: int, metrics: TurnMetrics) -> Iterable[tuple]:
@@ -141,7 +169,7 @@ class RunArtifactWriter:
         if self._destination.exists():
             raise FileExistsError(self._destination)
         if self._checkpoint is not None:
-            self._metadata["checkpoint_sha256"] = _file_sha256(self._checkpoint)
+            self._metadata["checkpoint_sha256"] = file_sha256(self._checkpoint)
         self._destination.parent.mkdir(parents=True, exist_ok=True)
         try:
             self._stage = Path(self._stack.enter_context(
@@ -175,7 +203,7 @@ class RunArtifactWriter:
                         f"of {self._horizon} scheduled turns"
                     )
                 self._stream.close()
-                self._metadata["metrics_sha256"] = _file_sha256(self._metrics_path)
+                self._metadata["metrics_sha256"] = file_sha256(self._metrics_path)
                 (self._stage / "metadata.json").write_text(
                     json.dumps(self._metadata, indent=2, sort_keys=True, allow_nan=False) + "\n",
                     encoding="utf-8",
@@ -209,6 +237,8 @@ def validate_artifacts(
     directory: Path | str,
     protocol: ExperimentProtocol,
     runs: Iterable[RunSpec] | None = None,
+    *,
+    require_rules_fingerprint: bool = False,
 ) -> list[str]:
     """Return all missing or invalid artifact problems for the selected schedule."""
     directory = Path(directory)
@@ -229,7 +259,10 @@ def validate_artifacts(
             continue
         errors = _runtime_errors(metadata)
         try:
-            identity = _identity(protocol, run)
+            identity = _identity(
+                protocol, run,
+                fingerprint_rules=require_rules_fingerprint or "rules_sha256" in metadata,
+            )
         except (OSError, ValueError) as error:
             issues.append(f"{run.run_id}: cannot resolve run configuration: {error}")
             continue
@@ -237,11 +270,13 @@ def validate_artifacts(
             actual = metadata.get(field)
             if field not in metadata or type(actual) is not type(expected) or actual != expected:
                 errors.append(f"missing or mismatched {field}")
+        if "rules_sha256" in metadata and "rules_sha256" not in identity:
+            errors.append("unexpected rules_sha256")
         if run.checkpoint is not None and not _valid_sha256(metadata.get("checkpoint_sha256")):
             errors.append("missing or invalid checkpoint_sha256")
         try:
             metrics_path = run_directory / "metrics.csv"
-            if _file_sha256(metrics_path) != metadata.get("metrics_sha256"):
+            if file_sha256(metrics_path) != metadata.get("metrics_sha256"):
                 errors.append("missing or mismatched metrics_sha256")
             _validate_metrics(metrics_path, run.horizon)
         except (OSError, ValueError, csv.Error) as error:

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from marl_env.experiment_artifacts import (
+    _RULE_FILES,
     RunArtifactWriter,
     RuntimeMetadata,
     validate_artifacts,
@@ -128,3 +129,29 @@ class ExperimentArtifactsTest(unittest.TestCase):
         self.assertEqual(len(metadata["checkpoint_sha256"]), 64)
         checkpoint.unlink()
         self.assertEqual(validate_artifacts(self.output, self.protocol, [self.run_spec]), [])
+
+    def test_rules_identity_tracks_referenced_inputs_and_accepts_legacy_reports(self):
+        scenario = self.root / "scenario.toml"
+        scenario.write_text('turn_limit = 10\nrules_directory = "rules"\n', encoding="utf-8")
+        rules = self.root / "rules"
+        rules.mkdir()
+        for name in _RULE_FILES:
+            (rules / name).write_bytes(b"example = 1\r\n")
+        self._write_first_run()
+
+        tracked = rules / "settlement_needs.toml"
+        tracked.write_bytes(b"example = 1\n")
+        self.assertEqual(validate_artifacts(self.output, self.protocol, [self.run_spec]), [])
+        tracked.write_bytes(b"example = 2\n")
+        errors = validate_artifacts(self.output, self.protocol, [self.run_spec])
+        self.assertIn("mismatched rules_sha256", errors[0])
+
+        metadata_path = self.destination / "metadata.json"
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(metadata.pop("rules_sha256")), 64)
+        metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+        self.assertEqual(validate_artifacts(self.output, self.protocol, [self.run_spec]), [])
+        errors = validate_artifacts(
+            self.output, self.protocol, [self.run_spec], require_rules_fingerprint=True,
+        )
+        self.assertIn("missing or mismatched rules_sha256", errors[0])

@@ -50,7 +50,7 @@ class CheckpointPolicyTest(unittest.TestCase):
                         payload.pop("observation_version")
                     torch.save(payload, path)
 
-                    policy = load_checkpoint_policy(path, environment)
+                    policy = load_checkpoint_policy(path, environment, expected_algorithm=algorithm)
                     self.assertFalse(policy.actor.training)
                     for parameter in policy.actor.parameters():
                         self.assertEqual(parameter.device.type, "cpu")
@@ -62,6 +62,9 @@ class CheckpointPolicyTest(unittest.TestCase):
                     self.assertEqual(policy.actions(observations[9]), [{"type": "clear_market_offers"}])
                     with self.assertRaisesRegex(ValueError, "feature_names"):
                         load_checkpoint_actor(path, ("gold", "population"))
+                    other = "mappo" if algorithm == "ippo" else "ippo"
+                    with self.assertRaisesRegex(ValueError, "checkpoint algorithm"):
+                        load_checkpoint_policy(path, environment, expected_algorithm=other)
 
 
 class PolicyAdapterTest(unittest.TestCase):

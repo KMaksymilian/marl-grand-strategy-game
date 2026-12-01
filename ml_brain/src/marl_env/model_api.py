@@ -70,13 +70,16 @@ class CheckpointPolicy:
 
 def load_checkpoint_policy(
     checkpoint: Path, environment: "SettlementEnvironment", *, device: str = "cpu",
+    expected_algorithm: str | None = None,
 ) -> CheckpointPolicy:
     """Load a frozen IPPO or MAPPO actor after the environment resets."""
     from .actor_checkpoint import load_checkpoint_actor
 
     if not environment.feature_names:
         raise ValueError("reset the environment before loading a checkpoint policy")
-    actor = load_checkpoint_actor(checkpoint, environment.feature_names, device=device)
+    actor = load_checkpoint_actor(
+        checkpoint, environment.feature_names, device=device, expected_algorithm=expected_algorithm,
+    )
     return CheckpointPolicy(actor, environment)
 
 

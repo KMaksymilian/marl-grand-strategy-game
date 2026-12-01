@@ -61,11 +61,15 @@ def save_checkpoint(
         raise
 
 
-def read_checkpoint(checkpoint: Path, feature_names: Sequence[str]) -> dict[str, Any]:
+def read_checkpoint(
+    checkpoint: Path, feature_names: Sequence[str], *, expected_algorithm: str | None = None,
+) -> dict[str, Any]:
     """Read portable weights and verify the feature and action schema."""
     saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
     if not isinstance(saved, dict) or saved.get("algorithm") not in _ALGORITHMS:
         raise ValueError("checkpoint algorithm must be ippo or mappo")
+    if expected_algorithm is not None and saved["algorithm"] != expected_algorithm:
+        raise ValueError(f"checkpoint algorithm is {saved['algorithm']}, expected {expected_algorithm}")
     for key, value in _schema(feature_names).items():
         if saved.get(key) != value:
             raise ValueError(f"incompatible PPO checkpoint {key}")
@@ -82,9 +86,10 @@ def read_checkpoint(checkpoint: Path, feature_names: Sequence[str]) -> dict[str,
 
 def load_checkpoint_actor(
     checkpoint: Path, feature_names: Sequence[str], *, device: str | torch.device = "cpu",
+    expected_algorithm: str | None = None,
 ) -> nn.Module:
     """Load only the actor weights. Training-only critic inputs are unnecessary."""
-    saved = read_checkpoint(checkpoint, feature_names)
+    saved = read_checkpoint(checkpoint, feature_names, expected_algorithm=expected_algorithm)
     hidden = saved["training_config"]["hidden_size"]
     with torch.random.fork_rng(devices=[]):
         actor = build_actor(len(feature_names), len(ACTION_NAMES), hidden)

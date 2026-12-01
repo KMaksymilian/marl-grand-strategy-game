@@ -74,7 +74,10 @@ def evaluate_series(
 
         def make_policy(environment: SettlementEnvironment) -> ChooseBatch:
             if run.checkpoint is not None:
-                return load_checkpoint_policy(run.checkpoint, environment, device=device).actions_batch
+                algorithm = run.strategy_id if run.strategy_id in ("ippo", "mappo") else None
+                return load_checkpoint_policy(
+                    run.checkpoint, environment, device=device, expected_algorithm=algorithm,
+                ).actions_batch
             policy = baselines.get(run.strategy_id)
             if policy is None:
                 raise ValueError(f"unknown reference strategy {run.strategy_id}")

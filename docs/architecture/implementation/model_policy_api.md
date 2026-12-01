@@ -60,3 +60,14 @@ When `token_env` is set, the adapter reads the token from that environment
 variable and sends it as a bearer token. Use HTTPS for authenticated remote
 endpoints. Transport errors and invalid responses raise `PolicyError`, so a
 failed endpoint can be distinguished from an intentional empty action list.
+
+To try a policy for one episode, put `ml_brain/src` on `PYTHONPATH` and run:
+
+```text
+python -m marl_env.reference_run --bridge target/release/settlement_bridge --scenario scenarios/ippo-pilot.toml --factory my_package.my_module:build_policy
+python -m marl_env.reference_run --bridge target/release/settlement_bridge --scenario scenarios/ippo-pilot.toml --api-url https://model.example/policy --api-token-env MGS_MODEL_API_TOKEN
+```
+
+For a custom trainer, use `SettlementEnvironment.reset(seed)` and
+`step(actions_by_settlement)` to collect local observations and action
+outcomes. The trainer owns its tensor encoding, weights, and optimization.

@@ -7,7 +7,7 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 
-from .ppo import ActorCritic
+from .ppo import build_actor
 from .ppo_actions import ACTION_ENCODING_VERSION, ACTION_NAMES
 
 CHECKPOINT_VERSION = 1
@@ -61,10 +61,8 @@ def save_checkpoint(
         raise
 
 
-def load_checkpoint_actor(
-    checkpoint: Path, feature_names: Sequence[str], *, device: str = "cpu",
-) -> nn.Module:
-    """Load only the actor weights. Training-only critic inputs are unnecessary."""
+def read_checkpoint(checkpoint: Path, feature_names: Sequence[str]) -> dict[str, Any]:
+    """Read portable weights and verify the feature and action schema."""
     saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
     if not isinstance(saved, dict) or saved.get("algorithm") not in _ALGORITHMS:
         raise ValueError("checkpoint algorithm must be ippo or mappo")
@@ -79,12 +77,20 @@ def load_checkpoint_actor(
     weights = saved.get("model")
     if type(hidden) is not int or hidden < 1 or not isinstance(weights, dict):
         raise ValueError("checkpoint must contain actor architecture and weights")
+    return saved
 
+
+def load_checkpoint_actor(
+    checkpoint: Path, feature_names: Sequence[str], *, device: str | torch.device = "cpu",
+) -> nn.Module:
+    """Load only the actor weights. Training-only critic inputs are unnecessary."""
+    saved = read_checkpoint(checkpoint, feature_names)
+    hidden = saved["training_config"]["hidden_size"]
     with torch.random.fork_rng(devices=[]):
-        actor = ActorCritic._network(len(feature_names), hidden, len(ACTION_NAMES), 0.01)
+        actor = build_actor(len(feature_names), len(ACTION_NAMES), hidden)
     actor.load_state_dict({
         name.removeprefix("actor."): value
-        for name, value in weights.items()
+        for name, value in saved["model"].items()
         if isinstance(name, str) and name.startswith("actor.")
     })
     if device == "auto":

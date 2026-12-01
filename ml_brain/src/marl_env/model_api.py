@@ -27,6 +27,13 @@ class PolicyError(RuntimeError):
     """A policy endpoint could not produce a valid response."""
 
 
+def _finite_number(encoded: str) -> float:
+    value = float(encoded)
+    if not math.isfinite(value):
+        raise ValueError("non-finite policy response number")
+    return value
+
+
 class CheckpointPolicy:
     """Run a frozen actor on independent local observations."""
 
@@ -124,7 +131,7 @@ class HttpPolicy:
         if len(body) > _MAX_RESPONSE_BYTES:
             raise PolicyError("policy response exceeds the size limit")
         try:
-            reply = json.loads(body)
+            reply = json.loads(body, parse_float=_finite_number, parse_constant=_finite_number)
         except (ValueError, RecursionError):
             raise PolicyError("policy endpoint returned invalid JSON") from None
         version = reply.get("version") if isinstance(reply, dict) else None

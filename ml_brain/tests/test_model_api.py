@@ -97,3 +97,8 @@ class PolicyAdapterTest(unittest.TestCase):
         with patch("marl_env.model_api.urlopen", return_value=io.BytesIO(b" " * 1_048_577)):
             with self.assertRaisesRegex(PolicyError, "size limit"):
                 policy.actions({})
+        with patch("marl_env.model_api.urlopen", return_value=io.BytesIO(
+            b'{"version":1,"actions":[{"type":"fixture","amount":NaN}]}',
+        )):
+            with self.assertRaisesRegex(PolicyError, "invalid JSON"):
+                policy.actions({})

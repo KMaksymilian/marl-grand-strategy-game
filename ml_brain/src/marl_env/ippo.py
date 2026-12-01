@@ -15,14 +15,11 @@ import torch
 from torch import Tensor
 from torch.distributions import Categorical
 
+from .actor_checkpoint import load_checkpoint_actor, read_checkpoint, save_checkpoint, transform_features
 from .environment import Observation, SettlementEnvironment, TurnResult
 from .metrics import shrinking_basket_warnings, summarize_turn
 from .ppo import ActorCritic, PPOConfig, Rollout, update_ppo
-from .ppo_actions import ACTION_ENCODING_VERSION, ACTION_NAMES, decode_action
-
-
-_CHECKPOINT_VERSION = 1
-_INPUT_TRANSFORM = "signed_log1p_v1"
+from .ppo_actions import ACTION_NAMES, decode_action
 
 
 @dataclass(frozen=True)
@@ -72,12 +69,8 @@ def _encoded(environment: SettlementEnvironment, observations: dict[int, Observa
     return [environment.encode_observation(observations[agent]) for agent in environment.agent_ids]
 
 
-def _transform(vector: Tensor) -> Tensor:
-    return vector.sign() * vector.abs().log1p()
-
-
 def _features(environment: SettlementEnvironment, observations: dict[int, Observation], device: torch.device) -> Tensor:
-    return _transform(torch.tensor(_encoded(environment, observations), dtype=torch.float32, device=device))
+    return transform_features(torch.tensor(_encoded(environment, observations), dtype=torch.float32, device=device))
 
 
 def centralized_features(local: Tensor) -> Tensor:
@@ -186,7 +179,7 @@ def train(
             if world.feature_names != feature_names or len(world.agent_ids) != agent_count:
                 raise ValueError("parallel episodes must share the same features and number of agents")
         encoded = [_encoded(episode.environment, episode.observations) for episode in episodes]
-        local = _transform(torch.tensor(encoded, dtype=torch.float32, device=device))
+        local = transform_features(torch.tensor(encoded, dtype=torch.float32, device=device))
         critic = centralized_features(local).flatten(0, 1) if config.algorithm == "mappo" else None
         return local.flatten(0, 1), critic
 
@@ -254,37 +247,17 @@ def train(
             updates += 1
             _log(log, {"event": "update", "step": (round_index + 1) * world_count, "update": updates, **losses})
 
-    with checkpoint.open("xb") as target:
-        torch.save({
-            "version": _CHECKPOINT_VERSION,
-            "algorithm": config.algorithm,
-            "feature_names": list(feature_names),
-            "input_transform": _INPUT_TRANSFORM,
-            "action_encoding_version": ACTION_ENCODING_VERSION,
-            "action_names": list(ACTION_NAMES),
-            "training_config": asdict(config),
-            "critic_input_size": critic_input_size,
-            "model": model.cpu().state_dict(),
-        }, target)
+    save_checkpoint(
+        checkpoint, algorithm=config.algorithm, feature_names=feature_names,
+        training_config=asdict(config), critic_input_size=critic_input_size, model=model,
+    )
     summary = {"steps": config.steps, "updates": updates, "completed_episodes": completed}
     _log(log, {"event": "finished", **summary})
     return summary
 
 
 def load_policy(checkpoint: Path, feature_names: tuple[str, ...]) -> ActorCritic:
-    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    expected = {
-        "version": _CHECKPOINT_VERSION,
-        "feature_names": list(feature_names),
-        "input_transform": _INPUT_TRANSFORM,
-        "action_encoding_version": ACTION_ENCODING_VERSION,
-        "action_names": list(ACTION_NAMES),
-    }
-    for key, value in expected.items():
-        if saved.get(key) != value:
-            raise ValueError(f"incompatible PPO checkpoint {key}")
-    if saved.get("algorithm") not in ("ippo", "mappo"):
-        raise ValueError("incompatible PPO checkpoint algorithm")
+    saved = read_checkpoint(checkpoint, feature_names)
     critic_input_size = saved.get("critic_input_size")
     if saved["algorithm"] == "mappo" and (type(critic_input_size) is not int or critic_input_size < 1):
         raise ValueError("incompatible MAPPO checkpoint critic_input_size")
@@ -302,11 +275,11 @@ def evaluate(
 ) -> dict:
     target = resolve_device(device)
     episode = _Episode(environment, scenario_seed)
-    model = load_policy(checkpoint, environment.feature_names).to(target)
+    actor = load_checkpoint_actor(checkpoint, environment.feature_names, device=target)
     _log(log, {"event": "start", "mode": "evaluate", "scenario_seed": scenario_seed, "device": str(target)})
     while not environment.episode_ended:
         with torch.inference_mode():
-            selected = model.actor(_features(environment, episode.observations, target)).argmax(dim=-1)
+            selected = actor(_features(environment, episode.observations, target)).argmax(dim=-1)
         _, _, record = episode.step(selected.tolist())
         _log(log, {**record, "episode": 1, "step": episode.turns})
     summary = episode.summary()

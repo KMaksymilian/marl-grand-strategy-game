@@ -1,0 +1,50 @@
+name: Rust–Python simulation pipeline
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ml-pipeline.yml'
+      - 'Cargo.*'
+      - 'core/**'
+      - 'ml_brain/**'
+      - 'scenarios/**'
+      - '*.toml'
+  push:
+    branches: [main, develop]
+    paths:
+      - '.github/workflows/ml-pipeline.yml'
+      - 'Cargo.*'
+      - 'core/**'
+      - 'ml_brain/**'
+      - 'scenarios/**'
+      - '*.toml'
+
+jobs:
+  cpu-pipeline:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            executable_suffix: ''
+          - os: windows-latest
+            executable_suffix: '.exe'
+    env:
+      PYTHONPATH: ml_brain/src
+      SETTLEMENT_BRIDGE: target/release/settlement_bridge${{ matrix.executable_suffix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: ml_brain/src/requirements.txt
+      - name: Install CPU PyTorch
+        run: python -m pip install -r ml_brain/src/requirements.txt --index-url https://download.pytorch.org/whl/cpu
+      - name: Build the release bridge
+        run: cargo build --locked --release -p simulation_core --bin settlement_bridge
+      - name: Verify the Rust–Python integration and ML workflow
+        run: python -m unittest discover -s ml_brain/tests -v

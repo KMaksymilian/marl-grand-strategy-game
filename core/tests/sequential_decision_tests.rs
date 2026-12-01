@@ -268,7 +268,7 @@ fn earlier_caravan_orders_keep_their_reservations_across_decisions() {
         assert_eq!(report.inventory.trade_reserved[&material("wood")], 7);
         assert_eq!(report.inventory.closing_stock[&material("wood")], 3);
         assert!(report.inventory.is_balanced());
-        assert_eq!(sim.world().caravans[0].receiver_id, EAST);
+        assert_eq!(sim.world().caravans()[0].receiver_id, EAST);
     }
 }
 
@@ -361,7 +361,7 @@ fn reservations_are_realized_in_fifo_order_and_consumed_once() {
     assert_eq!(
         simulation
             .world()
-            .caravans
+            .caravans()
             .iter()
             .map(|x| x.receiver_id)
             .collect::<Vec<_>>(),
@@ -405,8 +405,8 @@ fn routing_keeps_each_cargo_and_returns_an_unroutable_order_without_another_char
     let first = simulation.step().unwrap();
     assert!(first.decisions[0].results[0].is_applied());
     assert!(first.decisions[0].results[1].is_applied());
-    assert_eq!(simulation.world().caravans.len(), 1);
-    assert_eq!(simulation.world().caravans[0].receiver_id, WEST);
+    assert_eq!(simulation.world().caravans().len(), 1);
+    assert_eq!(simulation.world().caravans()[0].receiver_id, WEST);
     let departures = &first.settlements[&SENDER].trade.caravans_dispatched;
     assert_eq!(departures.len(), 2);
     assert_eq!(departures[0].receiver_id, EAST);

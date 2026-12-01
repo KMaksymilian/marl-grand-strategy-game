@@ -86,10 +86,10 @@ fn global_coordinator_matches_the_network_for_trade_and_construction() {
         let global_report = simulation.step().unwrap();
         assert_eq!(global_report.turn, turn);
         if turn == 1 {
-            assert_eq!(simulation.world().caravans[0].position(), Point(1, 0));
+            assert_eq!(simulation.world().caravans()[0].position(), Point(1, 0));
         }
         if turn == 2 {
-            assert_eq!(simulation.world().caravans[0].position(), Point(3, 0));
+            assert_eq!(simulation.world().caravans()[0].position(), Point(3, 0));
         }
         // The network has no nations; the global turn adds a taxation report
         // (nothing here is produced, so no materials are taxed).
@@ -138,12 +138,13 @@ fn visiting_caravan_records_prefunded_market_offers_even_without_a_trade() {
         let (mut world, _, _) = scenario(100);
         let market = SettlementId(2);
         world
-            .settlement_mut(market)
-            .unwrap()
-            .publish_trade_offers(vec![(
-                crate::test_support::material("stone"),
-                TradeOffer::sell(6, price),
-            )])
+            .publish_trade_offers(
+                market,
+                vec![(
+                    crate::test_support::material("stone"),
+                    TradeOffer::sell(6, price),
+                )],
+            )
             .unwrap();
         let mut simulation = simulation_core::simulation::Simulation::new(world).unwrap();
 
@@ -160,10 +161,10 @@ fn visiting_caravan_records_prefunded_market_offers_even_without_a_trade() {
                 .collect::<Vec<_>>()
         };
         simulation.step().unwrap();
-        assert!(markets(&simulation.world().caravans[0]).is_empty());
+        assert!(markets(&simulation.world().caravans()[0]).is_empty());
 
         let report = simulation.step().unwrap();
-        let caravan = &simulation.world().caravans[0];
+        let caravan = &simulation.world().caravans()[0];
         let [snapshot] = markets(caravan).try_into().unwrap_or_else(|_| {
             panic!("expected one observation from the market visit");
         });
@@ -359,7 +360,7 @@ fn invalid_membership_blocks_the_turn_without_consuming_accepted_escrow() {
         TradeNetwork::process_turn(&mut world, &locations, &mut finder),
         Err(WorldError::SettlementOutsideProvince { .. })
     ));
-    assert!(world.caravans.is_empty());
+    assert!(world.caravans().is_empty());
     let sender = world.settlement(SettlementId(1)).unwrap();
     assert_eq!(sender.gold(), 12);
     assert_eq!(sender.caravan_orders().len(), 1);

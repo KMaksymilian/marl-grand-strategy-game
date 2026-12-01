@@ -72,7 +72,7 @@ mod tests {
         let mut history = Vec::new();
         for _ in 0..20 {
             history.push(TradeNetwork::process_turn(world, locations, finder).unwrap());
-            if world.caravans.is_empty()
+            if world.caravans().is_empty()
                 && world
                     .settlements()
                     .all(|s| s.returning_caravans().is_empty())
@@ -245,10 +245,7 @@ mod tests {
         // Turn 1 dispatches the already funded caravan; refill the warehouse while it travels.
         let first = TradeNetwork::process_turn(&mut world, &locations, &mut finder).unwrap();
         assert_eq!(first[0].inventory.trade_reserved[&material("stone")], 10);
-        world
-            .settlement_mut(SettlementId(1))
-            .unwrap()
-            .deposit(material("wood"), 7);
+        world.deposit_settlement_material_for_test(SettlementId(1), material("wood"), 7);
 
         let history = run_until_idle(&mut world, &locations, &mut finder);
         let report = history
@@ -318,7 +315,7 @@ mod tests {
                 Some(CaravanDepartureRoute::ReceiverMissing)
             ]
         );
-        assert!(world.caravans.is_empty());
+        assert!(world.caravans().is_empty());
 
         let second = TradeNetwork::process_turn(&mut world, &locations, &mut finder).unwrap();
         let returned = &second[0].trade.caravans_returned;
@@ -367,9 +364,9 @@ mod tests {
         ];
         for (turn, (state, position, trades)) in expected.into_iter().enumerate() {
             let reports = TradeNetwork::process_turn(&mut world, &locations, &mut finder).unwrap();
-            assert_eq!(world.caravans.len(), 1, "turn {turn}");
-            assert_eq!(world.caravans[0].state(), state, "turn {turn}");
-            assert_eq!(world.caravans[0].position(), position, "turn {turn}");
+            assert_eq!(world.caravans().len(), 1, "turn {turn}");
+            assert_eq!(world.caravans()[0].state(), state, "turn {turn}");
+            assert_eq!(world.caravans()[0].position(), position, "turn {turn}");
             assert_eq!(reports[1].trade.market_trades.len(), trades, "turn {turn}");
             assert!(reports.iter().all(|r| r.inventory.is_balanced()));
         }
@@ -391,11 +388,11 @@ mod tests {
             10
         );
         assert_eq!(world.settlement(SettlementId(1)).unwrap().gold(), 0);
-        assert_eq!(world.caravans[0].book().gold(), 50);
+        assert_eq!(world.caravans()[0].book().gold(), 50);
 
         // Back at the origin: removed from the world and unloaded in the same turn.
         let reports = TradeNetwork::process_turn(&mut world, &locations, &mut finder).unwrap();
-        assert!(world.caravans.is_empty());
+        assert!(world.caravans().is_empty());
         assert_eq!(reports[0].trade.caravans_returned.len(), 1);
         assert_eq!(reports[0].trade.trade_count(), 1);
         assert_eq!(world.settlement(SettlementId(1)).unwrap().gold(), 50);

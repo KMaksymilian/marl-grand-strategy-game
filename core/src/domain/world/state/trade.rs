@@ -11,6 +11,10 @@ use crate::domain::world::{Point, pathfinding::path_finder::PathFinder};
 use std::collections::HashMap;
 
 impl World {
+    pub fn caravans(&self) -> &[Caravan] {
+        &self.caravans
+    }
+
     pub fn set_base_trade_limits(&mut self, limits: Option<TradeLimitBonuses>) {
         self.base_trade_limits = limits;
         for id in self.settlement_ids() {
@@ -20,7 +24,7 @@ impl World {
         }
     }
 
-    pub(crate) fn active_caravan_usage(&self, id: SettlementId) -> CaravanUsage {
+    fn active_caravan_usage(&self, id: SettlementId) -> CaravanUsage {
         let mut usage = CaravanUsage::default();
         for caravan in self
             .caravans

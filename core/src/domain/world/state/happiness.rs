@@ -67,7 +67,7 @@ impl World {
         }))
     }
 
-    pub(crate) fn finish_settlement_happiness(
+    pub(super) fn finish_settlement_happiness(
         &mut self,
         id: SettlementId,
         happiness: Option<HappinessOutcome>,

@@ -44,7 +44,7 @@ impl SettlementRegistry {
         self.settlements.is_empty()
     }
 
-    pub(crate) fn get_mut(&mut self, id: SettlementId) -> Option<&mut Settlement> {
+    pub(super) fn get_mut(&mut self, id: SettlementId) -> Option<&mut Settlement> {
         self.settlements.get_mut(&id)
     }
 
@@ -52,7 +52,7 @@ impl SettlementRegistry {
         self.next_id
     }
 
-    pub(crate) fn register(&mut self, settlement: Settlement) -> Result<(), SettlementId> {
+    pub(super) fn register(&mut self, settlement: Settlement) -> Result<(), SettlementId> {
         let id = settlement.id();
         match self.settlements.entry(id) {
             Entry::Occupied(_) => return Err(id),

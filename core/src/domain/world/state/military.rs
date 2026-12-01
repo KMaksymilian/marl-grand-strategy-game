@@ -193,8 +193,8 @@ impl World {
 
         // 4. Checked: take the equipment and the people.
         let nation = self.nation_mut(nation_id).expect("checked above");
-        for (resource, amount) in equipment {
-            assert!(nation.withdraw_resource(resource, amount));
+        for (resource, &amount) in &equipment {
+            assert!(nation.withdraw_resource(resource.clone(), amount));
         }
         self.settlement_mut(settlement_id)
             .expect("checked above")
@@ -223,6 +223,7 @@ impl World {
             units,
             soldiers_per_unit: rules.soldiers_per_unit,
             turns_left: rules.recruitment_turns,
+            equipment,
         });
         Ok(RecruitmentOrder {
             soldiers,
@@ -394,6 +395,17 @@ impl World {
             assert!(nation.withdraw_gold(report.gold_paid));
             report.fully_supplied =
                 report.food_paid == food_demand && report.gold_paid == gold_demand;
+            let ratio = |paid: u64, demand: u64| {
+                if demand == 0 {
+                    1.0
+                } else {
+                    paid as f64 / demand as f64
+                }
+            };
+            // The worse of the two decides.
+            let supplied =
+                ratio(report.food_paid, food_demand).min(ratio(report.gold_paid, gold_demand));
+            report.supplied = supplied as f32;
             report.morale_change = if report.fully_supplied {
                 if food_demand > 0 && report.tier2_food_paid == food_demand {
                     rules.morale_gain_tier2_food as i32
@@ -401,7 +413,14 @@ impl World {
                     rules.morale_gain_full_upkeep as i32
                 }
             } else {
-                -((rules.morale_loss_partial_upkeep as f32 * loss_multiplier).round() as i32)
+                // The loss follows the shortage: 80% supplied loses 20% of the
+                // full loss (−4 of −20), rounded up so any shortage costs at
+                // least one point; Discipline halves it.
+                let shortage = 1.0 - supplied;
+                let loss = shortage
+                    * f64::from(rules.morale_loss_partial_upkeep)
+                    * f64::from(loss_multiplier);
+                -((loss - 1e-9).ceil().max(0.0) as i32)
             };
             let army_ids: Vec<_> = self.armies.of_nation(nation_id).map(Army::id).collect();
             for army_id in army_ids {
@@ -429,21 +448,16 @@ impl World {
     }
 
     /// End of a turn: recruitments count down and finished units join an
-    /// army in their settlement's province, or at the nation's capital when
-    /// the settlement was lost meanwhile.
+    /// army in their settlement's province. Recruitments of a settlement that
+    /// changed owner were cancelled when it did (`transfer_settlement`).
     pub(crate) fn finish_recruitments(&mut self) -> BTreeMap<NationId, Vec<RecruitsJoined>> {
         let initial_morale = self.unit_catalog.rules().initial_morale;
         let mut joined: BTreeMap<NationId, Vec<RecruitsJoined>> = BTreeMap::new();
         for recruitment in self.armies.advance_recruitments() {
-            let Some(nation) = self.nation(recruitment.nation) else {
+            if self.settlement_owner(recruitment.settlement) != Some(recruitment.nation) {
                 continue;
-            };
-            let home = if self.settlement_owner(recruitment.settlement) == Some(nation.id()) {
-                recruitment.settlement
-            } else {
-                nation.capital()
-            };
-            let Some(province) = self.settlement_province(home) else {
+            }
+            let Some(province) = self.settlement_province(recruitment.settlement) else {
                 continue;
             };
             let unit = Unit {

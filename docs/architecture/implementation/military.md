@@ -76,8 +76,11 @@ keeps every army and the recruitments in progress (`Recruitment`).
   people work from the next turn. The units join the nation's army in the
   settlement's province (or a new one) at the end of the turn in which
   `recruitment_turns` run out: ordered in turn T with 2 turns, they act from
-  turn T+2. With Mobilization (`instant_recruitment`) they join at once. Units
-  of a settlement lost meanwhile join at the capital.
+  turn T+2. With Mobilization (`instant_recruitment`) they join at once. When
+  the settlement changes owner meanwhile, its recruitments are cancelled:
+  neither side gets the units, the people return to its population and the
+  equipment to its warehouse (`recruits_returned`, `equipment_returned` in
+  `OwnershipChange`).
 - **Conscription pool.** At most `conscription_share` (10%, ×2 with
   Mobilization) of a settlement's people serve at once, counted from its
   population plus the soldiers raised there who serve or are being recruited
@@ -87,11 +90,15 @@ keeps every army and the recruitments in progress (`Recruitment`).
   food and `gold_upkeep` gold per soldier (×1.25 with Discipline, rounded up).
   Tier-2 (processed) food is taken first, then tier 1. What is available is
   shared equally, so all units of a nation get the same share and the same
-  morale change: +20 with full upkeep, +30 when all the food was tier 2,
-  otherwise −20 (×0.5 with Discipline), between 0 and 100. A unit at morale 0
+  morale change: +20 with full upkeep, +30 when all the food was tier 2.
+  Otherwise the loss follows the shortage: `supplied` is the worse of the food
+  and gold shares paid, and the loss is `(1 − supplied) × 20` (×0.5 with
+  Discipline), rounded up, so 80% supplied loses 4 and any shortage at least 1.
+  Morale stays between 0 and 100. A unit at morale 0
   deserts and is gone; an army without units disappears.
-- **Disbanding.** Only in an own province: the living soldiers join that
-  province's settlement, not the one they came from.
+- **Disbanding.** Only in an own province: the living soldiers join the
+  settlement of the province where the army stands, not the one they came
+  from.
 - **Extinction.** A nation that leaves the game takes its armies and
   recruitments with it.
 

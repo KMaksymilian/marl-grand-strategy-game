@@ -24,6 +24,10 @@ const SECOND: NationId = NationId(1);
 /// Provinces 10, 20, 30 in a row with 1000 people each. A founds nation 0
 /// and B joins it; C founds nation 1. Nation 0 holds 10 000 gold.
 fn world() -> World {
+    world_with_gold(10_000)
+}
+
+fn world_with_gold(gold: u32) -> World {
     let mut world = World::new(
         Map::new(3, 1, vec![Area::new(0.5, 0.5); 3], vec![10, 20, 30]),
         [10, 20, 30].into_iter().map(Province::new).collect(),
@@ -37,7 +41,7 @@ fn world() -> World {
     world
         .add_settlement(30, Settlement::new(C, 100, 1_000, Arc::default()))
         .unwrap();
-    world.deposit_nation_gold(FIRST, 10_000).unwrap();
+    world.deposit_nation_gold(FIRST, gold).unwrap();
     world
 }
 
@@ -296,13 +300,37 @@ fn mobilization_doubles_the_pool_and_makes_recruitment_instant() {
 }
 
 #[test]
-fn units_of_a_lost_settlement_join_at_the_capital() {
-    let mut simulation = simulation();
-    act(&mut simulation, vec![recruit(B, "levy", 1)]);
-    simulation.transfer_settlement(B, SECOND).unwrap();
+fn recruitments_of_a_lost_settlement_are_cancelled_and_everything_goes_back() {
+    let mut world = world();
+    for resource in ["bronze", "planks"] {
+        world
+            .deposit_nation_resource(FIRST, material(resource), 25)
+            .unwrap();
+    }
+    let mut simulation = Simulation::new(world).unwrap();
+    act(
+        &mut simulation,
+        vec![recruit(B, "spearmen", 1), recruit(A, "levy", 1)],
+    );
+    assert_eq!(population(&simulation, B), 950);
+    let change = simulation.transfer_settlement(B, SECOND).unwrap();
+    // The people and the equipment of the recruitment go back to B.
+    assert_eq!(change.recruits_returned, 50);
+    assert_eq!(population(&simulation, B), 1_000);
+    assert_eq!(
+        change.equipment_returned,
+        std::collections::BTreeMap::from([(material("bronze"), 25), (material("planks"), 25)])
+    );
+    let warehouse = simulation.world().settlement(B).unwrap().inventory();
+    assert_eq!(warehouse.amount(material("bronze")), 25);
+    assert_eq!(warehouse.amount(material("planks")), 25);
+    // Neither side gets the units; A's recruitment goes on.
     let report = simulation.step().unwrap();
-    let army = report.nations[&FIRST].military.recruits_joined[0].army_id;
-    assert_eq!(simulation.world().army(army).unwrap().province(), 10);
+    let joined = &report.nations[&FIRST].military.recruits_joined;
+    assert_eq!(joined.len(), 1);
+    assert_eq!(joined[0].settlement_id, A);
+    assert!(report.nations[&SECOND].military.recruits_joined.is_empty());
+    assert_eq!(simulation.world().armies().iter().count(), 1);
 }
 
 // ---------------------------------------------------------------- upkeep and morale
@@ -387,9 +415,36 @@ fn a_shortage_is_shared_equally_so_every_unit_loses_morale() {
         0,
         "all that was there is eaten"
     );
+    assert_eq!(upkeep.supplied, 0.75);
+    // A quarter missing: a quarter of the full loss of 20.
+    assert_eq!(upkeep.morale_change, -5);
     for army in simulation.world().armies().iter() {
-        assert!(army.units().iter().all(|unit| unit.morale == 80));
+        assert!(army.units().iter().all(|unit| unit.morale == 95));
     }
+}
+
+#[test]
+fn the_worse_shortage_decides_and_any_shortage_costs_a_point() {
+    // 100 soldiers: 100 food and 100 gold per turn.
+    let morale_change = |grain: u32, gold: u32| {
+        let mut world = world_with_gold(gold);
+        world
+            .deposit_nation_resource(FIRST, material("grain"), grain)
+            .unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        army_of_two_levies(&mut simulation);
+        let report = simulation.step().unwrap();
+        let upkeep = report.nations[&FIRST].military.upkeep.clone();
+        (upkeep.supplied, upkeep.morale_change)
+    };
+    // All food, 60% of the gold: 40% missing, −8.
+    assert_eq!(morale_change(100, 60), (0.6, -8));
+    // 80% of the food, all gold: −4.
+    assert_eq!(morale_change(80, 1_000), (0.8, -4));
+    // 97% of the food: 0.6 points, rounded up to 1.
+    assert_eq!(morale_change(97, 1_000), (0.97, -1));
+    // In full: +20 (raw food).
+    assert_eq!(morale_change(100, 1_000), (1.0, 20));
 }
 
 #[test]

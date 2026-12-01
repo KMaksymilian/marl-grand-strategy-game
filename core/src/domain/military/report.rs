@@ -19,6 +19,9 @@ pub struct ArmyUpkeepReport {
     pub gold_paid: u64,
     /// Food and gold were both paid in full.
     pub fully_supplied: bool,
+    /// The share of the upkeep supplied, the worse of food and gold: 1.0 in
+    /// full, 0.8 when a fifth of the food (or gold) was missing.
+    pub supplied: f32,
     /// Morale change of every unit this turn.
     pub morale_change: i32,
     /// Units whose morale reached zero: they deserted and are gone.

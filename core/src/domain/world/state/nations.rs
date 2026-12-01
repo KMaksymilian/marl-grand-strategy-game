@@ -32,6 +32,11 @@ pub struct OwnershipChange {
     pub gold_lost: u64,
     /// Materials that vanished: the whole stock of an extinct nation.
     pub stock_lost: BTreeMap<ResourceType, u32>,
+    /// The previous owner's recruitments in the settlement were cancelled:
+    /// these soldiers returned to its population...
+    pub recruits_returned: u32,
+    /// ...and this equipment to its warehouse (what did not fit is lost).
+    pub equipment_returned: BTreeMap<ResourceType, u32>,
 }
 
 /// What one subsidy moved from a nation to one of its settlements.
@@ -192,7 +197,22 @@ impl World {
             extinct: false,
             gold_lost: 0,
             stock_lost: BTreeMap::new(),
+            recruits_returned: 0,
+            equipment_returned: BTreeMap::new(),
         };
+        // Recruitments of the previous owner in the settlement are cancelled:
+        // neither side gets the units; the people and the equipment go back
+        // to the settlement.
+        let (soldiers, equipment) = self.armies.cancel_recruitments(from, settlement_id);
+        let settlement = self.settlement_mut(settlement_id).expect("checked above");
+        settlement.add_population(soldiers);
+        change.recruits_returned = soldiers;
+        for (resource, amount) in equipment {
+            let stored = settlement.deposit(resource.clone(), amount).accepted;
+            if stored > 0 {
+                change.equipment_returned.insert(resource, stored);
+            }
+        }
         // 3. The previous owner lost its last settlement: it leaves the game,
         //    and its treasury and stock have nowhere to go.
         let remaining = self.nations.settlements_of(from);

@@ -8,6 +8,7 @@
 //! settlement for good: disbanding returns the living ones to the settlement
 //! of the province where the army stands.
 use super::UnitTypeId;
+use crate::domain::economy::ResourceType;
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -75,6 +76,9 @@ pub struct Recruitment {
     /// Turns until the units join an army; they are ready at the end of the
     /// turn in which this reaches zero.
     pub turns_left: u32,
+    /// Equipment taken from the national stock for all the units; it goes
+    /// back with the people when the recruitment is cancelled.
+    pub equipment: BTreeMap<ResourceType, u32>,
 }
 
 /// Every army and recruitment of the game.
@@ -188,6 +192,28 @@ impl ArmyRegistry {
         self.recruitments.push(recruitment);
     }
 
+    /// Cancels the nation's recruitments in a settlement; returns the
+    /// soldiers and the equipment they held, which go back to the settlement.
+    pub(crate) fn cancel_recruitments(
+        &mut self,
+        nation: NationId,
+        settlement: SettlementId,
+    ) -> (u32, BTreeMap<ResourceType, u32>) {
+        let mut soldiers = 0;
+        let mut equipment: BTreeMap<ResourceType, u32> = BTreeMap::new();
+        self.recruitments.retain(|recruitment| {
+            let cancelled = recruitment.nation == nation && recruitment.settlement == settlement;
+            if cancelled {
+                soldiers += recruitment.units * recruitment.soldiers_per_unit;
+                for (resource, &amount) in &recruitment.equipment {
+                    *equipment.entry(resource.clone()).or_default() += amount;
+                }
+            }
+            !cancelled
+        });
+        (soldiers, equipment)
+    }
+
     /// End of a turn: every recruitment counts down; those at zero leave the
     /// list and are returned to be stationed.
     pub(crate) fn advance_recruitments(&mut self) -> Vec<Recruitment> {
@@ -260,6 +286,7 @@ mod tests {
             units: 2,
             soldiers_per_unit: 50,
             turns_left: 2,
+            equipment: BTreeMap::new(),
         });
         assert_eq!(registry.serving_from(SettlementId(1)), 130);
         assert_eq!(registry.serving_from(SettlementId(2)), 50);

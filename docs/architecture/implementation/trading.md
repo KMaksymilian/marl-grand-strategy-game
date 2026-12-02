@@ -14,7 +14,7 @@ Child modules add methods to their owning types rather than extra service object
 | [domain/trade/book/matching.rs](../../../core/src/domain/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
 | [domain/trade/book/market.rs](../../../core/src/domain/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
 | [domain/trade/execution.rs](../../../core/src/domain/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
-| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock/gold, reducing unfunded sell quantities; `execute_gold_allocation` handles funds. Legacy `execute_remained_resources` ignores material admission rejection and is not used by the coordinated lifecycle. |
+| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
 
 ## Settlement state and lifecycle
 
@@ -56,7 +56,7 @@ defined in the [decision contract](settlement_decisions.md); the application han
 | [domain/world/state/construction.rs](../../../core/src/domain/world/state/construction.rs) | `validate_settlement_turn` checks project membership before mutation. |
 | [domain/world/settlement_environment.rs](../../../core/src/domain/world/settlement_environment.rs) | Temporary construction/productivity adapters; Settlement does not receive Map/PathFinder/TerritoryManager directly. |
 | [application/simulation/turn_coordinator.rs](../../../core/src/application/simulation/turn_coordinator.rs) | `step` preflights all settlements, applies decisions, starts transport, runs global phases, routes departures and increments time. |
-| [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Test-only runner for scenarios with explicit caravan endpoints. |
+| [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Caravan lifecycle scenarios using the global coordinator and settlement capitals. |
 | [domain/world/pathfinding/a_star.rs](../../../core/src/domain/world/pathfinding/a_star.rs) | `AStar::a_star` returns point paths; terrain costs affect route choice. |
 | [domain/world/pathfinding/path_finder.rs](../../../core/src/domain/world/pathfinding/path_finder.rs) | Reusable search buffers owned/supplied by the coordinator. |
 

@@ -10,10 +10,11 @@ are indexed in the [code map](../implementation/code_map.md).
 a `GameScreen`. Texture creation requires an active Macroquad graphics context.
 There are no `MapView` or `MapRenderer` types in the current implementation.
 
-`MapTextureData::generate_from_world()` builds two CPU images and GPU textures:
+`MapTextureData::generate_from_world()` builds two images for texture upload:
 geography uses biome colors, elevation lighting, random color variation and
 province/map borders; elevation uses a continuous height color mapping. Textures
-use nearest filtering. Cosmetic random variation is not tied to the world seed.
+use nearest filtering, and the source images are dropped after upload.
+Cosmetic color variation uses a separate random source from world generation.
 
 `MapCamera` wraps a Macroquad `Camera2D`, initially framed to the map rectangle.
 `begin()` selects it and `end()` restores the default camera.

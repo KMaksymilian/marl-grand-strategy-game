@@ -3,6 +3,9 @@ use crate::domain::ids::SettlementId;
 use std::sync::Arc;
 
 use super::{World, WorldError};
+use crate::domain::buildings::productivity::{
+    BuildingProductivityCalculator, TravelCostEfficiencyPolicy,
+};
 use crate::domain::buildings::{Building, definition::BuildingDefinition};
 use crate::domain::ids::{BuildingId, ProjectId};
 use crate::domain::settlement::BuildingCommandError;
@@ -11,11 +14,29 @@ use crate::domain::settlement::projects::{ProjectCost, ProjectError, ProjectResu
 use crate::domain::settlement::turn_report::TurnReport;
 use crate::domain::spatial::TerritoryError;
 use crate::domain::world::settlement_environment::{
-    MapConstructionSpace, MapSettlementEnvironment,
+    AStarTravelCosts, MapConstructionSpace, MapSettlementEnvironment,
 };
 use crate::domain::world::{Position, pathfinding::path_finder::PathFinder};
 
 impl World {
+    pub(crate) fn configure_building_productivity(
+        &mut self,
+        settlement_id: SettlementId,
+        capital: Position,
+        policy: TravelCostEfficiencyPolicy,
+        finder: &mut PathFinder,
+    ) -> Result<(), WorldError> {
+        let settlement = self
+            .settlements
+            .get_mut(settlement_id)
+            .ok_or(WorldError::MissingSettlement(settlement_id))?;
+        settlement.set_building_productivity_calculator(
+            Some(BuildingProductivityCalculator::new(capital, policy)),
+            &mut AStarTravelCosts::new(&self.map, finder),
+        );
+        Ok(())
+    }
+
     /// Read-only placement check for display and observations.
     pub(crate) fn validate_construction_site(
         &self,

@@ -49,9 +49,9 @@ The Rust application generates and displays a map, with camera controls and A*/D
 overlays. The domain library implements settlement inventories, population needs,
 production, construction/upgrade projects, configurable travel-cost productivity,
 and prototype trade books and caravans. A headless `Simulation` coordinates global
-settlement phases with a typed, ordered registry. The graphical frame loop does not
-advance those turns; trade matching and caravan travel remain outside the coordinator.
-Nations and AI training remain future work.
+settlement phases, trade matching, and caravan travel with an ordered registry.
+The graphical frame loop renders the world. The headless example drives turns.
+Nations can submit decisions through Rust. AI training remains future work.
 
 Run from the repository root so the application can load `configuration.toml`
 and `resources.toml`:
@@ -60,7 +60,13 @@ and `resources.toml`:
 cargo run -p marl_grand_strategy
 # Without graphics:
 cargo run -p simulation_core --example headless -- 100
+# Two settlements with a configured trade and a 500-turn horizon:
+cargo run -p simulation_core --example headless -- --scenario scenarios/reference-trade.toml
 ```
+
+Add `--jsonl` after the scenario path to write one simulation report per turn.
+See [headless scenarios](docs/architecture/implementation/headless_scenarios.md)
+and [settlement turn contract](docs/architecture/implementation/settlement_turn_contract.md).
 
 The map includes seeded ore veins. Press **O** to toggle deposit colors, and
 hover over a tile to inspect its deposit and coastal-land designation.

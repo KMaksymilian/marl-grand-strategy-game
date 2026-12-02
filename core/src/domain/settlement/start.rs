@@ -35,7 +35,7 @@ impl std::error::Error for SettlementStartError {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RawStart {
+pub(crate) struct RawStart {
     population: u32,
     warehouse_capacity_display_units: u32,
     materials_display_units: BTreeMap<String, u32>,
@@ -56,7 +56,15 @@ impl SettlementStart {
         resources: &ResourceCatalog,
         needs: Arc<NeedRegistry>,
     ) -> Result<Self, SettlementStartError> {
-        let raw: RawStart = toml::from_str(source).map_err(SettlementStartError::Parse)?;
+        let raw = toml::from_str(source).map_err(SettlementStartError::Parse)?;
+        Self::from_config(raw, resources, needs)
+    }
+
+    pub(crate) fn from_config(
+        raw: RawStart,
+        resources: &ResourceCatalog,
+        needs: Arc<NeedRegistry>,
+    ) -> Result<Self, SettlementStartError> {
         let invalid = |message: &str| SettlementStartError::Invalid(message.to_owned());
         let capacity = material_units_from_display(raw.warehouse_capacity_display_units)
             .filter(|&amount| amount > 0)

@@ -76,7 +76,7 @@ impl WorldBuilder {
         )
     }
 
-    fn generate_with_resources(
+    pub(crate) fn generate_with_resources(
         world_dimensions: WorldDimensions,
         seed_config: SeedConfig,
         noise_config: NoiseConfig,

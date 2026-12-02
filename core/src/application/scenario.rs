@@ -173,9 +173,8 @@ impl ScenarioConfig {
                 .found_settlement(settlement.province, Some(settlement.capital), &start)
                 .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             world
-                .settlement_mut(id)
-                .expect("just-founded settlement")
-                .deposit_gold(settlement.gold);
+                .deposit_settlement_gold(id, settlement.gold)
+                .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             world
                 .configure_building_productivity(
                     id,

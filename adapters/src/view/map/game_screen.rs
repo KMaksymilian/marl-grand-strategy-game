@@ -1,7 +1,4 @@
-use simulation_core::{
-    world::pathfinding::{a_star::AStar, dijkstra_flood::DijkstraFlood, path_finder::PathFinder},
-    world::{Point, World},
-};
+use simulation_core::world::{Point, World, pathfinding::path_finder::PathFinder};
 
 use crate::view::map::{map_camera::MapCamera, map_texture::MapTextureData};
 use macroquad::prelude::*;
@@ -48,6 +45,11 @@ impl GameScreen {
             self.camera_type = camera_type;
         };
 
+        self.update_navigation(world, path_finder);
+        self.draw();
+    }
+
+    fn update_navigation(&mut self, world: &World, path_finder: &mut PathFinder) {
         let active_texture: &Texture2D = &self.map_texture_data.textures[0];
         let width: u32 = active_texture.width() as u32;
         let height: u32 = active_texture.height() as u32;
@@ -69,17 +71,10 @@ impl GameScreen {
                     }
 
                     if self.a_star_clicked_provinces.len() == 2 {
-                        if let Some(points) = AStar::a_star(
-                            &world.map,
+                        if let Some(points) = world.path_between(
                             path_finder,
-                            (
-                                self.a_star_clicked_provinces[0].0,
-                                self.a_star_clicked_provinces[0].1,
-                            ),
-                            (
-                                self.a_star_clicked_provinces[1].0,
-                                self.a_star_clicked_provinces[1].1,
-                            ),
+                            self.a_star_clicked_provinces[0],
+                            self.a_star_clicked_provinces[1],
                         ) {
                             self.a_star_path = points;
                         } else {
@@ -107,22 +102,19 @@ impl GameScreen {
                     }
 
                     if self.dijkstra_flood_clicked_provinces.len() == 1 {
-                        self.dijkstra_flood_path = DijkstraFlood::dijkstra_flood(
-                            &world.map,
+                        self.dijkstra_flood_path = world.reachable_from(
                             path_finder,
-                            (
-                                self.dijkstra_flood_clicked_provinces[0].0,
-                                self.dijkstra_flood_clicked_provinces[0].1,
-                            ),
+                            self.dijkstra_flood_clicked_provinces[0],
                             1000,
                         );
                     }
                 }
             }
         }
+    }
 
+    fn draw(&self) {
         self.camera.begin();
-
         draw_texture(
             &self.map_texture_data.textures[self.camera_type.index()],
             0.0,

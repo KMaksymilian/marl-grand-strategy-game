@@ -1,5 +1,6 @@
 use crate::economy::{ProjectCost, ResourceType};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Identifies the capacity a building modifier can affect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -39,6 +40,25 @@ pub enum DefinitionError {
     LabourInRecipe,
     StatOverflow,
 }
+
+/// Shared definition checked against the rules that do not depend on settlement state.
+pub(crate) struct ValidatedBuildingDefinition(Arc<BuildingDefinition>);
+
+impl ValidatedBuildingDefinition {
+    pub(crate) fn new(definition: Arc<BuildingDefinition>) -> Result<Self, DefinitionError> {
+        definition.validate()?;
+        Ok(Self(definition))
+    }
+
+    pub(crate) fn as_arc(&self) -> &Arc<BuildingDefinition> {
+        &self.0
+    }
+
+    pub(crate) fn into_arc(self) -> Arc<BuildingDefinition> {
+        self.0
+    }
+}
+
 impl BuildingDefinition {
     pub fn validate(&self) -> Result<(), DefinitionError> {
         let mut inputs = HashMap::<ResourceType, u32>::new();

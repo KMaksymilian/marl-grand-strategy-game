@@ -22,8 +22,9 @@ pub struct InventoryLoss {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InventoryTurnReport {
-    /// Main inventory and pending buffer together; excludes Labour.
+    /// Main inventory and pending buffer before trade reservation, excluding Labour.
     pub opening_stock: MaterialTotals,
+    /// Main inventory and pending buffer before trade returns, excluding Labour.
     pub closing_stock: MaterialTotals,
     pub produced: MaterialTotals,
     pub returned: MaterialTotals,

@@ -17,14 +17,16 @@ fn test_finder() -> test_path::PathFinder {
 use simulation_core::buildings::Building;
 use simulation_core::buildings::catalog::BuildingCatalog;
 use simulation_core::buildings::definition::{
-    BuildingBehavior, BuildingDefinition, DefinitionError,
+    BuildingBehavior, BuildingDefinition, DefinitionError, StatType,
 };
+use simulation_core::economy::ProjectCost;
 use simulation_core::economy::ResourceType::{self, Grain, Stone, Wood};
 use simulation_core::economy::storage_order::StorageOrderError;
 use simulation_core::ids::{BuildingId, ProjectId};
-use simulation_core::settlement::projects::{ProjectCost, ProjectError};
+use simulation_core::settlement::projects::{ProjectCompletion, ProjectError};
 use simulation_core::settlement::{BuildingCommandError, Settlement};
 use simulation_core::world::coordinates::Position;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 fn definition(
@@ -115,6 +117,55 @@ fn invalid_efficiencies_do_not_change_existing_target() {
 }
 
 #[test]
+fn direct_and_queued_construction_preserve_their_cost_sources() {
+    let mut settlement = Settlement::new(1, 20, 0, Arc::default());
+    settlement.deposit(Wood, 7);
+    settlement.deposit(Stone, 2);
+    let position = Position { x: 0, y: 0 };
+    let mut blueprint = definition(vec![], vec![]);
+    blueprint.construction_cost = ProjectCost {
+        needed_resources: HashMap::from([(Wood, 7)]),
+        turn_cost: 3,
+    };
+    let blueprint = Arc::new(blueprint);
+    let mut route_costs = |_, _| unreachable!("no productivity calculator is configured");
+
+    settlement
+        .add_building_with_route_costs(
+            Building::new(BuildingId(1), position, Arc::clone(&blueprint)).unwrap(),
+            &mut route_costs,
+        )
+        .unwrap();
+    assert_eq!(settlement.inventory().amount(Wood), 7);
+    assert_eq!(settlement.inventory().amount(Stone), 2);
+
+    settlement
+        .queue_construction(
+            ProjectId(1),
+            position,
+            blueprint,
+            ProjectCost {
+                needed_resources: HashMap::from([(Stone, 2)]),
+                turn_cost: 1,
+            },
+        )
+        .unwrap();
+    let report = settlement.process_turn_with_route_costs(&mut route_costs);
+    assert_eq!(report.projects[0].project_id, ProjectId(1));
+    assert_eq!(
+        report.projects[0].result,
+        Ok(ProjectCompletion::BuildingConstructed(BuildingId(0)))
+    );
+    assert_eq!(report.inventory.project_consumed, [(Stone, 2)].into());
+    assert_eq!(settlement.inventory().amount(Wood), 7);
+    assert_eq!(settlement.inventory().amount(Stone), 0);
+    assert!(settlement.buildings().all(|building| {
+        building.definition().construction_cost.turn_cost == 3
+            && building.definition().construction_cost.needed_resources[&Wood] == 7
+    }));
+}
+
+#[test]
 fn invalid_project_is_rejected_before_queueing_or_spending() {
     let mut settlement = Settlement::new(1, 10, 1, Arc::default());
     settlement.deposit(Wood, 10);
@@ -124,7 +175,10 @@ fn invalid_project_is_rejected_before_queueing_or_spending() {
             ProjectId(1),
             Position { x: 0, y: 0 },
             invalid,
-            ProjectCost::default()
+            ProjectCost {
+                needed_resources: HashMap::from([(Wood, 1)]),
+                turn_cost: 1,
+            }
         ),
         Err(ProjectError::InvalidDefinition(
             DefinitionError::OutputOverflow(Grain)
@@ -132,12 +186,10 @@ fn invalid_project_is_rejected_before_queueing_or_spending() {
     );
     assert!(settlement.active_projects().is_empty());
     assert_eq!(settlement.inventory().amount(Wood), 10);
-    assert!(
-        settlement
-            .process_turn(&test_map(), &mut test_finder())
-            .inventory
-            .is_balanced()
-    );
+    let report = settlement.process_turn(&test_map(), &mut test_finder());
+    assert!(report.inventory.project_consumed.is_empty());
+    assert!(report.inventory.is_balanced());
+    assert_eq!(settlement.inventory().amount(Wood), 10);
 }
 
 #[test]
@@ -165,7 +217,7 @@ fn variable_length_storage_order_is_validated_atomically() {
 fn rejects_invalid_staffing_data_and_direct_construction() {
     let mut blueprint = definition(vec![], vec![]);
     blueprint.behaviors = vec![BuildingBehavior::StatModifier {
-        stat: simulation_core::settlement::stat::StatType::HousingCapacity,
+        stat: StatType::HousingCapacity,
         base_amount: u32::MAX,
         per_worker_amount: 1,
     }];

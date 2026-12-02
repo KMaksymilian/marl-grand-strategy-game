@@ -1,15 +1,13 @@
 use super::BuildingCommandError;
 use crate::buildings::Building;
-use crate::buildings::definition::BuildingDefinition;
+use crate::buildings::definition::ValidatedBuildingDefinition;
 use crate::buildings::productivity::{BuildingProductivityCalculator, LocationProductivity};
 use crate::economy::ResourceType;
 use crate::economy::allocation::{AllocationRecipient, AllocationResult, DemandRequest};
 use crate::ids::BuildingId;
 use crate::world::coordinates::Position;
-use crate::world::map::Map;
-use crate::world::pathfinding::path_finder::PathFinder;
+use crate::world::pathfinding::RouteCostQuery;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct BuildingManager {
@@ -32,13 +30,12 @@ impl BuildingManager {
     pub fn construct_building(
         &mut self,
         mut building: Building,
-        map: &Map,
-        finder: &mut PathFinder,
+        route_costs: &mut RouteCostQuery<'_>,
     ) -> Result<(), BuildingId> {
         if self.contains(building.instance_id()) {
             return Err(building.instance_id());
         }
-        building.set_location_productivity(self.productivity_at(building.position(), map, finder));
+        building.set_location_productivity(self.productivity_at(building.position(), route_costs));
         self.buildings.push(building);
         Ok(())
     }
@@ -50,18 +47,17 @@ impl BuildingManager {
     pub fn set_productivity_calculator(
         &mut self,
         calculator: Option<BuildingProductivityCalculator>,
-        map: &Map,
-        finder: &mut PathFinder,
+        route_costs: &mut RouteCostQuery<'_>,
     ) {
         self.productivity_calculator = calculator;
-        self.refresh_productivity(map, finder);
+        self.refresh_productivity(route_costs);
     }
 
-    pub fn refresh_productivity(&mut self, map: &Map, finder: &mut PathFinder) {
+    pub fn refresh_productivity(&mut self, route_costs: &mut RouteCostQuery<'_>) {
         let calculator = self.productivity_calculator;
         for building in &mut self.buildings {
             let productivity = calculator.map_or(LocationProductivity::FULL, |calculator| {
-                calculator.multiplier_at(building.position(), map, finder)
+                calculator.multiplier_at(building.position(), route_costs)
             });
             building.set_location_productivity(productivity);
         }
@@ -70,12 +66,11 @@ impl BuildingManager {
     fn productivity_at(
         &self,
         position: Position,
-        map: &Map,
-        finder: &mut PathFinder,
+        route_costs: &mut RouteCostQuery<'_>,
     ) -> LocationProductivity {
         self.productivity_calculator
             .map_or(LocationProductivity::FULL, |calculator| {
-                calculator.multiplier_at(position, map, finder)
+                calculator.multiplier_at(position, route_costs)
             })
     }
 
@@ -130,13 +125,14 @@ impl BuildingManager {
             .expect("building ID space exhausted")
     }
 
-    pub fn upgrade_building(
+    pub(super) fn upgrade_building(
         &mut self,
         target_id: BuildingId,
-        new_def: Arc<BuildingDefinition>,
-    ) -> bool {
-        self.building_mut(target_id)
-            .is_ok_and(|building| building.upgrade(new_def).is_ok())
+        definition: ValidatedBuildingDefinition,
+    ) -> Result<(), BuildingId> {
+        let building = self.building_mut(target_id).map_err(|_| target_id)?;
+        building.apply_upgrade(definition);
+        Ok(())
     }
 
     pub fn generate_requests(&self) -> Vec<DemandRequest> {
@@ -183,18 +179,6 @@ impl BuildingManager {
 
 #[cfg(test)]
 mod tests {
-    fn test_map() -> Map {
-        Map::new(
-            1,
-            1,
-            vec![crate::world::terrain::area::Area::new(0.5, 0.5)],
-            vec![0],
-        )
-    }
-    fn test_finder() -> PathFinder {
-        PathFinder::new(1, 1)
-    }
-
     use super::*;
     use crate::buildings::Building;
     use crate::buildings::definition::{BuildingBehavior, BuildingDefinition};
@@ -203,6 +187,10 @@ mod tests {
     use std::collections::HashMap;
     use std::sync::Arc;
 
+    fn unexpected_route_query(_: Position, _: Position) -> Option<u32> {
+        panic!("no calculator is configured")
+    }
+
     #[test]
     fn duplicate_building_ids_are_rejected() {
         let mut manager = BuildingManager::new();
@@ -210,13 +198,12 @@ mod tests {
         manager
             .construct_building(
                 create_active_building(7, def.clone()),
-                &test_map(),
-                &mut test_finder(),
+                &mut unexpected_route_query,
             )
             .unwrap();
         let duplicate = create_active_building(7, def);
         assert_eq!(
-            manager.construct_building(duplicate, &test_map(), &mut test_finder()),
+            manager.construct_building(duplicate, &mut unexpected_route_query),
             Err(BuildingId(7))
         );
         assert_eq!(manager.buildings.len(), 1);
@@ -261,10 +248,10 @@ mod tests {
 
         // Act
         manager
-            .construct_building(first, &test_map(), &mut test_finder())
+            .construct_building(first, &mut unexpected_route_query)
             .unwrap();
         manager
-            .construct_building(second, &test_map(), &mut test_finder())
+            .construct_building(second, &mut unexpected_route_query)
             .unwrap();
 
         // Assert
@@ -284,16 +271,16 @@ mod tests {
         manager
             .construct_building(
                 create_active_building(1, old_def),
-                &test_map(),
-                &mut test_finder(),
+                &mut unexpected_route_query,
             )
             .unwrap();
 
         // Act
-        let result = manager.upgrade_building(BuildingId(1), Arc::clone(&new_def));
+        let validated = ValidatedBuildingDefinition::new(Arc::clone(&new_def)).unwrap();
+        let result = manager.upgrade_building(BuildingId(1), validated);
 
         // Assert
-        assert!(result, "Upgrade should return true for existing building");
+        assert_eq!(result, Ok(()));
         assert!(
             std::ptr::eq(manager.buildings[0].definition(), new_def.as_ref()),
             "Building definition should be successfully replaced"
@@ -306,23 +293,17 @@ mod tests {
         let mut manager = BuildingManager::new();
         let def = create_test_definition("tier_1", 5, vec![]);
         manager
-            .construct_building(
-                create_active_building(1, def),
-                &test_map(),
-                &mut test_finder(),
-            )
+            .construct_building(create_active_building(1, def), &mut unexpected_route_query)
             .unwrap();
 
         let new_def = create_test_definition("tier_2", 10, vec![]);
 
         // Act
-        let result = manager.upgrade_building(BuildingId(99), new_def);
+        let validated = ValidatedBuildingDefinition::new(new_def).unwrap();
+        let result = manager.upgrade_building(BuildingId(99), validated);
 
         // Assert
-        assert!(
-            !result,
-            "Upgrade should return false when targeting non-existent building ID"
-        );
+        assert_eq!(result, Err(BuildingId(99)));
     }
 
     #[test]
@@ -333,11 +314,7 @@ mod tests {
         // Building 1 wants 5 Labour.
         let def1 = create_test_definition("house", 5, vec![]);
         manager
-            .construct_building(
-                create_active_building(1, def1),
-                &test_map(),
-                &mut test_finder(),
-            )
+            .construct_building(create_active_building(1, def1), &mut unexpected_route_query)
             .unwrap();
 
         // Building 2 wants 10 Labour + 10 Wood (via Production behavior).
@@ -347,11 +324,7 @@ mod tests {
         };
         let def2 = create_test_definition("lumber", 10, vec![prod_behavior]);
         manager
-            .construct_building(
-                create_active_building(2, def2),
-                &test_map(),
-                &mut test_finder(),
-            )
+            .construct_building(create_active_building(2, def2), &mut unexpected_route_query)
             .unwrap();
 
         // Act
@@ -397,16 +370,11 @@ mod tests {
         manager
             .construct_building(
                 create_active_building(1, Arc::clone(&def)),
-                &test_map(),
-                &mut test_finder(),
+                &mut unexpected_route_query,
             )
             .unwrap();
         manager
-            .construct_building(
-                create_active_building(2, def),
-                &test_map(),
-                &mut test_finder(),
-            )
+            .construct_building(create_active_building(2, def), &mut unexpected_route_query)
             .unwrap();
 
         // Setup AllocationResult

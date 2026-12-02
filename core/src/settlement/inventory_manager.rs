@@ -54,8 +54,7 @@ impl SettlementInventoryManager {
     }
 
     pub fn reserve_trade(&mut self, book: &mut TradeBook, gold: &mut GoldInventory) {
-        let demands = book.calculate_demand();
-        TradeAllocationEngine::execute(book, gold, &mut self.main, demands);
+        TradeAllocationEngine::reserve(book, gold, &mut self.main);
     }
 
     pub fn allocate(&mut self, requests: Vec<DemandRequest>) -> AllocationResult {
@@ -63,11 +62,7 @@ impl SettlementInventoryManager {
     }
 
     pub fn return_trade(&mut self, book: &mut TradeBook, gold: &mut GoldInventory) {
-        TradeAllocationEngine::execute_remained_resources(
-            gold,
-            &mut self.main,
-            book.return_resources(),
-        );
+        TradeAllocationEngine::release(book, gold, &mut self.main);
     }
 
     /// Reset Labour amount at the start of turn
@@ -140,7 +135,34 @@ impl SettlementInventoryManager {
 mod tests {
     use super::*;
     use crate::economy::ResourceType;
+    use crate::trade::offer::{SellTradeOffer, TradeOffer};
     use std::collections::HashMap;
+
+    #[test]
+    fn trade_materials_are_drained_even_when_return_warehouse_is_full() {
+        let mut manager = SettlementInventoryManager::new(4);
+        manager.deposit(ResourceType::Stone, 4);
+        let mut gold = GoldInventory::new(2);
+        let mut book = TradeBook::new(
+            7,
+            HashMap::from([(
+                ResourceType::Wood,
+                TradeOffer::Sell(SellTradeOffer::for_test(3, 1)),
+            )]),
+        );
+
+        manager.return_trade(&mut book, &mut gold);
+
+        assert_eq!(
+            manager.inventory().resources(),
+            &HashMap::from([(ResourceType::Stone, 4)])
+        );
+        assert_eq!(gold.consume_available(), 9);
+        assert_eq!(
+            book.return_resources(),
+            (HashMap::from([(ResourceType::Wood, 0)]), 0)
+        );
+    }
 
     #[test]
     fn configured_priority_controls_buffer_overflow() {

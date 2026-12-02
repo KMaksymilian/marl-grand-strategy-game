@@ -1,4 +1,11 @@
 use crate::buildings::definition::BuildingDefinition;
+
+/// Compatibility path for the project cost defined in `economy`.
+///
+/// ```
+/// use simulation_core::{economy, settlement::projects};
+/// let _: economy::ProjectCost = projects::ProjectCost::default();
+/// ```
 pub use crate::economy::ProjectCost;
 use crate::economy::ResourceType;
 use crate::economy::allocation::{AllocationRecipient, DemandRequest};

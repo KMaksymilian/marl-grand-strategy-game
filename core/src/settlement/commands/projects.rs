@@ -8,7 +8,7 @@ use crate::world::coordinates::Position;
 use std::sync::Arc;
 
 impl Settlement {
-    // Request new building
+    /// Queue construction using the supplied project cost.
     pub fn queue_construction(
         &mut self,
         project_id: ProjectId,
@@ -50,7 +50,8 @@ impl Settlement {
         result: ProjectResult,
         cost: ProjectCost,
     ) -> Result<(), ProjectError> {
-        Self::validate_project_result(&result, &self.building_manager)?;
+        Self::validate_project_definition(&result)?;
+        Self::validate_project_target(&result, &self.building_manager)?;
         self.project_manager
             .add_project(Project::new(project_id, result, cost))
             .map_err(ProjectError::DuplicateProject)

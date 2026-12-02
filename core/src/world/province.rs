@@ -9,6 +9,14 @@ impl Province {
         Province { id, territory }
     }
 
+    pub fn id(&self) -> usize {
+        self.id
+    }
+
+    pub fn territory(&self) -> &[Point] {
+        &self.territory
+    }
+
     pub fn centroid(&self) -> Point {
         let n: usize = self.territory.len();
         if n == 0 {

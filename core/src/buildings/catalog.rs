@@ -1,23 +1,26 @@
 //! Registry of shared, validated building definitions.
-use super::definition::{BuildingDefinition, DefinitionError};
+use super::definition::{BuildingDefinition, DefinitionError, ValidatedBuildingDefinition};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Default)]
 pub struct BuildingCatalog {
-    registry: HashMap<String, Arc<BuildingDefinition>>,
+    registry: HashMap<String, ValidatedBuildingDefinition>,
 }
 
 impl BuildingCatalog {
     pub fn register(&mut self, definition: BuildingDefinition) -> Result<(), DefinitionError> {
-        definition.validate()?;
+        let definition = ValidatedBuildingDefinition::new(Arc::new(definition))?;
         self.registry
-            .insert(definition.id.clone(), Arc::new(definition));
+            .insert(definition.as_arc().id.clone(), definition);
         Ok(())
     }
 
     pub fn get_blueprint(&self, id: &str) -> Option<Arc<BuildingDefinition>> {
-        self.registry.get(id).cloned()
+        self.registry
+            .get(id)
+            .map(ValidatedBuildingDefinition::as_arc)
+            .cloned()
     }
 }
 

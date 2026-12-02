@@ -61,16 +61,15 @@ impl WorldBuilder {
         let ocean_level: f32 = Elevation::OCEAN_LEVEL;
         for province in provinces {
             let mut is_ocean: bool = false;
-            for point in &province.territory {
-                if self.map.terrain[point.1 * self.map.width + point.0].elevation_val < ocean_level
-                {
+            for &point in province.territory() {
+                if self.map.terrain_at(point).unwrap().elevation_val < ocean_level {
                     is_ocean = true;
                     break;
                 }
             }
             if is_ocean {
-                for point in &province.territory {
-                    self.map.terrain[point.1 * self.map.width + point.0].elevation_val = 0.0;
+                for &point in province.territory() {
+                    self.map.terrain_at_mut(point).unwrap().elevation_val = 0.0;
                 }
             }
         }

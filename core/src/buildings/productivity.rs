@@ -1,6 +1,6 @@
 use crate::world::coordinates::Position;
 use crate::world::map::Map;
-use crate::world::pathfinding::{a_star::AStar, path_finder::PathFinder};
+use crate::world::pathfinding::{RouteCostQuery, map_route_costs, path_finder::PathFinder};
 
 /// Linear output penalty in the movement-cost units used by map A*.
 /// Thresholds are supplied by configuration.toml; no balance defaults are embedded here.
@@ -80,29 +80,29 @@ impl BuildingProductivityCalculator {
         map: &Map,
         finder: &mut PathFinder,
     ) -> Option<u32> {
-        let start = (
-            usize::try_from(self.capital.x).ok()?,
-            usize::try_from(self.capital.y).ok()?,
-        );
-        let end = (
-            usize::try_from(position.x).ok()?,
-            usize::try_from(position.y).ok()?,
-        );
-        AStar::travel_cost(map, finder, start, end)
+        map_route_costs(map, finder)(self.capital, position)
     }
 
     pub fn productivity_at(self, position: Position, map: &Map, finder: &mut PathFinder) -> f64 {
-        self.multiplier_at(position, map, finder).as_factor()
+        self.productivity_with_route_costs(position, &mut map_route_costs(map, finder))
+    }
+
+    /// Computes productivity from the directed capital-to-building cost.
+    pub fn productivity_with_route_costs(
+        self,
+        position: Position,
+        route_costs: &mut RouteCostQuery<'_>,
+    ) -> f64 {
+        self.multiplier_at(position, route_costs).as_factor()
     }
 
     pub(crate) fn multiplier_at(
         self,
         position: Position,
-        map: &Map,
-        finder: &mut PathFinder,
+        route_costs: &mut RouteCostQuery<'_>,
     ) -> LocationProductivity {
         self.policy
-            .productivity(self.travel_cost_to(position, map, finder))
+            .productivity(route_costs(self.capital, position))
     }
 }
 

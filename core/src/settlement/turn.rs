@@ -3,12 +3,20 @@ use super::Settlement;
 use super::turn_report::{InventoryTurnReport, TurnReport};
 use crate::economy::allocation::AllocationRecipient;
 use crate::world::map::Map;
-use crate::world::pathfinding::path_finder::PathFinder;
+use crate::world::pathfinding::{RouteCostQuery, map_route_costs, path_finder::PathFinder};
 
 impl Settlement {
     /// Refreshes route costs from the current map before any economic allocation.
     pub fn process_turn(&mut self, map: &Map, finder: &mut PathFinder) -> TurnReport {
-        self.building_manager.refresh_productivity(map, finder);
+        self.process_turn_with_route_costs(&mut map_route_costs(map, finder))
+    }
+
+    /// Runs the local turn using directed movement costs on the current topology.
+    pub fn process_turn_with_route_costs(
+        &mut self,
+        route_costs: &mut RouteCostQuery<'_>,
+    ) -> TurnReport {
+        self.building_manager.refresh_productivity(route_costs);
         let opening_stock =
             InventoryTurnReport::snapshot(self.inventory(), self.pending_inventory());
         // Invalid projects must not participate in material allocation.
@@ -50,7 +58,7 @@ impl Settlement {
             InventoryTurnReport::snapshot(self.inventory(), self.pending_inventory());
 
         // 5. Project finalization phase
-        projects.extend(self.resolve_completed_projects(map, finder));
+        projects.extend(self.resolve_completed_projects(route_costs));
 
         // 6. TradeBook remaining resources phase
         self.inventory_manager
@@ -87,15 +95,16 @@ mod tests {
     use crate::buildings::Building;
     use crate::buildings::definition::BuildingBehavior;
     use crate::buildings::definition::BuildingDefinition;
-    use crate::economy::ResourceType;
+    use crate::economy::{ProjectCost, ResourceType};
     use crate::ids::{BuildingId, ProjectId};
     use crate::settlement::NeedRegistry;
     use crate::settlement::population::NeedTier;
-    use crate::settlement::projects::{Project, ProjectCost};
     use crate::settlement::projects::{
-        ProjectCompletion, ProjectError, ProjectOutcome, ProjectResult,
+        Project, ProjectCompletion, ProjectError, ProjectOutcome, ProjectResult,
     };
     use crate::settlement::turn_report::{InventoryLoss, InventoryLossStage};
+    use crate::trade::TradeBook;
+    use crate::trade::offer::{SellTradeOffer, TradeOffer};
     use crate::world::coordinates::Position;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -123,13 +132,38 @@ mod tests {
             Building::new(BuildingId(id), Position { x: 0, y: 0 }, definition).unwrap();
         building.set_target_load(1.0).unwrap();
         settlement
-            .building_manager
-            .construct_building(building, &test_map(), &mut test_finder())
+            .add_building(building, &test_map(), &mut test_finder())
             .unwrap();
     }
 
     fn stock(settlement: &Settlement, resource: ResourceType) -> u32 {
         settlement.inventory().amount(resource)
+    }
+
+    #[test]
+    fn turn_snapshots_surround_reservation_but_precede_trade_refunds() {
+        let mut settlement = Settlement::new(1, 4, 0, Arc::default());
+        settlement.inventory_manager.deposit(ResourceType::Wood, 4);
+        settlement.book = TradeBook::new(
+            0,
+            HashMap::from([(
+                ResourceType::Wood,
+                TradeOffer::Sell(SellTradeOffer::for_test(2, 1)),
+            )]),
+        );
+
+        let report = settlement.process_turn_with_route_costs(&mut |_, _| None);
+
+        assert_eq!(report.inventory.opening_stock[&ResourceType::Wood], 4);
+        assert_eq!(report.inventory.closing_stock[&ResourceType::Wood], 2);
+        assert_eq!(stock(&settlement, ResourceType::Wood), 4);
+        assert!(report.inventory.losses.is_empty());
+        assert!(!report.inventory.is_balanced());
+
+        let next_report = settlement.process_turn_with_route_costs(&mut |_, _| None);
+        assert_eq!(next_report.inventory.opening_stock[&ResourceType::Wood], 4);
+        assert_eq!(next_report.inventory.closing_stock[&ResourceType::Wood], 4);
+        assert!(next_report.inventory.is_balanced());
     }
 
     #[test]
@@ -407,8 +441,7 @@ mod tests {
         let old = definition(vec![]);
         let upgraded = definition(vec![]);
         settlement
-            .building_manager
-            .construct_building(
+            .add_building(
                 Building::new(BuildingId(8), Position { x: 2, y: 3 }, old).unwrap(),
                 &test_map(),
                 &mut test_finder(),
@@ -617,8 +650,7 @@ mod tests {
                     target_instance_id: BuildingId(42),
                     new_definition: definition(vec![]),
                 },
-                &test_map(),
-                &mut test_finder()
+                &mut |_, _| unreachable!("an invalid upgrade has no route"),
             ),
             Err(ProjectError::MissingBuilding(BuildingId(42)))
         );

@@ -39,12 +39,13 @@ impl Voronoi {
         provinces: &mut [Province],
         points: &[Point],
     ) {
+        let (width, height) = map.dimensions();
         map.territory
-            .par_chunks_mut(map.width)
+            .par_chunks_mut(width)
             .enumerate()
             .for_each(|(y, row)| {
                 for (x, territory_province_idx) in row.iter_mut().enumerate() {
-                    let (warped_x, warped_y) = warp_field[y * map.width + x];
+                    let (warped_x, warped_y) = warp_field[y * width + x];
 
                     let mut closest_province: usize = 0;
                     let mut closest_distance: usize = usize::MAX;
@@ -67,10 +68,11 @@ impl Voronoi {
             province.territory.clear();
         }
 
-        for y in 0..map.height {
-            for x in 0..map.width {
-                let province_idx = map.territory[y * map.width + x];
-                provinces[province_idx].territory.push(Point(x, y));
+        for y in 0..height {
+            for x in 0..width {
+                let point = Point(x, y);
+                let province_idx = map.province_id_at(point).unwrap();
+                provinces[province_idx].territory.push(point);
             }
         }
     }

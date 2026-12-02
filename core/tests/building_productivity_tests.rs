@@ -19,11 +19,12 @@ use simulation_core::buildings::definition::{BuildingBehavior, BuildingDefinitio
 use simulation_core::buildings::productivity::{
     BuildingProductivityCalculator, TravelCostEfficiencyPolicy,
 };
-use simulation_core::economy::ResourceType;
+use simulation_core::economy::{ProjectCost, ResourceType};
 use simulation_core::ids::{BuildingId, ProjectId};
 use simulation_core::settlement::Settlement;
-use simulation_core::settlement::projects::{ProjectCompletion, ProjectCost};
+use simulation_core::settlement::projects::ProjectCompletion;
 use simulation_core::world::coordinates::Position;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 fn definition(workers: u32, input: u32, output: u32) -> Arc<BuildingDefinition> {
@@ -56,6 +57,98 @@ fn settlement_at(position: Position) -> Settlement {
         .unwrap();
     settlement.deposit(ResourceType::Wood, 100);
     settlement
+}
+
+#[test]
+fn turn_productivity_uses_a_directed_cost_table_without_map_state() {
+    let capital = Position { x: 0, y: 0 };
+    let full = Position { x: 1, y: 0 };
+    let half = Position { x: 2, y: 0 };
+    let zero = Position { x: 3, y: 0 };
+    let unreachable = Position { x: 4, y: 0 };
+    let table = HashMap::from([
+        ((capital.x, full.x), 100),
+        ((capital.x, half.x), 200),
+        ((half.x, capital.x), 100),
+        ((capital.x, zero.x), 300),
+    ]);
+
+    for (position, output) in [(full, 20), (half, 10), (zero, 0), (unreachable, 0)] {
+        let mut settlement = Settlement::new(1, 200, 10, Arc::default());
+        let mut building = Building::new(BuildingId(7), position, definition(10, 10, 20)).unwrap();
+        building.set_target_load(1.0).unwrap();
+        let mut route_costs =
+            |start: Position, end: Position| table.get(&(start.x, end.x)).copied();
+        settlement
+            .add_building_with_route_costs(building, &mut route_costs)
+            .unwrap();
+        settlement.set_building_productivity_calculator_with_route_costs(
+            Some(calculator(capital.x, 10, 30)),
+            &mut route_costs,
+        );
+        settlement.deposit(ResourceType::Wood, 10);
+        let report = settlement.process_turn_with_route_costs(&mut route_costs);
+        assert_eq!(settlement.inventory().amount(ResourceType::Stone), output);
+        assert_eq!(settlement.inventory().amount(ResourceType::Wood), 0);
+        assert!(report.inventory.is_balanced());
+    }
+}
+
+#[test]
+fn turn_without_productivity_calculator_does_not_query_routes() {
+    let position = Position { x: 20, y: 0 };
+    let mut settlement = Settlement::new(1, 200, 10, Arc::default());
+    let mut building = Building::new(BuildingId(7), position, definition(10, 10, 20)).unwrap();
+    building.set_target_load(1.0).unwrap();
+    let mut no_routes = |_, _| panic!("no calculator is configured");
+    settlement
+        .add_building_with_route_costs(building, &mut no_routes)
+        .unwrap();
+    settlement.deposit(ResourceType::Wood, 10);
+    let report = settlement.process_turn_with_route_costs(&mut no_routes);
+    assert_eq!(settlement.inventory().amount(ResourceType::Stone), 20);
+    assert!(report.inventory.is_balanced());
+}
+
+#[test]
+fn construction_queries_productivity_at_turn_end_before_first_production() {
+    let capital = Position { x: 0, y: 0 };
+    let position = Position { x: 20, y: 0 };
+    let mut settlement = Settlement::new(1, 200, 10, Arc::default());
+    let mut route_costs = |start, end| {
+        assert_eq!((start, end), (capital, position));
+        Some(200)
+    };
+    settlement.set_building_productivity_calculator_with_route_costs(
+        Some(calculator(capital.x, 10, 30)),
+        &mut route_costs,
+    );
+    settlement
+        .queue_construction(
+            ProjectId(2),
+            position,
+            definition(10, 10, 20),
+            ProjectCost::default(),
+        )
+        .unwrap();
+    settlement.deposit(ResourceType::Wood, 10);
+
+    let report = settlement.process_turn_with_route_costs(&mut route_costs);
+    assert_eq!(
+        report.projects[0].result,
+        Ok(ProjectCompletion::BuildingConstructed(BuildingId(0)))
+    );
+    let building = settlement.buildings().next().unwrap();
+    assert_eq!(building.location_productivity(), 0.5);
+    assert_eq!(building.target_load(), 0.0);
+    assert_eq!(settlement.inventory().amount(ResourceType::Wood), 10);
+    assert_eq!(settlement.inventory().amount(ResourceType::Stone), 0);
+    assert!(report.inventory.is_balanced());
+
+    settlement.set_building_load(BuildingId(0), 1.0).unwrap();
+    let report = settlement.process_turn_with_route_costs(&mut route_costs);
+    assert_eq!(settlement.inventory().amount(ResourceType::Stone), 10);
+    assert!(report.inventory.is_balanced());
 }
 
 #[test]

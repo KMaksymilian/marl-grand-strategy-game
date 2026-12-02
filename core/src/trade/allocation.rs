@@ -4,9 +4,26 @@ use crate::{
 };
 use std::collections::HashMap;
 
-/// TRADE ALLOCATION ENGINE
+/// Moves material and gold between local inventories and a trade book.
 pub struct TradeAllocationEngine;
 impl TradeAllocationEngine {
+    pub(crate) fn reserve(
+        book: &mut TradeBook,
+        gold_inventory: &mut GoldInventory,
+        inventory: &mut ResourceInventory,
+    ) {
+        let demands = book.calculate_demand();
+        Self::execute(book, gold_inventory, inventory, demands);
+    }
+
+    pub(crate) fn release(
+        book: &mut TradeBook,
+        gold_inventory: &mut GoldInventory,
+        inventory: &mut ResourceInventory,
+    ) {
+        Self::execute_remained_resources(gold_inventory, inventory, book.return_resources());
+    }
+
     pub fn execute(
         book: &mut TradeBook,
         gold_inventory: &mut GoldInventory,
@@ -46,7 +63,8 @@ impl TradeAllocationEngine {
         let (returned_resources, returned_gold) = returned;
         gold_inventory.add(returned_gold);
         for (res_type, amount) in returned_resources {
-            inventory.add(res_type, amount); // result ignored ???
+            // Trade returns currently discard quantities the warehouse cannot admit.
+            inventory.add(res_type, amount);
         }
     }
 }

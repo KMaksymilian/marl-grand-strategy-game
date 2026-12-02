@@ -3,7 +3,7 @@ mod production;
 
 use crate::world::coordinates::Position;
 
-use super::definition::{BuildingDefinition, DefinitionError};
+use super::definition::{BuildingDefinition, DefinitionError, ValidatedBuildingDefinition};
 use super::productivity::LocationProductivity;
 use crate::economy::ResourceType;
 use crate::ids::BuildingId;
@@ -92,26 +92,41 @@ impl Building {
         position: Position,
         definition: Arc<BuildingDefinition>,
     ) -> Result<Self, DefinitionError> {
-        definition.validate()?;
-        Ok(Self {
+        Ok(Self::from_validated(
             instance_id,
             position,
-            definition,
+            ValidatedBuildingDefinition::new(definition)?,
+        ))
+    }
+
+    pub(crate) fn from_validated(
+        instance_id: BuildingId,
+        position: Position,
+        definition: ValidatedBuildingDefinition,
+    ) -> Self {
+        Self {
+            instance_id,
+            position,
+            definition: definition.into_arc(),
             target_load: 0.0,
             location_productivity: LocationProductivity::FULL,
             is_active: true,
             current_workers: 0,
-        })
+        }
     }
 
     pub fn upgrade(
         &mut self,
         new_definition: Arc<BuildingDefinition>,
     ) -> Result<(), DefinitionError> {
-        new_definition.validate()?;
+        self.apply_upgrade(ValidatedBuildingDefinition::new(new_definition)?);
+        Ok(())
+    }
+
+    pub(crate) fn apply_upgrade(&mut self, new_definition: ValidatedBuildingDefinition) {
+        let new_definition = new_definition.into_arc();
         self.current_workers = self.current_workers.min(new_definition.max_workers);
         self.definition = new_definition;
-        Ok(())
     }
 }
 

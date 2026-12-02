@@ -4,7 +4,7 @@ use crate::buildings::Building;
 use crate::buildings::productivity::BuildingProductivityCalculator;
 use crate::ids::BuildingId;
 use crate::world::map::Map;
-use crate::world::pathfinding::path_finder::PathFinder;
+use crate::world::pathfinding::{RouteCostQuery, map_route_costs, path_finder::PathFinder};
 
 impl Settlement {
     pub fn add_building(
@@ -13,8 +13,17 @@ impl Settlement {
         map: &Map,
         finder: &mut PathFinder,
     ) -> Result<(), BuildingId> {
+        self.add_building_with_route_costs(building, &mut map_route_costs(map, finder))
+    }
+
+    /// Registers a building and initializes its cached location productivity.
+    pub fn add_building_with_route_costs(
+        &mut self,
+        building: Building,
+        route_costs: &mut RouteCostQuery<'_>,
+    ) -> Result<(), BuildingId> {
         self.building_manager
-            .construct_building(building, map, finder)
+            .construct_building(building, route_costs)
     }
 
     pub fn set_building_load(
@@ -40,7 +49,19 @@ impl Settlement {
         map: &Map,
         finder: &mut PathFinder,
     ) {
+        self.set_building_productivity_calculator_with_route_costs(
+            calculator,
+            &mut map_route_costs(map, finder),
+        );
+    }
+
+    /// Sets the calculator and immediately recomputes cached multipliers.
+    pub fn set_building_productivity_calculator_with_route_costs(
+        &mut self,
+        calculator: Option<BuildingProductivityCalculator>,
+        route_costs: &mut RouteCostQuery<'_>,
+    ) {
         self.building_manager
-            .set_productivity_calculator(calculator, map, finder);
+            .set_productivity_calculator(calculator, route_costs);
     }
 }

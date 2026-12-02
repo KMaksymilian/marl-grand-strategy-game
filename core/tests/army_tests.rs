@@ -8,6 +8,7 @@ use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
 use simulation_core::military::{RecruitsJoined, UnitTypeId};
 use simulation_core::nation::decree::DecreeId;
+use simulation_core::nation::decree_catalog::DecreeCatalog;
 use simulation_core::settlement::Settlement;
 use simulation_core::simulation::{
     NationAction, NationActionEffect, NationActionError, NationActionOutcome, NationDecision,
@@ -452,6 +453,41 @@ fn a_shortage_is_shared_equally_so_every_unit_loses_morale() {
 }
 
 #[test]
+fn upkeep_reports_each_stock_debit_and_only_the_gold_the_treasury_paid() {
+    let mut world = world_with_gold(60);
+    for (resource, amount) in [("bread", 35), ("grain", 80)] {
+        world
+            .deposit_nation_resource(FIRST, material(resource), units(amount))
+            .unwrap();
+    }
+    let mut simulation = Simulation::new(world).unwrap();
+    army_of_two_levies(&mut simulation);
+
+    let report = simulation.step().unwrap();
+    let nation = &report.nations[&FIRST];
+    let upkeep = &nation.military.upkeep;
+    assert_eq!(
+        upkeep.food_paid_by_material,
+        std::collections::BTreeMap::from([
+            (material("bread"), units64(35)),
+            (material("grain"), units64(65)),
+        ])
+    );
+    assert_eq!(
+        (upkeep.food_demand, upkeep.food_paid),
+        (units64(100), units64(100))
+    );
+    assert_eq!(upkeep.tier2_food_paid, units64(35));
+    assert_eq!(
+        nation.closing_stock,
+        std::collections::BTreeMap::from([(material("grain"), units(15))])
+    );
+    assert_eq!((upkeep.gold_demand, upkeep.gold_paid), (100, 60));
+    assert_eq!(nation.closing_treasury, 0);
+    assert_eq!(upkeep.morale_change, -8);
+}
+
+#[test]
 fn the_worse_shortage_decides_and_any_shortage_costs_a_point() {
     // 100 soldiers: 100 food and 100 gold per turn.
     let morale_change = |grain: u32, gold: u32| {
@@ -491,6 +527,41 @@ fn discipline_halves_morale_losses_and_raises_the_gold_upkeep() {
     assert_eq!(upkeep.morale_change, -10, "unfed: −20 ×0.5");
     let morale = simulation.world().army(army).unwrap().units()[0].morale;
     assert_eq!(morale, 70, "−20 in the turn of enactment, then −10");
+}
+
+#[test]
+fn upkeep_rounds_the_configured_multiplier_to_whole_gold_only_after_multiplying() {
+    let source = include_str!("../../decrees.toml");
+    for (multiplier, expected) in [("1.10", 55), ("1.25", 63)] {
+        let source = source.replace(
+            "army_upkeep_multiplier = 1.25",
+            &format!("army_upkeep_multiplier = {multiplier}"),
+        );
+        let mut world = world();
+        world
+            .set_decree_catalog(Arc::new(DecreeCatalog::from_toml(&source).unwrap()))
+            .unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+        act(
+            &mut simulation,
+            vec![
+                recruit(A, "levy", 1),
+                NationAction::EnactDecree {
+                    decree: DecreeId::new("discipline").unwrap(),
+                },
+            ],
+        );
+        simulation.step().unwrap();
+        let treasury = treasury(&simulation);
+        let report = simulation.step().unwrap();
+        let nation = &report.nations[&FIRST];
+        assert_eq!(nation.military.upkeep.gold_demand, expected);
+        assert_eq!(nation.military.upkeep.gold_paid, expected);
+        assert_eq!(
+            nation.closing_treasury,
+            treasury - expected - nation.decree_upkeep.gold_paid
+        );
+    }
 }
 
 #[test]

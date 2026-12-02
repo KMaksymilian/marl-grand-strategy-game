@@ -5,12 +5,12 @@ pub enum TradeOffer {
     Sell(SellTradeOffer),
 }
 impl TradeOffer {
-    /// Offer to sell `units` for at least `minimal_price_per_unit` gold each.
+    /// Sell inventory units for at least the given whole gold per unit.
     pub fn sell(units: u32, minimal_price_per_unit: u32) -> Self {
         TradeOffer::Sell(SellTradeOffer::new(units, minimal_price_per_unit))
     }
 
-    /// Offer to buy `units` for at most `maximum_price_per_unit` gold each.
+    /// Buy inventory units for at most the given whole gold per unit.
     pub fn buy(units: u32, maximum_price_per_unit: u32) -> Self {
         TradeOffer::Buy(BuyTradeOffer::new(units, maximum_price_per_unit))
     }

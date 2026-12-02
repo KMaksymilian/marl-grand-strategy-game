@@ -96,7 +96,7 @@ impl TradeBook {
                     _ => continue,
                 };
                 if let Some(price) = price
-                    && buyer_gold >= u64::from(price)
+                    && buyer_gold >= u128::from(price)
                 {
                     interest
                         .units
@@ -123,14 +123,14 @@ impl TradeBook {
         interest: &Interest,
         visitor_count: usize,
         round: usize,
-    ) -> (Vec<u64>, Vec<BTreeMap<ResourceType, u32>>) {
+    ) -> (Vec<u128>, Vec<BTreeMap<ResourceType, u32>>) {
         let mut units = vec![BTreeMap::new(); visitor_count];
         for (resource, visitors) in &interest.units {
             let total = self.offers[resource].remaining_units();
             for (&visitor, share) in
                 visitors
                     .iter()
-                    .zip(Self::split(u64::from(total), visitors.len(), round))
+                    .zip(Self::split(u128::from(total), visitors.len(), round))
             {
                 units[visitor].insert(resource.clone(), share as u32);
             }
@@ -148,14 +148,14 @@ impl TradeBook {
     }
 
     /// Splits `total` into `parts` near-equal values; remainders start at `round`.
-    fn split(total: u64, parts: usize, round: usize) -> Vec<u64> {
+    fn split(total: u128, parts: usize, round: usize) -> Vec<u128> {
         if parts == 0 {
             return Vec::new();
         }
-        let base = total / parts as u64;
-        let remainder = (total % parts as u64) as usize;
+        let base = total / parts as u128;
+        let remainder = (total % parts as u128) as usize;
         (0..parts)
-            .map(|index| base + u64::from((index + parts - round % parts) % parts < remainder))
+            .map(|index| base + u128::from((index + parts - round % parts) % parts < remainder))
             .collect()
     }
 }
@@ -186,6 +186,20 @@ mod tests {
         assert!(log.iter().flatten().all(|e| e.side == TradeSide::Sold));
         assert_eq!(market.gold(), 20);
         assert_eq!(first.bought_goods()[&material("wood")], 5);
+    }
+
+    #[test]
+    fn merged_market_shares_preserve_proceeds_above_the_treasury_limit() {
+        let wood = material("wood");
+        let mut market = book(u64::MAX, &[(wood.clone(), TradeOffer::sell(2, 2))]);
+        let mut first = book(2, &[(wood.clone(), TradeOffer::buy(1, 2))]);
+        let mut second = book(2, &[(wood, TradeOffer::buy(1, 2))]);
+
+        let log = market.trade_with_visitors(&mut [&mut first, &mut second]);
+
+        assert_eq!((units(&log[0]), units(&log[1])), (1, 1));
+        assert_eq!(first.gold() + second.gold(), 0);
+        assert_eq!(market.return_resources().1, u128::from(u64::MAX) + 4);
     }
 
     #[test]

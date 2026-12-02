@@ -154,11 +154,38 @@ pub struct TurnReport {
     pub projects: Vec<ProjectOutcome>,
     pub inventory: InventoryTurnReport,
     pub trade: TradeTurnReport,
+    pub gold: GoldTurnReport,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub happiness: Option<HappinessTurnReport>,
     /// Taxes paid to the owning nation; set by the global turn (`None` only
     /// when a settlement runs its phases alone, e.g. in unit tests).
     pub taxation: Option<crate::domain::nation::taxation::SettlementTaxReport>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct GoldTurnReport {
+    /// Liquid gold and funded orders awaiting departure, after commands.
+    pub opening_balance: u128,
+    /// Liquid gold after trade returns and regular income.
+    pub closing_balance: u64,
+}
+
+impl TurnReport {
+    /// Reconciles the post-command opening gold with disbursements and actual credits.
+    pub fn is_gold_balanced(&self) -> bool {
+        let income = self
+            .happiness
+            .as_ref()
+            .map_or(0, |report| report.gold_credited);
+        let inflow = u128::from(self.trade.gold_received) + u128::from(income);
+        self.gold
+            .opening_balance
+            .checked_add(inflow)
+            .is_some_and(|available| {
+                available.checked_sub(self.trade.gold_reserved())
+                    == Some(u128::from(self.gold.closing_balance))
+            })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -198,7 +225,7 @@ impl DispatchedCaravan {
                 .into_iter()
                 .map(|(resource, units)| (resource, u64::from(units)))
                 .collect(),
-            gold: cargo.book.gold(),
+            gold: u64::try_from(cargo.book.gold()).expect("departure gold comes from one treasury"),
             route: None,
         }
     }
@@ -223,7 +250,15 @@ pub struct ReturnedCaravan {
     pub trades: Vec<TradeExecution>,
     /// Goods brought home (purchases and unsold stock), before warehouse losses.
     pub cargo: MaterialTotals,
+    /// Gold credited to the settlement from this return.
     pub gold: u64,
+    /// Gold from this return that exceeded the remaining treasury capacity.
+    #[serde(skip_serializing_if = "is_zero_gold")]
+    pub gold_overflow: u128,
+}
+
+fn is_zero_gold(amount: &u128) -> bool {
+    *amount == 0
 }
 
 /// Trade activity of one settlement turn.
@@ -247,8 +282,11 @@ pub struct TradeTurnReport {
     pub caravans_returned: Vec<ReturnedCaravan>,
     /// All materials returned from trade this turn, before warehouse losses.
     pub received: MaterialTotals,
-    /// Gold returned from the market book and returning caravans.
+    /// Gold credited from the market book and returning caravans.
     pub gold_received: u64,
+    /// Gold from trade that exceeded the remaining treasury capacity.
+    #[serde(skip_serializing_if = "is_zero_gold")]
+    pub gold_overflow: u128,
 }
 
 impl TradeTurnReport {
@@ -274,12 +312,12 @@ impl TradeTurnReport {
     }
 
     /// Gold taken from the treasury this turn by the market and new caravans.
-    pub fn gold_reserved(&self) -> u64 {
-        self.market_gold_reserved
+    pub fn gold_reserved(&self) -> u128 {
+        u128::from(self.market_gold_reserved)
             + self
                 .caravans_dispatched
                 .iter()
-                .map(|caravan| caravan.gold)
-                .sum::<u64>()
+                .map(|caravan| u128::from(caravan.gold))
+                .sum::<u128>()
     }
 }

@@ -1,4 +1,4 @@
-/// GOLD INVENTORY
+/// A balance of whole gold.
 #[derive(Debug)]
 pub struct GoldInventory {
     amount: u64,
@@ -15,7 +15,11 @@ impl GoldInventory {
 
     /// Credits as much as fits in the balance and returns the credited amount.
     pub fn add(&mut self, amount: u64) -> u64 {
-        let credited = amount.min(u64::MAX - self.amount);
+        self.credit(u128::from(amount))
+    }
+
+    pub(crate) fn credit(&mut self, amount: u128) -> u64 {
+        let credited = amount.min(u128::from(u64::MAX - self.amount)) as u64;
         self.amount += credited;
         credited
     }

@@ -1,7 +1,9 @@
 //! What the military part of a turn did to one nation, for its turn report.
 use super::UnitTypeId;
+use crate::domain::economy::ResourceType;
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Army upkeep of one nation in one turn (§10.3). Every unit receives the
 /// same share of what was available: the morale of all units changes alike.
@@ -10,12 +12,18 @@ use serde::{Deserialize, Serialize};
 pub struct ArmyUpkeepReport {
     /// Living soldiers in the nation's armies when the upkeep was due.
     pub soldiers: u32,
+    /// Rations due in internal material units.
     pub food_demand: u64,
-    /// Food taken from the national stock, tier-2 food first.
+    /// Internal material units taken from the national stock, tier-2 food first.
     pub food_paid: u64,
+    /// National stock debits by material, in internal material units.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub food_paid_by_material: BTreeMap<ResourceType, u64>,
     /// The part of `food_paid` that was tier-2 food.
     pub tier2_food_paid: u64,
+    /// Whole gold coins due.
     pub gold_demand: u64,
+    /// Whole gold coins actually debited from the treasury.
     pub gold_paid: u64,
     /// Food and gold were both paid in full.
     pub fully_supplied: bool,

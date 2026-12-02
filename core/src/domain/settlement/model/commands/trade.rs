@@ -37,6 +37,7 @@ pub enum TradeCommandError {
         requested: u64,
         available: u32,
     },
+    GoldBudgetTooLarge,
     InsufficientGold {
         requested: u64,
         available: u64,
@@ -113,8 +114,9 @@ impl Settlement {
         self.trade.market_offers.fundable(self.trade_limits())
     }
 
-    pub fn deposit_gold(&mut self, amount: u32) {
-        self.gold_inventory.add(u64::from(amount));
+    /// Returns the amount admitted to the liquid balance.
+    pub fn deposit_gold(&mut self, amount: u32) -> u32 {
+        self.gold_inventory.add(u64::from(amount)) as u32
     }
 
     /// Replaces the market offers. They stay published until replaced and are
@@ -145,11 +147,15 @@ impl Settlement {
                     });
                 }
             }
-            if self.trade.has_escrowed_gold() && gold > self.gold() {
-                return Err(TradeCommandError::InsufficientGold {
-                    requested: gold,
-                    available: self.gold(),
-                });
+            if self.trade.has_escrowed_gold() {
+                let gold =
+                    u64::try_from(gold).map_err(|_| TradeCommandError::GoldBudgetTooLarge)?;
+                if gold > self.gold() {
+                    return Err(TradeCommandError::InsufficientGold {
+                        requested: gold,
+                        available: self.gold(),
+                    });
+                }
             }
         }
         offers.reset_progress();
@@ -202,7 +208,8 @@ impl Settlement {
                 });
             }
         }
-        let available = self.gold().saturating_sub(market_gold);
+        let gold = u64::try_from(gold).map_err(|_| TradeCommandError::GoldBudgetTooLarge)?;
+        let available = u128::from(self.gold()).saturating_sub(market_gold) as u64;
         if gold > available {
             return Err(TradeCommandError::InsufficientGold {
                 requested: gold,

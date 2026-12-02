@@ -7,6 +7,7 @@
 //! its decrees change the pool, the recruitment time and the upkeep.
 use super::World;
 use super::nations::NationOperationError;
+use crate::domain::economy::rate::{RATE_SCALE, rate_millionths};
 use crate::domain::economy::{FoodClass, ResourceType};
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use crate::domain::military::{
@@ -90,17 +91,22 @@ impl World {
         let multiplier = self
             .nation_decree_effects(nation_id)
             .map_or(1.0, |effects| effects.army_upkeep_multiplier);
-        let (mut food, mut gold) = (0_u64, 0_u64);
+        let (mut food, mut gold) = (0_u128, 0_u128);
         for unit in self.armies.of_nation(nation_id).flat_map(Army::units) {
             let definition = catalog.get(&unit.unit_type);
             let per_food = definition.map_or(0, |definition| definition.food_upkeep());
             let per_gold = definition.map_or(0, |definition| definition.gold_upkeep());
-            food += u64::from(unit.soldiers) * u64::from(per_food);
-            gold += u64::from(unit.soldiers) * u64::from(per_gold);
+            food += u128::from(unit.soldiers) * u128::from(per_food);
+            gold += u128::from(unit.soldiers) * u128::from(per_gold);
         }
-        // Discipline (§7): army upkeep ×1.25, rounded up.
-        let gold = (gold as f64 * f64::from(multiplier)).ceil() as u64;
-        (food, gold)
+        // Discipline (§7): apply the normalized rate, then round up to whole gold.
+        let gold = gold
+            .saturating_mul(rate_millionths(multiplier))
+            .div_ceil(RATE_SCALE);
+        (
+            u64::try_from(food).unwrap_or(u64::MAX),
+            u64::try_from(gold).unwrap_or(u64::MAX),
+        )
     }
 }
 
@@ -350,6 +356,7 @@ impl World {
                     let amount = u32::try_from(taken).expect("at most a stored u32 amount");
                     assert!(nation.withdraw_resource(food.clone(), amount));
                     report.food_paid += taken;
+                    report.food_paid_by_material.insert(food.clone(), taken);
                     if *tier2 {
                         report.tier2_food_paid += taken;
                     }

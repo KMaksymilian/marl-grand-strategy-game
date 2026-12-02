@@ -106,7 +106,7 @@ impl TradeBook {
         sell_book: &mut TradeBook,
         total_cost: u128,
         executed: &mut Executed,
-    ) -> u64 {
+    ) -> u128 {
         if total_cost == 0 || buy_book.gold == 0 {
             return 0;
         }
@@ -114,8 +114,8 @@ impl TradeBook {
         // Resource order breaks equal-price ties independently of HashMap order.
         buying_trade_vector.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
-        let initial_gold = u128::from(buy_book.gold);
-        let mut total_gold_spent: u64 = 0;
+        let initial_gold = buy_book.gold;
+        let mut total_gold_spent: u128 = 0;
 
         for (resource, price_per_unit, remaining_units) in &mut buying_trade_vector {
             let units_to_buy = if initial_gold >= total_cost {
@@ -137,17 +137,17 @@ impl TradeBook {
                     .or_insert((0, *price_per_unit))
                     .0 += units_to_buy;
                 *remaining_units -= units_to_buy;
-                total_gold_spent += u64::from(units_to_buy) * u64::from(*price_per_unit);
+                total_gold_spent += u128::from(units_to_buy) * u128::from(*price_per_unit);
             }
         }
 
         if initial_gold < total_cost && buy_book.gold > 0 {
             for (resource, price_per_unit, remaining_units) in buying_trade_vector {
-                if remaining_units == 0 || buy_book.gold < u64::from(price_per_unit) {
+                if remaining_units == 0 || buy_book.gold < u128::from(price_per_unit) {
                     continue;
                 }
-                let affordable_extra = (buy_book.gold / u64::from(price_per_unit))
-                    .min(u64::from(remaining_units)) as u32;
+                let affordable_extra = (buy_book.gold / u128::from(price_per_unit))
+                    .min(u128::from(remaining_units)) as u32;
                 if affordable_extra > 0 {
                     Self::execute_single_trade(
                         buy_book,
@@ -157,7 +157,7 @@ impl TradeBook {
                         price_per_unit,
                     );
                     executed.entry(resource).or_insert((0, price_per_unit)).0 += affordable_extra;
-                    total_gold_spent += u64::from(affordable_extra) * u64::from(price_per_unit);
+                    total_gold_spent += u128::from(affordable_extra) * u128::from(price_per_unit);
                 }
             }
         }
@@ -172,7 +172,7 @@ impl TradeBook {
         units: u32,
         price: u32,
     ) {
-        let cost = u64::from(units) * u64::from(price);
+        let cost = u128::from(units) * u128::from(price);
         buy_book.gold -= cost;
 
         if let Some(TradeOffer::Buy(buy_offer)) = buy_book.offers.get_mut(resource) {
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(executions[0].units, 2);
         assert_eq!(executions[0].unit_price, unit_price);
         assert_eq!(buyer.gold(), 0);
-        assert_eq!(seller.gold(), budget);
+        assert_eq!(seller.gold(), u128::from(budget));
     }
 
     #[test]

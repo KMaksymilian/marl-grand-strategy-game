@@ -140,6 +140,7 @@ pub enum NationActionEffect {
     },
     SubsidyDelivered {
         settlement_id: SettlementId,
+        /// Gold the settlement accepted from the treasury.
         gold: u32,
         /// Materials stored in the settlement's warehouse.
         delivered: BTreeMap<ResourceType, u32>,

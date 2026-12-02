@@ -23,7 +23,9 @@ impl TradeSide {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TradeExecution {
     pub resource: ResourceType,
+    /// Quantity in inventory units.
     pub units: u32,
+    /// Whole gold per inventory unit.
     pub unit_price: u32,
     pub side: TradeSide,
 }

@@ -3,6 +3,7 @@ pub mod allocation;
 pub mod cost;
 pub mod gold_inventory;
 pub mod inventory;
+pub(crate) mod rate;
 mod resource_catalog;
 pub mod resources;
 pub mod storage_order;

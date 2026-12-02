@@ -134,8 +134,8 @@ impl Nation {
         self.tax_rate = rate;
     }
 
-    pub(crate) fn deposit_gold(&mut self, amount: u64) {
-        self.treasury.add(amount);
+    pub(crate) fn deposit_gold(&mut self, amount: u64) -> u64 {
+        self.treasury.add(amount)
     }
 
     /// Takes exactly `amount`, or nothing when the treasury holds less.
@@ -382,5 +382,14 @@ mod tests {
         assert!(!nation.withdraw_gold(6));
         assert_eq!(nation.take_treasury(), 5);
         assert_eq!(nation.treasury(), 0);
+    }
+
+    #[test]
+    fn treasury_reports_the_gold_it_can_credit_at_the_balance_limit() {
+        let mut nation = Nation::new(NationId(1), SettlementId(1));
+        assert_eq!(nation.deposit_gold(u64::MAX - 2), u64::MAX - 2);
+        assert_eq!(nation.deposit_gold(5), 2);
+        assert_eq!(nation.deposit_gold(1), 0);
+        assert_eq!(nation.treasury(), u64::MAX);
     }
 }

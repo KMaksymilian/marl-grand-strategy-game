@@ -309,6 +309,7 @@ pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
             requested,
             available,
         },
+        TradeCommandError::GoldBudgetTooLarge => ActionError::GoldBudgetTooLarge,
         TradeCommandError::InsufficientGold {
             requested,
             available,

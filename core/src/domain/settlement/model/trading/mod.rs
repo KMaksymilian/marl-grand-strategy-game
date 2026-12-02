@@ -77,6 +77,10 @@ impl TradeManager {
         self.orders.iter().any(|order| order.gold > 0)
     }
 
+    pub(super) fn escrowed_gold(&self) -> u128 {
+        self.orders.iter().map(|order| u128::from(order.gold)).sum()
+    }
+
     pub(super) fn known_troops(&self) -> impl Iterator<Item = &InformationSnapshot> {
         self.known_troops.values()
     }

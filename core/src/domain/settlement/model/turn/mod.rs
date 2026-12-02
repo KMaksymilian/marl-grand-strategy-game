@@ -4,7 +4,9 @@ use super::Settlement;
 use super::economy::BuildingRequests;
 use super::projects::ProjectOutcome;
 use super::turn_report::TradeTurnReport;
-use super::turn_report::{ConsumptionResult, InventoryTurnReport, MaterialTotals, TurnReport};
+use super::turn_report::{
+    ConsumptionResult, GoldTurnReport, InventoryTurnReport, MaterialTotals, TurnReport,
+};
 use crate::domain::buildings::productivity::TravelCostSource;
 use crate::domain::economy::ResourceType;
 use crate::domain::economy::allocation::{AllocationEngine, AllocationRecipient, AllocationResult};
@@ -21,6 +23,7 @@ pub(crate) struct PreparedTurn {
     trade: TradeTurnReport,
     projects: Vec<ProjectOutcome>,
     opening_stock: MaterialTotals,
+    opening_gold: u128,
     retained_stock_limit: Option<u32>,
     building_requests: BuildingRequests,
 }
@@ -32,6 +35,7 @@ pub(crate) struct AllocatedTurn {
     sites: HashMap<BuildingId, SiteEvaluation>,
     retained_stock_limit: Option<u32>,
     inventory: InventoryTurnReport,
+    opening_gold: u128,
 }
 
 pub(crate) struct ConsumedTurn {
@@ -98,6 +102,7 @@ impl Settlement {
         for (resource, amount) in self.trade.escrowed_goods() {
             *opening_stock.entry(resource.clone()).or_default() += u64::from(amount);
         }
+        let opening_gold = u128::from(self.gold()) + self.trade.escrowed_gold();
         let projects = self.reject_invalid_projects(environment);
         self.inventory_manager
             .refresh_labor_capacity(self.population_manager.population);
@@ -116,6 +121,7 @@ impl Settlement {
             trade,
             projects,
             opening_stock,
+            opening_gold,
             retained_stock_limit,
             building_requests,
         }
@@ -135,6 +141,7 @@ impl Settlement {
             sites: prepared.building_requests.sites,
             retained_stock_limit: prepared.retained_stock_limit,
             inventory,
+            opening_gold: prepared.opening_gold,
         }
     }
 
@@ -187,6 +194,7 @@ impl Settlement {
             mut trade,
             mut projects,
             mut inventory,
+            opening_gold,
             retained_stock_limit,
             ..
         } = allocated;
@@ -229,6 +237,10 @@ impl Settlement {
             consumption,
             projects,
             inventory,
+            gold: GoldTurnReport {
+                opening_balance: opening_gold,
+                closing_balance: self.gold(),
+            },
             taxation: None,
             happiness: None,
         }
@@ -244,6 +256,7 @@ impl Settlement {
         let demographics = rules.demographics(&happiness, opening_population);
         let gold_income = rules.gross_gold_income(opening_population, &happiness);
         let gold_credited = self.gold_inventory.add(gold_income);
+        report.gold.closing_balance = self.gold();
         self.population_manager.population = demographics.closing_population;
         report.happiness = Some(HappinessTurnReport {
             score: happiness.score(),
@@ -289,17 +302,62 @@ mod tests {
         let mut simulation = Simulation::new(world).unwrap();
         for expected_credit in [3, 0] {
             let report = simulation.step().unwrap();
-            let happiness = report.settlements[&SettlementId(1)]
-                .happiness
-                .as_ref()
-                .unwrap();
+            let settlement_report = &report.settlements[&SettlementId(1)];
+            let happiness = settlement_report.happiness.as_ref().unwrap();
             assert!(happiness.gold_income > 3);
             assert_eq!(happiness.gold_credited, expected_credit);
+            assert_eq!(
+                settlement_report.gold.opening_balance,
+                u128::from(u64::MAX - expected_credit)
+            );
+            assert_eq!(settlement_report.gold.closing_balance, u64::MAX);
+            assert!(settlement_report.is_gold_balanced());
             assert_eq!(
                 simulation.settlement(SettlementId(1)).unwrap().gold(),
                 u64::MAX
             );
         }
+    }
+
+    #[test]
+    fn a_subsidy_only_debits_the_gold_the_settlement_accepts() {
+        use crate::application::simulation::{
+            NationAction, NationActionEffect, NationActionOutcome, NationDecision, Simulation,
+        };
+        use crate::domain::economy::gold_inventory::GoldInventory;
+        use crate::domain::world::{Province, World};
+
+        let id = SettlementId(1);
+        let mut settlement = Settlement::new(id, 100, 1_000, Arc::default());
+        settlement.gold_inventory = GoldInventory::new(u64::MAX - 2);
+        let mut world = World::new(test_map(), vec![Province::new(0)]);
+        world.add_settlement(0, settlement).unwrap();
+        let owner = world.settlement_owner(id).unwrap();
+        world.deposit_nation_gold(owner, 5).unwrap();
+        let mut simulation = Simulation::new(world).unwrap();
+
+        simulation
+            .queue_nation_decision(NationDecision::new(
+                owner,
+                vec![NationAction::Subsidize {
+                    settlement_id: id,
+                    gold: 5,
+                    resources: Default::default(),
+                }],
+            ))
+            .unwrap();
+        let report = simulation.step().unwrap();
+        assert!(matches!(
+            report.nation_decisions[0].results[0].outcome,
+            NationActionOutcome::Applied {
+                effect: NationActionEffect::SubsidyDelivered { gold: 2, .. }
+            }
+        ));
+        assert_eq!(report.nations[&owner].closing_treasury, 3);
+        let settlement_report = &report.settlements[&id];
+        assert_eq!(settlement_report.gold.opening_balance, u128::from(u64::MAX));
+        assert_eq!(settlement_report.gold.closing_balance, u64::MAX);
+        assert!(settlement_report.is_gold_balanced());
     }
 
     fn test_map() -> core_map::Map {

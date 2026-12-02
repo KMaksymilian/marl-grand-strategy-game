@@ -147,7 +147,7 @@ Requests that create construction/upgrade projects.
 
 | Method on `Settlement` | Purpose |
 | --- | --- |
-| `process_turn` | Refresh productivity, reserve trade resources, allocate local demands, execute production/projects, collect stock and return a report. |
+| `process_turn` | Refresh productivity, reject invalid projects, reserve trade resources, coordinate local allocation and production, finalize projects and return a report. |
 
 Contains inline unit tests of turn behavior and private aggregate invariants.
 
@@ -169,7 +169,9 @@ Private `BuildingManager` owns instances and the optional productivity calculato
 | Method | Purpose |
 | --- | --- |
 | `new` | Start with no buildings or productivity policy. |
+| `buildings` | Inspect an ordered view of registered instances. |
 | `construct_building` | Reject duplicate IDs, calculate productivity and insert a building. |
+| `set_load`, `set_active` | Find and update a building while preserving the public command errors. |
 | `productivity_calculator` | Read the configured calculator. |
 | `set_productivity_calculator` | Store the calculator and refresh every building. |
 | `refresh_productivity` | Recompute cached multipliers against the current map. |
@@ -187,8 +189,11 @@ Private `SettlementInventoryManager` owns main/pending inventories and storage o
 | Method | Purpose |
 | --- | --- |
 | `new` | Create both inventories with matching capacity and default material order. |
+| `inventory`, `pending_inventory` | Return read-only views. |
+| `deposit`, `withdraw`, `set_capacity` | Apply commands to the main inventory via its valid operations. |
 | `set_storage_order`, `storage_order` | Validate/write or read the admission order. |
 | `refresh_labor_capacity` | Reset available labour to population for this turn. |
+| `reserve_trade`, `allocate`, `return_trade` | Pass the main inventory to the appropriate engine at each turn stage. |
 | `process_production_results` | Admit returned inputs and new products, recording overflow by stage. |
 | `commit_pending_production` | Drain the buffer into the warehouse and report transfer losses. |
 | `add_in_order` | Insert a batch according to the settlement's material priority. |
@@ -210,20 +215,19 @@ the settlement root and the consumption result via `turn_report`.
 
 ### [core/src/settlement/project_manager.rs](../../core/src/settlement/project_manager.rs)
 
-Private `ProjectManager` owns active projects. `new()` initializes the list;
-`add_project()` normalizes costs and rejects duplicate IDs; `generate_requests()`
-creates nonempty demands; `process_allocation()` advances every project;
-`extract_completed()` removes and returns completed projects in collection order.
+Private `ProjectManager` owns active projects. `new()` initializes the list and
+`active_projects()` gives a shared view. `add_project()` rejects duplicate IDs.
+`reject_invalid()` removes invalid projects using validation from the coordinator.
+`generate_requests()` creates nonempty demands. `process_allocation()` advances
+each project. `extract_completed()` returns completed projects in collection order.
 
 ### [core/src/settlement/projects.rs](../../core/src/settlement/projects.rs)
 
-Contains `Project`, `ProjectCost`, `ProjectResult`, `ProjectError`,
-`ProjectCompletion` and `ProjectOutcome`.
+Contains `Project`, `ProjectResult`, `ProjectError`, `ProjectCompletion` and
+`ProjectOutcome`. Re-exports `economy::ProjectCost` for existing callers.
 
 | Type / method | Purpose |
 | --- | --- |
-| `ProjectCost::normalize` | Remove zero material entries. |
-| `ProjectCost::is_fully_paid` | Check that remaining materials and time are zero. |
 | `Project::new` | Create a project with a normalized explicit cost. |
 | `id`, `result`, `remaining_cost` | Read identity, intended effect and outstanding cost. |
 | `as_demand_request` | Request remaining materials under a typed project recipient. |
@@ -242,8 +246,8 @@ Trade transfers are currently outside that accounting model; see [trading](tradi
 
 ### [core/src/settlement/stat.rs](../../core/src/settlement/stat.rs)
 
-`StatType` lists housing, inventory and trade capacities. Data only; no methods or
-runtime stat aggregation is implemented.
+Compatibility re-export of `buildings::definition::StatType`, whose variants
+describe housing, inventory and trade capacity modifiers.
 
 ## Economy
 
@@ -268,6 +272,12 @@ Contains capacity-aware `ResourceInventory`, `InventoryAddResult` and
 
 Contains `ResourceType` and `ResourceType::MATERIALS`, the complete material
 catalogue used to validate storage orders. No explicit methods.
+
+### [core/src/economy/project_cost.rs](../../core/src/economy/project_cost.rs)
+
+`ProjectCost` carries a material request and turn count shared by building
+definitions and active projects. `normalize()` removes zero material entries.
+`is_fully_paid()` checks that all material and time costs are covered.
 
 ### [core/src/economy/allocation.rs](../../core/src/economy/allocation.rs)
 
@@ -349,6 +359,9 @@ between explicit points and returns `Option<Caravan>`; it does not read a `World
 or interpret participant IDs as province indices. `travel()` dispatches the
 movement state; `trade()` matches books on arrival and starts the return journey;
 `travel_to()` and `travel_back()` advance along the stored path.
+`CaravanFleet` owns the collection. `add()` registers a caravan, `caravans()`
+provides an ordered view, `get_mut()` provides individual access and
+`advance()` moves all registered caravans once.
 See [current limitations](trading.md) before using this prototype in a simulation.
 
 ## Geography and world state
@@ -362,7 +375,7 @@ See [current limitations](trading.md) before using this prototype in a simulatio
 | [world/map.rs](../../core/src/world/map.rs) | `Map::new` stores dimensions, terrain and province-index buffers without validation. |
 | [world/coordinates.rs](../../core/src/world/coordinates.rs) | `Point(usize, usize)` grid indices and signed `Position { x: i32, y: i32 }` placement coordinates; no explicit methods. |
 | [world/province.rs](../../core/src/world/province.rs) | `Province::new` creates an empty territory; `centroid` averages tile coordinates and requires nonempty territory. |
-| [world/state.rs](../../core/src/world/state.rs) | `World::new` stores map/provinces and starts with no caravans; `caravan_travel` advances them; `centroid` reads a province's centroid by vector index. |
+| [world/state.rs](../../core/src/world/state.rs) | `World::new` stores the map and provinces. `centroid` reads a province's centroid by vector index. |
 
 ## Pathfinding services
 
@@ -380,7 +393,8 @@ movement-cost budget using the shared buffer and movement rules.
 ### [core/src/world/pathfinding/path_finder.rs](../../core/src/world/pathfinding/path_finder.rs)
 
 `PathFinder` owns reusable private `Node` state. Movement constants define straight,
-diagonal and slope costs.
+diagonal and slope costs. Callers allocate the buffer with `new` and pass it to
+the public searches. The remaining operations are internal to pathfinding.
 
 | Method | Purpose |
 | --- | --- |
@@ -393,7 +407,6 @@ diagonal and slope costs.
 | `set` | Write current-generation cost and parent. |
 | `parent` | Read a parent only if the node belongs to this generation. |
 | `path_to` | Follow parents and reconstruct an ordered point route. |
-| `path`, `zone_to_points` | Convert coordinate tuples into `Point` values. |
 | `point_to_idx`, `idx_to_point` | Convert between grid coordinates and flat indices. |
 | `land_neighbors` | Iterate the eight in-bounds, non-ocean neighbors. |
 | `is_ocean` | Compare tile elevation with the ocean threshold. |
@@ -414,7 +427,7 @@ These defaults are independent of runtime economy TOML.
 | Method on `WorldBuilder` | Purpose |
 | --- | --- |
 | `generate_default` | Generate a world using all default parameter structs. |
-| `new` | Allocate terrain/territory and initialize noise managers. |
+| Private `new` | Allocate terrain/territory and initialize noise managers. |
 | `generate` | Coordinate terrain, province relaxation and ocean cleanup. |
 
 ### [core/src/world/generation/world_builder/terrain.rs](../../core/src/world/generation/world_builder/terrain.rs)

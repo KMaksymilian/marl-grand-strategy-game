@@ -2,6 +2,7 @@
 
 Status: implemented on `fix/code-organization`, following the initial method
 grouping in [0002](0002-code-organization.md).
+The follow-up below supersedes this record's original caravan ownership.
 
 ## Decision
 
@@ -40,3 +41,16 @@ No new dependency, trait hierarchy, API wrapper, crate split or simulation loop 
 introduced. `Cargo.lock` changes only to rename the local package and references
 to it. See the [structure guide](../architecture/project_structure.md) for the
 complete migration table and [code map](../architecture/code_map.md) for sources.
+
+## Follow-up
+
+The trade module owns the fleet through `CaravanFleet` and uses world
+navigation to build routes. `World` owns the map and provinces. Moving the
+fleet removed the reverse dependency from world to trade.
+
+Economy owns the shared material and time cost `ProjectCost`. Building
+definitions own their modifier vocabulary `StatType`. Settlement consumes
+both types and preserves its original import paths as re-exports. This leaves
+building definitions independent of the settlement lifecycle. The
+[domain map](../architecture/domain_boundaries.md) records the dependency
+changes, public entry points and turn order.

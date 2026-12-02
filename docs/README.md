@@ -14,6 +14,7 @@ Start with the [project structure](architecture/project_structure.md) and the
 ## Implemented systems
 
 - [Project structure and organization rules](architecture/project_structure.md)
+- [Granice domeny i graf przed oraz po refaktoryzacji](architecture/domain_boundaries.md)
 - [Source files, types and methods](architecture/code_map.md)
 - [Economy](architecture/economy.md)
 - [Settlements and turn processing](architecture/settlements.md)

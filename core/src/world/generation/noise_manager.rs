@@ -2,11 +2,11 @@ use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
 use rand::{RngExt, rngs::ThreadRng};
 
 use crate::world::generation::config::ElevationTuningFineConfig;
-pub struct NoiseManager {
-    pub noise: Fbm<Perlin>,
+pub(super) struct NoiseManager {
+    noise: Fbm<Perlin>,
 }
 impl NoiseManager {
-    pub fn new(seed_option: Option<u32>) -> NoiseManager {
+    pub(super) fn new(seed_option: Option<u32>) -> NoiseManager {
         let seed: u32 = match seed_option {
             Some(s) => s,
             None => {
@@ -17,7 +17,7 @@ impl NoiseManager {
         let noise: Fbm<Perlin> = Fbm::<Perlin>::new(seed).set_octaves(4);
         NoiseManager { noise }
     }
-    pub fn get_noise_value(
+    pub(super) fn get_noise_value(
         &self,
         scale: f64,
         (min, max): (f64, f64),
@@ -27,7 +27,7 @@ impl NoiseManager {
         let val: f64 = (self.noise.get(point) + max) / 2.0;
         val.clamp(min, max) as f32
     }
-    pub fn get_island_elevation_noise_value(
+    pub(super) fn get_island_elevation_noise_value(
         &self,
         scale: f64,
         (min, max): (f64, f64),
@@ -52,7 +52,7 @@ impl NoiseManager {
 
         final_val.clamp(min, max) as f32
     }
-    pub fn get_warp_value(
+    pub(super) fn get_warp_value(
         &self,
         warp_scale: f64,
         warp_intensity: f64,

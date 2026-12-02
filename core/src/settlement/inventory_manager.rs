@@ -1,12 +1,15 @@
+use crate::economy::allocation::{AllocationEngine, AllocationResult, DemandRequest};
+use crate::economy::gold_inventory::GoldInventory;
 use crate::economy::storage_order::{StorageOrder, StorageOrderError};
-use crate::economy::{ResourceInventory, ResourceType};
+use crate::economy::{CapacityError, InventoryAddResult, ResourceInventory, ResourceType};
 use crate::settlement::turn_report::{InventoryLoss, InventoryLossStage};
+use crate::trade::{TradeBook, allocation::TradeAllocationEngine};
 use std::collections::HashMap;
 
 #[derive(Debug)]
 pub struct SettlementInventoryManager {
-    pub(super) main: ResourceInventory,
-    pub(super) pending_production: ResourceInventory,
+    main: ResourceInventory,
+    pending_production: ResourceInventory,
     priorities: StorageOrder,
 }
 
@@ -28,6 +31,43 @@ impl SettlementInventoryManager {
 
     pub fn storage_order(&self) -> &[ResourceType] {
         self.priorities.get()
+    }
+
+    pub fn inventory(&self) -> &ResourceInventory {
+        &self.main
+    }
+
+    pub fn pending_inventory(&self) -> &ResourceInventory {
+        &self.pending_production
+    }
+
+    pub fn deposit(&mut self, resource: ResourceType, amount: u32) -> InventoryAddResult {
+        self.main.add(resource, amount)
+    }
+
+    pub fn withdraw(&mut self, resource: ResourceType, amount: u32) -> bool {
+        self.main.consume(resource, amount)
+    }
+
+    pub fn set_capacity(&mut self, capacity: u32) -> Result<(), CapacityError> {
+        self.main.set_capacity(capacity)
+    }
+
+    pub fn reserve_trade(&mut self, book: &mut TradeBook, gold: &mut GoldInventory) {
+        let demands = book.calculate_demand();
+        TradeAllocationEngine::execute(book, gold, &mut self.main, demands);
+    }
+
+    pub fn allocate(&mut self, requests: Vec<DemandRequest>) -> AllocationResult {
+        AllocationEngine::execute(&mut self.main, requests)
+    }
+
+    pub fn return_trade(&mut self, book: &mut TradeBook, gold: &mut GoldInventory) {
+        TradeAllocationEngine::execute_remained_resources(
+            gold,
+            &mut self.main,
+            book.return_resources(),
+        );
     }
 
     /// Reset Labour amount at the start of turn

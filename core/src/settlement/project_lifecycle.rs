@@ -33,23 +33,9 @@ impl Settlement {
     }
 
     pub(super) fn reject_invalid_projects(&mut self) -> Vec<ProjectOutcome> {
-        let mut outcomes = Vec::new();
         let buildings = &self.building_manager;
         self.project_manager
-            .active_projects
-            .retain(
-                |project| match Self::validate_project_result(&project.result, buildings) {
-                    Ok(()) => true,
-                    Err(error) => {
-                        outcomes.push(ProjectOutcome {
-                            project_id: project.id,
-                            result: Err(error),
-                        });
-                        false
-                    }
-                },
-            );
-        outcomes
+            .reject_invalid(|result| Self::validate_project_result(result, buildings))
     }
 
     pub(super) fn resolve_completed_projects(
@@ -57,16 +43,14 @@ impl Settlement {
         map: &Map,
         finder: &mut PathFinder,
     ) -> Vec<ProjectOutcome> {
-        let completed = self.project_manager.extract_completed();
-        let mut outcomes = Vec::new();
-        for project in completed {
-            let result = self.finalize_project(project.result, map, finder);
-            outcomes.push(ProjectOutcome {
-                project_id: project.id,
-                result,
-            });
-        }
-        outcomes
+        self.project_manager
+            .extract_completed()
+            .into_iter()
+            .map(|project| ProjectOutcome {
+                project_id: project.id(),
+                result: self.finalize_project(project.into_result(), map, finder),
+            })
+            .collect()
     }
 
     pub(super) fn finalize_project(

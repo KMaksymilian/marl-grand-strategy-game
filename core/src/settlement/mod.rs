@@ -18,7 +18,7 @@ use crate::buildings::productivity::BuildingProductivityCalculator;
 use crate::economy::ResourceType;
 use crate::economy::gold_inventory::GoldInventory;
 use crate::ids::BuildingId;
-use crate::trade::book::TradeBook;
+use crate::trade::TradeBook;
 use building_manager::BuildingManager;
 use inventory_manager::SettlementInventoryManager;
 use population::PopulationManager;
@@ -72,23 +72,23 @@ impl Settlement {
     }
 
     pub fn population(&self) -> u32 {
-        self.population_manager.population
+        self.population_manager.population()
     }
 
     pub fn inventory(&self) -> &crate::economy::ResourceInventory {
-        &self.inventory_manager.main
+        self.inventory_manager.inventory()
     }
 
     pub fn pending_inventory(&self) -> &crate::economy::ResourceInventory {
-        &self.inventory_manager.pending_production
+        self.inventory_manager.pending_inventory()
     }
 
     pub fn buildings(&self) -> impl Iterator<Item = &Building> {
-        self.building_manager.buildings.iter()
+        self.building_manager.buildings()
     }
 
     pub fn active_projects(&self) -> &[Project] {
-        &self.project_manager.active_projects
+        self.project_manager.active_projects()
     }
 
     pub fn building_productivity_calculator(&self) -> Option<BuildingProductivityCalculator> {

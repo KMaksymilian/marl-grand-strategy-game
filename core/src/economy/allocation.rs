@@ -42,7 +42,7 @@ impl AllocationEngine {
         }
         let mut final_allocations: AllocationResult = HashMap::new();
         for (resource, recipients) in demands {
-            let available = inventory.resources().get(&resource).copied().unwrap_or(0);
+            let available = inventory.amount(resource);
             let total: u128 = recipients.values().sum();
             let budget = u128::from(available).min(total);
             if budget == 0 {

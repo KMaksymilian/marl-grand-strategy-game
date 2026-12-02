@@ -1,34 +1,57 @@
+use super::projects::{Project, ProjectError, ProjectOutcome, ProjectResult};
 use crate::economy::allocation::{AllocationRecipient, AllocationResult, DemandRequest};
 use crate::ids::ProjectId;
-use crate::settlement::projects::Project;
 
 #[derive(Debug)]
-pub struct ProjectManager {
-    pub(super) active_projects: Vec<Project>,
+pub(super) struct ProjectManager {
+    active_projects: Vec<Project>,
 }
 
 impl ProjectManager {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             active_projects: Vec::new(),
         }
     }
 
-    pub fn add_project(&mut self, mut project: Project) -> Result<(), ProjectId> {
+    pub(super) fn active_projects(&self) -> &[Project] {
+        &self.active_projects
+    }
+
+    pub(super) fn add_project(&mut self, project: Project) -> Result<(), ProjectId> {
+        let id = project.id();
         if self
             .active_projects
             .iter()
-            .any(|existing| existing.id == project.id)
+            .any(|existing| existing.id() == id)
         {
-            return Err(project.id);
+            return Err(id);
         }
-        project.remaining_cost.normalize();
         self.active_projects.push(project);
         Ok(())
     }
 
+    /// Remove invalid projects in queue order before they can request materials.
+    pub(super) fn reject_invalid(
+        &mut self,
+        mut validate: impl FnMut(&ProjectResult) -> Result<(), ProjectError>,
+    ) -> Vec<ProjectOutcome> {
+        let mut outcomes = Vec::new();
+        self.active_projects.retain(|project| {
+            if let Err(error) = validate(project.result()) {
+                outcomes.push(ProjectOutcome {
+                    project_id: project.id(),
+                    result: Err(error),
+                });
+                return false;
+            }
+            true
+        });
+        outcomes
+    }
+
     /// 1.Demand Phase
-    pub fn generate_requests(&self) -> Vec<DemandRequest> {
+    pub(super) fn generate_requests(&self) -> Vec<DemandRequest> {
         self.active_projects
             .iter()
             .filter_map(|project| {
@@ -43,26 +66,24 @@ impl ProjectManager {
     }
 
     /// 2. Progress phase
-    pub fn process_allocation(&mut self, allocations: &AllocationResult) {
+    pub(super) fn process_allocation(&mut self, allocations: &AllocationResult) {
         for project in &mut self.active_projects {
-            let grants = allocations.get(&AllocationRecipient::Project(project.id));
+            let grants = allocations.get(&AllocationRecipient::Project(project.id()));
             project.resolve_allocation(grants);
         }
     }
 
     /// 3. Finalization phase
-    pub fn extract_completed(&mut self) -> Vec<Project> {
+    pub(super) fn extract_completed(&mut self) -> Vec<Project> {
         let mut completed = Vec::new();
-        let mut i = 0;
-
-        while i < self.active_projects.len() {
-            if self.active_projects[i].is_completed() {
-                completed.push(self.active_projects.remove(i));
+        let mut index = 0;
+        while index < self.active_projects.len() {
+            if self.active_projects[index].is_completed() {
+                completed.push(self.active_projects.remove(index));
             } else {
-                i += 1;
+                index += 1;
             }
         }
-
         completed
     }
 }
@@ -70,26 +91,25 @@ impl ProjectManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::economy::ResourceType;
     use crate::economy::allocation::AllocationResult;
-    use crate::settlement::projects::{Project, ProjectCost, ProjectResult};
+    use crate::economy::{ProjectCost, ResourceType};
     use std::collections::HashMap;
 
     #[test]
-    fn direct_project_registration_normalizes_zero_costs() {
+    fn project_with_zero_material_cost_has_no_demand_and_completes_after_one_turn() {
         let mut manager = ProjectManager::new();
         manager
-            .add_project(Project {
-                id: ProjectId(1),
-                result: create_dummy_result(),
-                remaining_cost: ProjectCost {
+            .add_project(Project::new(
+                ProjectId(1),
+                create_dummy_result(),
+                ProjectCost {
                     needed_resources: HashMap::from([(ResourceType::Wood, 0)]),
                     turn_cost: 1,
                 },
-            })
+            ))
             .unwrap();
         assert!(manager.generate_requests().is_empty());
-        assert_eq!(manager.active_projects[0].remaining_cost.turn_cost, 1);
+        assert_eq!(manager.active_projects[0].remaining_cost().turn_cost, 1);
         manager.process_allocation(&HashMap::new());
         assert_eq!(manager.extract_completed().len(), 1);
     }
@@ -104,7 +124,7 @@ mod tests {
         );
         assert_eq!(manager.active_projects.len(), 1);
         assert_eq!(
-            manager.active_projects[0].remaining_cost.needed_resources[&ResourceType::Wood],
+            manager.active_projects[0].remaining_cost().needed_resources[&ResourceType::Wood],
             1
         );
     }
@@ -149,7 +169,7 @@ mod tests {
             "Project should be added to the active list"
         );
         assert_eq!(
-            manager.active_projects[0].id,
+            manager.active_projects[0].id(),
             ProjectId(1),
             "The added project should retain its ID"
         );
@@ -221,24 +241,24 @@ mod tests {
         // Project 1 should have its wood need reduced from 100 to 60, and turns reduced to 1
         assert_eq!(
             *manager.active_projects[0]
-                .remaining_cost
+                .remaining_cost()
                 .needed_resources
                 .get(&ResourceType::Wood)
                 .unwrap(),
             60
         );
-        assert_eq!(manager.active_projects[0].remaining_cost.turn_cost, 1);
+        assert_eq!(manager.active_projects[0].remaining_cost().turn_cost, 1);
 
         // Project 2 received no grants, but its turn counter should still drop by 1
         assert_eq!(
             *manager.active_projects[1]
-                .remaining_cost
+                .remaining_cost()
                 .needed_resources
                 .get(&ResourceType::Wood)
                 .unwrap(),
             50
         );
-        assert_eq!(manager.active_projects[1].remaining_cost.turn_cost, 1);
+        assert_eq!(manager.active_projects[1].remaining_cost().turn_cost, 1);
     }
 
     #[test]
@@ -279,19 +299,12 @@ mod tests {
         );
 
         // Verify correct projects were extracted
-        let completed_ids: Vec<u32> = completed_projects.iter().map(|p| p.id.0).collect();
-        assert!(
-            completed_ids.contains(&1),
-            "Completed project 1 should be extracted"
-        );
-        assert!(
-            completed_ids.contains(&3),
-            "Completed project 3 should be extracted"
-        );
+        let completed_ids: Vec<_> = completed_projects.iter().map(Project::id).collect();
+        assert_eq!(completed_ids, [ProjectId(1), ProjectId(3)]);
 
         // Verify correct project remains active
         assert_eq!(
-            manager.active_projects[0].id,
+            manager.active_projects[0].id(),
             ProjectId(2),
             "Incomplete project 2 should remain active"
         );

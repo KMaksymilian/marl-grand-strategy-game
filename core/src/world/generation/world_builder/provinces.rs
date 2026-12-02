@@ -44,7 +44,7 @@ impl WorldBuilder {
         (warp_field, provinces, points)
     }
 
-    pub fn build_voronoi(
+    pub(super) fn build_voronoi(
         &mut self,
         warp_field: Vec<(usize, usize)>,
         provinces: &mut [Province],

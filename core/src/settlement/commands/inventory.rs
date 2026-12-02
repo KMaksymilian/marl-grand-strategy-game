@@ -9,18 +9,18 @@ impl Settlement {
         resource: ResourceType,
         amount: u32,
     ) -> crate::economy::InventoryAddResult {
-        self.inventory_manager.main.add(resource, amount)
+        self.inventory_manager.deposit(resource, amount)
     }
 
     pub fn withdraw(&mut self, resource: ResourceType, amount: u32) -> bool {
-        self.inventory_manager.main.consume(resource, amount)
+        self.inventory_manager.withdraw(resource, amount)
     }
 
     pub fn set_inventory_capacity(
         &mut self,
         capacity: u32,
     ) -> Result<(), crate::economy::CapacityError> {
-        self.inventory_manager.main.set_capacity(capacity)
+        self.inventory_manager.set_capacity(capacity)
     }
 
     /// Applies to incoming storage batches; does not evict existing stock.

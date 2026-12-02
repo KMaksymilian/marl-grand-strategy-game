@@ -3,7 +3,8 @@
 The simulation is organized by functional area. `core/` contains the Rust package
 **`simulation_core`**; the directory keeps its workspace location while imports
 use the unambiguous package name. See the [code map](code_map.md) for every source
-file and explicitly implemented runtime method.
+file and explicitly implemented runtime method. The [domain boundaries](domain_boundaries.md)
+show module ownership, dependency graphs and settlement turn order.
 
 ## Workspace and dependencies
 
@@ -18,7 +19,7 @@ file and explicitly implemented runtime method.
 │   │   ├── configuration.rs         Runtime TOML parsing and validation
 │   │   ├── world/                   Spatial data and operations
 │   │   │   ├── mod.rs               Public world exports
-│   │   │   ├── state.rs             World state and caravan collection
+│   │   │   ├── state.rs             Map and provinces
 │   │   │   ├── map.rs               Terrain/territory buffers
 │   │   │   ├── province.rs          Province tiles and centroid
 │   │   │   ├── coordinates.rs       Point indices and signed Position
@@ -71,6 +72,7 @@ buildings/
 
 economy/
 ├── resources.rs               ResourceType and material catalogue
+├── project_cost.rs            Shared material and time cost
 ├── inventory.rs               ResourceInventory and admission/capacity results
 ├── allocation.rs              Proportional local demand allocation
 ├── storage_order.rs           Ordered material admission policy
@@ -81,7 +83,7 @@ trade/
 ├── book/matching.rs           Bilateral matching and transactions
 ├── offer.rs                   Buy/sell offer state and demand
 ├── allocation.rs              Reserve and return resources
-└── caravan.rs                 Route and transport state
+└── caravan.rs                 Routes, movement state and fleet collection
 
 world/generation/
 ├── world_builder.rs           Builder state, initialization and pipeline
@@ -104,10 +106,10 @@ needed to call these operations. Managers remain private implementation details.
 nonnegative grid indices; `Position { x: i32, y: i32 }` retains the signed placement
 contract. They are not merged and no implicit conversion is introduced.
 
-`World` (implemented in `world/state.rs`) owns caravans, but `Caravan` no longer depends on `World`.
-Construction accepts a map, search buffer, explicit start/end points, participant
-IDs and a `TradeBook`. Callers resolve coordinates; the caravan does not look up
-province indices. Missing routes produce `None` rather than a pathfinding panic.
+`World` owns the map and provinces. `trade::caravan::CaravanFleet` owns the
+caravan collection and advances movement. `Caravan::new` accepts a map, search
+buffer, explicit start/end points, participant IDs and a `TradeBook`. Callers
+resolve coordinates. Missing routes produce `None`.
 
 `configuration.rs` parses runtime economy TOML. `world/generation/config.rs`
 contains generation parameters and defaults; it remains a separate concern.
@@ -130,12 +132,16 @@ contains generation parameters and defaults; it remains a separate concern.
 | `trade::trade_log::TradeLog` | `simulation_core::trade::book::TradeBook` |
 | `trade::trade_offer` | `simulation_core::trade::offer` |
 | `trade::trade_allocation_engine` | `simulation_core::trade::allocation` |
-| `world_builder_functions::WorldBuilderFunctions` | `simulation_core::world::generation::voronoi::Voronoi` |
+| `world_builder_functions::WorldBuilderFunctions`, direct Voronoi/noise access or `WorldBuilder::new` | Public entry points are `WorldBuilder::generate` and `WorldBuilder::generate_default` |
+| `World::caravans`, `World::caravan_travel` | `trade::caravan::CaravanFleet` with `add`, `caravans`, `get_mut` and `advance` |
+| Direct `PathFinder` state/step helpers | `PathFinder::new` with `AStar::a_star`, `AStar::travel_cost` or `DijkstraFlood::dijkstra_flood` |
 
 The old technical namespaces are removed, without compatibility aliases. External
 callers must migrate imports. Matching rules, production arithmetic, allocation,
-turn timing and productivity formulas are unchanged. Caravan construction is the
-explicit constructor-contract change described above.
+turn timing and productivity formulas are unchanged. Existing
+`settlement::projects::ProjectCost` and `settlement::stat::StatType` imports
+continue to name the same types as `economy::ProjectCost` and
+`buildings::definition::StatType`.
 
 ## Tests and documentation
 

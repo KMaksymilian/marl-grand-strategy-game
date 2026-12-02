@@ -1,8 +1,6 @@
 use crate::{
-    economy::{
-        gold_inventory::GoldInventory, inventory::ResourceInventory, resources::ResourceType,
-    },
-    trade::book::TradeBook,
+    economy::{ResourceInventory, ResourceType, gold_inventory::GoldInventory},
+    trade::TradeBook,
 };
 use std::collections::HashMap;
 

@@ -3,8 +3,8 @@ use crate::{
     world::{coordinates::Point, map::Map},
 };
 
-pub const STRAIGHT: u32 = 10;
-pub const DIAGONAL: u32 = 14;
+pub(super) const STRAIGHT: u32 = 10;
+pub(super) const DIAGONAL: u32 = 14;
 const SLOPE_SCALE: f32 = 1000.0;
 const UPHILL_FACTOR: f32 = 1.5;
 
@@ -48,7 +48,7 @@ impl PathFinder {
     }
 
     /// Starts a new search from `start`.
-    pub fn begin(&mut self, map: &Map, start: (usize, usize)) {
+    pub(super) fn begin(&mut self, map: &Map, start: (usize, usize)) {
         debug_assert!(self.matches_map(map));
         if self.generation == u32::MAX {
             self.nodes.fill(Node::default());
@@ -60,14 +60,14 @@ impl PathFinder {
         self.set(idx, 0, None);
     }
 
-    pub(crate) fn matches_map(&self, map: &Map) -> bool {
+    pub(super) fn matches_map(&self, map: &Map) -> bool {
         self.width == map.width
             && self.height == map.height
             && map.width.checked_mul(map.height) == Some(self.nodes.len())
     }
 
     /// Best known cost to reach `idx` in the current search (`u32::MAX` if unreached).
-    pub fn g_score(&self, idx: usize) -> u32 {
+    pub(super) fn g_score(&self, idx: usize) -> u32 {
         let node = &self.nodes[idx];
         if node.seen == self.generation {
             node.g
@@ -76,17 +76,17 @@ impl PathFinder {
         }
     }
 
-    pub fn is_closed(&self, idx: usize) -> bool {
+    pub(super) fn is_closed(&self, idx: usize) -> bool {
         self.nodes[idx].closed == self.generation
     }
 
-    pub fn close(&mut self, idx: usize) {
+    pub(super) fn close(&mut self, idx: usize) {
         self.nodes[idx].closed = self.generation;
     }
 
     /// Records the route to `idx` only if it is cheaper than the known one.
     /// Returns true when the node was improved (and should be pushed to the heap).
-    pub fn try_relax(&mut self, idx: usize, g: u32, parent: usize) -> bool {
+    pub(super) fn try_relax(&mut self, idx: usize, g: u32, parent: usize) -> bool {
         if g < self.g_score(idx) {
             self.set(idx, g, Some(parent));
             true
@@ -95,16 +95,8 @@ impl PathFinder {
         }
     }
 
-    pub fn zone_to_points(zone: Vec<(usize, usize)>) -> Vec<Point> {
-        let mut points: Vec<Point> = Vec::new();
-        for point in zone {
-            points.push(Point(point.0, point.1));
-        }
-        points
-    }
-
     /// Path from the search start to `end_idx`, as map points (start first).
-    pub fn path_to(&self, end_idx: usize) -> Vec<Point> {
+    pub(super) fn path_to(&self, end_idx: usize) -> Vec<Point> {
         let mut path = vec![Self::idx_to_point(end_idx, self.width)];
         let mut current = end_idx;
         while let Some(prev) = self.parent(current) {
@@ -112,14 +104,6 @@ impl PathFinder {
             current = prev;
         }
         path.reverse();
-        Self::path(path)
-    }
-
-    fn path(path_to: Vec<(usize, usize)>) -> Vec<Point> {
-        let mut path: Vec<Point> = Vec::new();
-        for point in path_to {
-            path.push(Point(point.0, point.1));
-        }
         path
     }
 
@@ -139,16 +123,16 @@ impl PathFinder {
         node.parent = parent;
     }
 
-    pub fn point_to_idx(point: (usize, usize), width: usize) -> usize {
+    pub(super) fn point_to_idx(point: (usize, usize), width: usize) -> usize {
         point.1 * width + point.0
     }
 
-    pub fn idx_to_point(idx: usize, width: usize) -> (usize, usize) {
-        (idx % width, idx / width)
+    fn idx_to_point(idx: usize, width: usize) -> Point {
+        Point(idx % width, idx / width)
     }
 
     /// In-bounds, non-ocean neighbors of `current` with their step length.
-    pub fn land_neighbors(
+    pub(super) fn land_neighbors(
         map: &Map,
         current: (usize, usize),
     ) -> impl Iterator<Item = ((usize, usize), u32)> + '_ {
@@ -165,11 +149,11 @@ impl PathFinder {
         })
     }
 
-    pub fn is_ocean(map: &Map, idx: usize) -> bool {
+    pub(super) fn is_ocean(map: &Map, idx: usize) -> bool {
         map.terrain[idx].elevation_val < Elevation::OCEAN_LEVEL
     }
 
-    pub fn move_cost(map: &Map, from: usize, to: usize, step: u32) -> u32 {
+    pub(super) fn move_cost(map: &Map, from: usize, to: usize, step: u32) -> u32 {
         let d: f32 = map.terrain[to].elevation_val - map.terrain[from].elevation_val;
         let mut ratio: f32 = d.abs() * SLOPE_SCALE * (STRAIGHT as f32 / step as f32);
         if d > 0.0 {

@@ -1,4 +1,5 @@
 use crate::buildings::definition::BuildingDefinition;
+pub use crate::economy::ProjectCost;
 use crate::economy::ResourceType;
 use crate::economy::allocation::{AllocationRecipient, DemandRequest};
 use crate::ids::{BuildingId, ProjectId};
@@ -42,26 +43,11 @@ pub enum ProjectResult {
     },
 }
 
-#[derive(Default, Debug, Clone)]
-pub struct ProjectCost {
-    pub needed_resources: HashMap<ResourceType, u32>,
-    pub turn_cost: u32,
-}
-
-impl ProjectCost {
-    pub fn normalize(&mut self) {
-        self.needed_resources.retain(|_, amount| *amount > 0);
-    }
-
-    pub fn is_fully_paid(&self) -> bool {
-        self.needed_resources.values().all(|amount| *amount == 0) && self.turn_cost == 0
-    }
-}
 #[derive(Debug, Clone)]
 pub struct Project {
-    pub(super) id: ProjectId,
-    pub(super) result: ProjectResult,
-    pub(super) remaining_cost: ProjectCost,
+    id: ProjectId,
+    result: ProjectResult,
+    remaining_cost: ProjectCost,
 }
 
 impl Project {
@@ -70,6 +56,9 @@ impl Project {
     }
     pub fn result(&self) -> &ProjectResult {
         &self.result
+    }
+    pub(super) fn into_result(self) -> ProjectResult {
+        self.result
     }
     pub fn remaining_cost(&self) -> &ProjectCost {
         &self.remaining_cost

@@ -10,11 +10,11 @@ use crate::world::terrain::area::Area;
 use crate::world::{World, map::Map};
 
 pub struct WorldBuilder {
-    pub map: Map,
-    pub border_noise_manager: NoiseManager,
-    pub elevation_noise_manager: NoiseManager,
-    pub moisture_noise_manager: NoiseManager,
-    pub warp_noise_manager: NoiseManager,
+    map: Map,
+    border_noise_manager: NoiseManager,
+    elevation_noise_manager: NoiseManager,
+    moisture_noise_manager: NoiseManager,
+    warp_noise_manager: NoiseManager,
 }
 
 impl WorldBuilder {
@@ -29,7 +29,7 @@ impl WorldBuilder {
         )
     }
 
-    pub fn new(world_dimensions: &WorldDimensions, seed_config: &SeedConfig) -> WorldBuilder {
+    fn new(world_dimensions: &WorldDimensions, seed_config: &SeedConfig) -> WorldBuilder {
         let area_count: usize = world_dimensions.width * world_dimensions.height;
         let terrain: Vec<Area> = vec![Area::default(); area_count];
         let territory: Vec<usize> = vec![0; area_count];

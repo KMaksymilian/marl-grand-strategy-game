@@ -1,7 +1,13 @@
-use crate::economy::ResourceType;
-use crate::settlement::projects::ProjectCost;
-use crate::settlement::stat::StatType;
+use crate::economy::{ProjectCost, ResourceType};
 use std::collections::HashMap;
+
+/// Identifies the capacity a building modifier can affect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StatType {
+    HousingCapacity,
+    InventoryCapacity,
+    TradeCapacity,
+}
 
 #[derive(Debug, Clone)]
 pub enum BuildingBehavior {

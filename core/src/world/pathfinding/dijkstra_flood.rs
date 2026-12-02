@@ -17,7 +17,7 @@ impl DijkstraFlood {
             return Vec::new();
         }
 
-        let mut zone: Vec<(usize, usize)> = Vec::new();
+        let mut zone: Vec<Point> = Vec::new();
         let mut open_set: BinaryHeap<Reverse<(u32, (usize, usize))>> = BinaryHeap::new();
 
         path_finder.begin(map, start);
@@ -29,7 +29,7 @@ impl DijkstraFlood {
                 continue;
             }
             path_finder.close(current_idx);
-            zone.push(current);
+            zone.push(Point(current.0, current.1));
 
             for (neighbor, step) in PathFinder::land_neighbors(map, current) {
                 let neighbor_idx = PathFinder::point_to_idx(neighbor, map.width);
@@ -53,6 +53,6 @@ impl DijkstraFlood {
             }
         }
 
-        PathFinder::zone_to_points(zone)
+        zone
     }
 }

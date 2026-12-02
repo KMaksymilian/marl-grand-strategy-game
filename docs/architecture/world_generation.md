@@ -25,14 +25,14 @@ FBM and supplies noise samples, coordinate warp and island elevation falloff.
 
 ## Pipeline
 
-1. Allocate terrain and territory buffers in `WorldBuilder::new()`.
+1. Allocate terrain and territory buffers in the private `WorldBuilder::new()`.
 2. Fill elevation with warped island noise and moisture with warped noise.
 3. Generate unique province seeds, empty province records and a border warp field.
 4. Repeatedly assign tiles to the nearest warped seed and recompute centroids.
 5. Apply `edge_alignment()`: if a province includes an ocean tile, make that whole
    province ocean.
 6. Apply `ocean_set()`: normalize ocean elevation to zero and moisture to one.
-7. Return `World` with map, provinces and an empty caravan collection.
+7. Return `World` with the map and provinces.
 
 Terrain filling and tile assignment use Rayon. `Voronoi` holds
 seed generation, Voronoi assignment and centroid helpers.

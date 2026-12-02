@@ -1,3 +1,4 @@
+use super::BuildingCommandError;
 use crate::buildings::Building;
 use crate::buildings::definition::BuildingDefinition;
 use crate::buildings::productivity::{BuildingProductivityCalculator, LocationProductivity};
@@ -12,7 +13,7 @@ use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct BuildingManager {
-    pub(super) buildings: Vec<Building>,
+    buildings: Vec<Building>,
     productivity_calculator: Option<BuildingProductivityCalculator>,
 }
 
@@ -22,6 +23,10 @@ impl BuildingManager {
             buildings: Vec::new(),
             productivity_calculator: None,
         }
+    }
+
+    pub(super) fn buildings(&self) -> impl Iterator<Item = &Building> {
+        self.buildings.iter()
     }
 
     pub fn construct_building(
@@ -80,6 +85,38 @@ impl BuildingManager {
             .any(|building| building.instance_id() == id)
     }
 
+    fn building_mut(&mut self, id: BuildingId) -> Result<&mut Building, BuildingCommandError> {
+        self.buildings
+            .iter_mut()
+            .find(|building| building.instance_id() == id)
+            .ok_or(BuildingCommandError::MissingBuilding(id))
+    }
+
+    pub(super) fn set_load(
+        &mut self,
+        id: BuildingId,
+        value: f32,
+    ) -> Result<(), BuildingCommandError> {
+        self.building_mut(id)?
+            .set_target_load(value)
+            .map_err(|_| BuildingCommandError::InvalidLoad)
+    }
+
+    pub(super) fn set_active(
+        &mut self,
+        id: BuildingId,
+        active: bool,
+    ) -> Result<(), BuildingCommandError> {
+        self.building_mut(id)?.set_active(active);
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn remove_building_for_test(&mut self, id: BuildingId) {
+        self.buildings
+            .retain(|building| building.instance_id() != id);
+    }
+
     /// A completed project receives a building ID independent of its project ID.
     pub fn next_available_id(&self) -> BuildingId {
         let used: std::collections::HashSet<_> = self
@@ -98,15 +135,8 @@ impl BuildingManager {
         target_id: BuildingId,
         new_def: Arc<BuildingDefinition>,
     ) -> bool {
-        if let Some(building) = self
-            .buildings
-            .iter_mut()
-            .find(|b| b.instance_id() == target_id)
-        {
-            building.upgrade(new_def).is_ok()
-        } else {
-            false
-        }
+        self.building_mut(target_id)
+            .is_ok_and(|building| building.upgrade(new_def).is_ok())
     }
 
     pub fn generate_requests(&self) -> Vec<DemandRequest> {

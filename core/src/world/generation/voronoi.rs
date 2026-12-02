@@ -4,9 +4,9 @@ use rand::{
     rngs::{StdRng, ThreadRng},
 };
 use rayon::prelude::*;
-pub struct Voronoi;
+pub(super) struct Voronoi;
 impl Voronoi {
-    pub fn generate_random_points(
+    pub(super) fn generate_random_points(
         count: usize,
         width: usize,
         height: usize,
@@ -33,7 +33,7 @@ impl Voronoi {
 
         points
     }
-    pub fn apply_voronoi(
+    pub(super) fn apply_voronoi(
         warp_field: &[(usize, usize)],
         map: &mut Map,
         provinces: &mut [Province],
@@ -74,7 +74,7 @@ impl Voronoi {
             }
         }
     }
-    pub fn calculate_centroids(provinces: &[Province]) -> Vec<Point> {
+    pub(super) fn calculate_centroids(provinces: &[Province]) -> Vec<Point> {
         provinces.iter().map(|p| p.centroid()).collect()
     }
 }

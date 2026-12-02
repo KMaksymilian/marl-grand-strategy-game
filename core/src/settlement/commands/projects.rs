@@ -1,7 +1,8 @@
 //! Construction and upgrade requests with explicit costs and typed IDs.
 use super::super::Settlement;
-use super::super::projects::{Project, ProjectCost, ProjectError, ProjectResult};
+use super::super::projects::{Project, ProjectError, ProjectResult};
 use crate::buildings::definition::BuildingDefinition;
+use crate::economy::ProjectCost;
 use crate::ids::{BuildingId, ProjectId};
 use crate::world::coordinates::Position;
 use std::sync::Arc;
@@ -15,19 +16,14 @@ impl Settlement {
         definition: Arc<BuildingDefinition>,
         cost: ProjectCost,
     ) -> Result<(), ProjectError> {
-        let project = Project::new(
+        self.queue_project(
             project_id,
             ProjectResult::ConstructBuilding {
                 position,
                 definition,
             },
             cost,
-        );
-
-        Self::validate_project_result(&project.result, &self.building_manager)?;
-        self.project_manager
-            .add_project(project)
-            .map_err(ProjectError::DuplicateProject)
+        )
     }
 
     // Request upgrading existing building
@@ -38,16 +34,25 @@ impl Settlement {
         new_definition: Arc<BuildingDefinition>,
         cost: ProjectCost,
     ) -> Result<(), ProjectError> {
-        let result = ProjectResult::UpgradeBuilding {
-            target_instance_id,
-            new_definition,
-        };
-        Self::validate_project_result(&result, &self.building_manager)?;
-        let project = Project::new(project_id, result, cost);
+        self.queue_project(
+            project_id,
+            ProjectResult::UpgradeBuilding {
+                target_instance_id,
+                new_definition,
+            },
+            cost,
+        )
+    }
 
-        Self::validate_project_result(&project.result, &self.building_manager)?;
+    fn queue_project(
+        &mut self,
+        project_id: ProjectId,
+        result: ProjectResult,
+        cost: ProjectCost,
+    ) -> Result<(), ProjectError> {
+        Self::validate_project_result(&result, &self.building_manager)?;
         self.project_manager
-            .add_project(project)
+            .add_project(Project::new(project_id, result, cost))
             .map_err(ProjectError::DuplicateProject)
     }
 }

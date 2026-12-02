@@ -35,8 +35,8 @@ impl NeedRegistry {
 
 #[derive(Debug)]
 pub struct PopulationManager {
-    pub population: u32,
-    pub registry: Arc<NeedRegistry>,
+    population: u32,
+    registry: Arc<NeedRegistry>,
 }
 
 impl PopulationManager {
@@ -45,6 +45,10 @@ impl PopulationManager {
             population,
             registry,
         }
+    }
+
+    pub fn population(&self) -> u32 {
+        self.population
     }
 
     pub fn generate_requests(&self) -> Vec<DemandRequest> {

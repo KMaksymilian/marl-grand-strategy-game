@@ -23,9 +23,8 @@ impl BuildingCatalog {
 
 #[cfg(test)]
 mod tests {
-    use super::super::definition::BuildingBehavior;
+    use super::super::definition::{BuildingBehavior, StatType};
     use super::*;
-    use crate::settlement::stat::StatType;
 
     fn create_dummy_definition(id: &str) -> BuildingDefinition {
         BuildingDefinition {

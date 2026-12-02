@@ -1,35 +1,25 @@
 //! Settlement turn sequence and inline tests of aggregate behavior.
 use super::Settlement;
 use super::turn_report::{InventoryTurnReport, TurnReport};
-use crate::economy::ResourceType;
-use crate::economy::allocation::{AllocationEngine, AllocationRecipient};
-use crate::trade::allocation::TradeAllocationEngine;
+use crate::economy::allocation::AllocationRecipient;
 use crate::world::map::Map;
 use crate::world::pathfinding::path_finder::PathFinder;
-use std::collections::HashMap;
 
 impl Settlement {
     /// Refreshes route costs from the current map before any economic allocation.
     pub fn process_turn(&mut self, map: &Map, finder: &mut PathFinder) -> TurnReport {
         self.building_manager.refresh_productivity(map, finder);
-        let opening_stock = InventoryTurnReport::snapshot(
-            &self.inventory_manager.main,
-            &self.inventory_manager.pending_production,
-        );
+        let opening_stock =
+            InventoryTurnReport::snapshot(self.inventory(), self.pending_inventory());
         // Invalid projects must not participate in material allocation.
         let mut projects = self.reject_invalid_projects();
         // Labour update
-        self.inventory_manager
-            .refresh_labor_capacity(self.population_manager.population);
+        let population = self.population();
+        self.inventory_manager.refresh_labor_capacity(population);
 
         // 0. TradeBook phase
-        let demands: (HashMap<ResourceType, u32>, u32) = self.book.calculate_demand();
-        TradeAllocationEngine::execute(
-            &mut self.book,
-            &mut self.gold_inventory,
-            &mut self.inventory_manager.main,
-            demands,
-        );
+        self.inventory_manager
+            .reserve_trade(&mut self.book, &mut self.gold_inventory);
 
         // 1. Demand phase
         let mut requests = Vec::new();
@@ -38,7 +28,7 @@ impl Settlement {
         requests.extend(self.building_manager.generate_requests());
 
         // 2. Allocation phase
-        let allocations = AllocationEngine::execute(&mut self.inventory_manager.main, requests);
+        let allocations = self.inventory_manager.allocate(requests);
         let mut inventory = InventoryTurnReport::from_allocations(opening_stock, &allocations);
 
         // 3. Consumption and production phase
@@ -56,21 +46,15 @@ impl Settlement {
         inventory
             .losses
             .extend(self.inventory_manager.commit_pending_production());
-        inventory.closing_stock = InventoryTurnReport::snapshot(
-            &self.inventory_manager.main,
-            &self.inventory_manager.pending_production,
-        );
+        inventory.closing_stock =
+            InventoryTurnReport::snapshot(self.inventory(), self.pending_inventory());
 
         // 5. Project finalization phase
         projects.extend(self.resolve_completed_projects(map, finder));
 
         // 6. TradeBook remaining resources phase
-        let returned: (HashMap<ResourceType, u32>, u32) = self.book.return_resources();
-        TradeAllocationEngine::execute_remained_resources(
-            &mut self.gold_inventory,
-            &mut self.inventory_manager.main,
-            returned,
-        );
+        self.inventory_manager
+            .return_trade(&mut self.book, &mut self.gold_inventory);
 
         TurnReport {
             consumption: consumption_result,
@@ -145,13 +129,7 @@ mod tests {
     }
 
     fn stock(settlement: &Settlement, resource: ResourceType) -> u32 {
-        settlement
-            .inventory_manager
-            .main
-            .resources()
-            .get(&resource)
-            .copied()
-            .unwrap_or(0)
+        settlement.inventory().amount(resource)
     }
 
     #[test]
@@ -212,12 +190,7 @@ mod tests {
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
         assert!(report.inventory.is_balanced());
 
-        assert!(
-            settlement
-                .inventory_manager
-                .main
-                .consume(ResourceType::Grain, 3)
-        );
+        assert!(settlement.withdraw(ResourceType::Grain, 3));
         assert!(
             settlement
                 .process_turn(&test_map(), &mut test_finder())
@@ -231,10 +204,7 @@ mod tests {
     #[test]
     fn buffer_and_warehouse_losses_are_reported_without_double_counting() {
         let mut settlement = Settlement::new(1, 5, 1, Arc::default());
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Stone, 3);
+        settlement.deposit(ResourceType::Stone, 3);
         add_building(
             &mut settlement,
             1,
@@ -276,7 +246,7 @@ mod tests {
     #[test]
     fn material_grants_returned_without_workers_are_not_consumption() {
         let mut settlement = Settlement::new(1, 2, 0, Arc::default());
-        settlement.inventory_manager.main.add(ResourceType::Wood, 2);
+        settlement.deposit(ResourceType::Wood, 2);
         add_building(
             &mut settlement,
             1,
@@ -323,14 +293,16 @@ mod tests {
     #[test]
     fn opening_balance_includes_preexisting_buffer_stock() {
         let mut settlement = Settlement::new(1, 3, 0, Arc::default());
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Grain, 1);
-        settlement
-            .inventory_manager
-            .pending_production
-            .add(ResourceType::Wood, 3);
+        settlement.deposit(ResourceType::Grain, 1);
+        assert!(
+            settlement
+                .inventory_manager
+                .process_production_results(
+                    HashMap::from([(ResourceType::Wood, 3)]),
+                    HashMap::new(),
+                )
+                .is_empty()
+        );
         let report = settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(report.inventory.opening_stock[&ResourceType::Wood], 3);
         assert_eq!(report.inventory.closing_stock[&ResourceType::Wood], 2);
@@ -342,13 +314,7 @@ mod tests {
                 stage: InventoryLossStage::Warehouse,
             }]
         );
-        assert!(
-            settlement
-                .inventory_manager
-                .pending_production
-                .resources()
-                .is_empty()
-        );
+        assert!(settlement.pending_inventory().resources().is_empty());
         assert!(report.inventory.is_balanced());
     }
 
@@ -399,8 +365,8 @@ mod tests {
             )
             .unwrap();
         let report = settlement.process_turn(&test_map(), &mut test_finder());
-        assert!(settlement.project_manager.active_projects.is_empty());
-        assert_eq!(settlement.building_manager.buildings.len(), 1);
+        assert!(settlement.active_projects().is_empty());
+        assert_eq!(settlement.buildings().count(), 1);
         assert_eq!(
             report.projects,
             vec![ProjectOutcome {
@@ -419,10 +385,7 @@ mod tests {
     #[test]
     fn missing_upgrade_target_is_rejected_without_spending_resources() {
         let mut settlement = Settlement::new(1, 100, 0, Arc::default());
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Wood, 10);
+        settlement.deposit(ResourceType::Wood, 10);
         let result = settlement.queue_upgrade(
             ProjectId(10),
             BuildingId(99),
@@ -433,7 +396,7 @@ mod tests {
             },
         );
         assert_eq!(result, Err(ProjectError::MissingBuilding(BuildingId(99))));
-        assert!(settlement.project_manager.active_projects.is_empty());
+        assert!(settlement.active_projects().is_empty());
         settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(stock(&settlement, ResourceType::Wood), 10);
     }
@@ -465,7 +428,7 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 2);
+        settlement.deposit(ResourceType::Wood, 2);
 
         let report = settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -476,12 +439,12 @@ mod tests {
                 result: Ok(ProjectCompletion::BuildingUpgraded(BuildingId(8))),
             }]
         );
-        let building = &settlement.building_manager.buildings[0];
+        let building = settlement.buildings().next().unwrap();
         assert_eq!(building.instance_id(), BuildingId(8));
         assert_eq!(building.position(), Position { x: 2, y: 3 });
         assert!(std::ptr::eq(building.definition(), upgraded.as_ref()));
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
-        assert!(settlement.project_manager.active_projects.is_empty());
+        assert!(settlement.active_projects().is_empty());
         assert!(
             settlement
                 .process_turn(&test_map(), &mut test_finder())
@@ -505,7 +468,7 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
         assert!(
             settlement
                 .process_turn(&test_map(), &mut test_finder())
@@ -513,14 +476,16 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(
-            settlement.project_manager.active_projects[0]
-                .remaining_cost
+            settlement.active_projects()[0]
+                .remaining_cost()
                 .needed_resources[&ResourceType::Wood],
             2
         );
 
-        settlement.building_manager.buildings.clear();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 2);
+        settlement
+            .building_manager
+            .remove_building_for_test(BuildingId(1));
+        settlement.deposit(ResourceType::Wood, 2);
         let report = settlement.process_turn(&test_map(), &mut test_finder());
 
         assert_eq!(
@@ -531,7 +496,7 @@ mod tests {
             }]
         );
         assert_eq!(stock(&settlement, ResourceType::Wood), 2);
-        assert!(settlement.project_manager.active_projects.is_empty());
+        assert!(settlement.active_projects().is_empty());
         assert!(
             settlement
                 .process_turn(&test_map(), &mut test_finder())
@@ -554,7 +519,7 @@ mod tests {
                 },
             ))
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 2);
+        settlement.deposit(ResourceType::Wood, 2);
         let report = settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(
             report.projects,
@@ -564,7 +529,7 @@ mod tests {
             }]
         );
         assert_eq!(stock(&settlement, ResourceType::Wood), 2);
-        assert!(settlement.project_manager.active_projects.is_empty());
+        assert!(settlement.active_projects().is_empty());
     }
 
     #[test]
@@ -584,7 +549,7 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
         assert!(
             settlement
                 .process_turn(&test_map(), &mut test_finder())
@@ -592,9 +557,7 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(
-            settlement.project_manager.active_projects[0]
-                .remaining_cost
-                .turn_cost,
+            settlement.active_projects()[0].remaining_cost().turn_cost,
             1
         );
         assert!(
@@ -604,14 +567,12 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(
-            settlement.project_manager.active_projects[0]
-                .remaining_cost
-                .turn_cost,
+            settlement.active_projects()[0].remaining_cost().turn_cost,
             0
         );
-        assert!(settlement.building_manager.buildings.is_empty());
+        assert!(settlement.buildings().next().is_none());
 
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
         let report = settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(
             report.projects,
@@ -644,7 +605,7 @@ mod tests {
             ),
             Err(ProjectError::DuplicateProject(ProjectId(2)))
         );
-        assert_eq!(settlement.project_manager.active_projects.len(), 1);
+        assert_eq!(settlement.active_projects().len(), 1);
     }
 
     #[test]
@@ -691,7 +652,7 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
 
         let report = settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -708,9 +669,9 @@ mod tests {
                 },
             ]
         );
-        assert!(settlement.project_manager.active_projects.is_empty());
+        assert!(settlement.active_projects().is_empty());
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
-        assert_eq!(settlement.building_manager.buildings.len(), 1);
+        assert_eq!(settlement.buildings().count(), 1);
     }
 
     #[test]
@@ -733,7 +694,7 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 4);
+        settlement.deposit(ResourceType::Wood, 4);
 
         let result = settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -747,8 +708,8 @@ mod tests {
         assert!(result.inventory.losses.is_empty());
         assert!(result.inventory.is_balanced());
         assert!(result.consumption.missing_resources.is_empty());
-        assert!(settlement.project_manager.active_projects.is_empty());
-        assert_eq!(settlement.building_manager.buildings.len(), 2);
+        assert!(settlement.active_projects().is_empty());
+        assert_eq!(settlement.buildings().count(), 2);
     }
 
     #[test]
@@ -764,10 +725,7 @@ mod tests {
             },
         ]));
         let mut settlement = Settlement::new(1, 100, 1, registry);
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Grain, 3);
+        settlement.deposit(ResourceType::Grain, 3);
 
         let result = settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -783,10 +741,7 @@ mod tests {
             needs_per_capita: HashMap::from([(ResourceType::Grain, 1), (ResourceType::Wood, 1)]),
         }]));
         let mut settlement = Settlement::new(1, 100, 1, registry);
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Grain, 3);
+        settlement.deposit(ResourceType::Grain, 3);
 
         for remaining in [2, 1] {
             let result = settlement.process_turn(&test_map(), &mut test_finder());
@@ -797,7 +752,7 @@ mod tests {
             );
             assert_eq!(stock(&settlement, ResourceType::Grain), remaining);
         }
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
         let result = settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(result.consumption.satisfaction_percent, 1.0);
         assert!(result.consumption.missing_resources.is_empty());
@@ -821,14 +776,14 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement.inventory_manager.main.add(ResourceType::Wood, 2);
+        settlement.deposit(ResourceType::Wood, 2);
 
         settlement.process_turn(&test_map(), &mut test_finder());
 
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
         assert_eq!(stock(&settlement, ResourceType::Stone), 1);
-        assert!(settlement.project_manager.active_projects.is_empty());
-        let buildings = &settlement.building_manager.buildings;
+        assert!(settlement.active_projects().is_empty());
+        let buildings = settlement.buildings().collect::<Vec<_>>();
         assert_eq!(buildings.len(), 2);
         assert_ne!(buildings[0].instance_id(), buildings[1].instance_id());
     }
@@ -845,10 +800,7 @@ mod tests {
             0,
             definition(vec![recipe(ResourceType::Grain, ResourceType::Stone)]),
         );
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Grain, 2);
+        settlement.deposit(ResourceType::Grain, 2);
 
         let report = settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -879,7 +831,7 @@ mod tests {
                 recipe(ResourceType::Wood, ResourceType::Grain),
             ]),
         );
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
 
         settlement.process_turn(&test_map(), &mut test_finder());
 
@@ -904,17 +856,14 @@ mod tests {
                 )
                 .unwrap();
         }
-        settlement.inventory_manager.main.add(ResourceType::Wood, 1);
+        settlement.deposit(ResourceType::Wood, 1);
 
         settlement.process_turn(&test_map(), &mut test_finder());
 
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
-        assert_eq!(settlement.building_manager.buildings.len(), 1);
-        assert_eq!(settlement.project_manager.active_projects.len(), 1);
-        assert_eq!(
-            settlement.project_manager.active_projects[0].id,
-            ProjectId(2)
-        );
+        assert_eq!(settlement.buildings().count(), 1);
+        assert_eq!(settlement.active_projects().len(), 1);
+        assert_eq!(settlement.active_projects()[0].id(), ProjectId(2));
     }
 
     #[test]
@@ -932,15 +881,12 @@ mod tests {
                 },
             )
             .unwrap();
-        settlement
-            .inventory_manager
-            .main
-            .add(ResourceType::Wood, amount);
+        settlement.deposit(ResourceType::Wood, amount);
 
         settlement.process_turn(&test_map(), &mut test_finder());
 
         assert_eq!(stock(&settlement, ResourceType::Wood), 0);
-        assert_eq!(settlement.building_manager.buildings.len(), 1);
+        assert_eq!(settlement.buildings().count(), 1);
     }
 
     #[test]
@@ -967,12 +913,6 @@ mod tests {
         settlement.process_turn(&test_map(), &mut test_finder());
         assert_eq!(stock(&settlement, ResourceType::Grain), 1);
         assert_eq!(stock(&settlement, ResourceType::Stone), 1);
-        assert!(
-            settlement
-                .inventory_manager
-                .pending_production
-                .resources()
-                .is_empty()
-        );
+        assert!(settlement.pending_inventory().resources().is_empty());
     }
 }

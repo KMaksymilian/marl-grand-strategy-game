@@ -82,10 +82,68 @@ impl Caravan {
     }
 }
 
+/// Owns the caravans scheduled to move together, in registration order.
+#[derive(Default)]
+pub struct CaravanFleet {
+    caravans: Vec<Caravan>,
+}
+
+impl CaravanFleet {
+    pub fn add(&mut self, caravan: Caravan) {
+        self.caravans.push(caravan);
+    }
+
+    pub fn caravans(&self) -> &[Caravan] {
+        &self.caravans
+    }
+
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut Caravan> {
+        self.caravans.get_mut(index)
+    }
+
+    pub fn advance(&mut self) {
+        for caravan in &mut self.caravans {
+            caravan.travel();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::world::terrain::area::Area;
+
+    #[test]
+    fn fleet_advances_each_caravan_once_in_registration_order() {
+        let map = Map::new(12, 1, vec![Area::new(0.5, 0.5); 12], vec![0; 12]);
+        let mut finder = PathFinder::new(12, 1);
+        let mut fleet = CaravanFleet::default();
+        for (sender_id, end) in [(7, Point(11, 0)), (3, Point(2, 0))] {
+            let caravan = Caravan::new(
+                &map,
+                &mut finder,
+                sender_id,
+                100,
+                Point(0, 0),
+                end,
+                TradeBook::default(),
+            )
+            .unwrap();
+            fleet.add(caravan);
+        }
+
+        fleet.advance();
+
+        let [first, second] = fleet.caravans() else {
+            panic!("expected both registered caravans");
+        };
+        assert_eq!(first.sender_id, 7);
+        assert_eq!(first.current_position, Point(10, 0));
+        assert_eq!(first.caravan_state, CaravanState::TravelTo);
+        assert_eq!(second.sender_id, 3);
+        assert_eq!(second.current_position, Point(2, 0));
+        assert_eq!(second.caravan_state, CaravanState::Trading);
+    }
 
     #[test]
     fn construction_uses_explicit_endpoints_without_a_world_or_province_lookup() {

@@ -22,13 +22,7 @@ impl Settlement {
         id: BuildingId,
         value: f32,
     ) -> Result<(), BuildingCommandError> {
-        self.building_manager
-            .buildings
-            .iter_mut()
-            .find(|building| building.instance_id() == id)
-            .ok_or(BuildingCommandError::MissingBuilding(id))?
-            .set_target_load(value)
-            .map_err(|_| BuildingCommandError::InvalidLoad)
+        self.building_manager.set_load(id, value)
     }
 
     pub fn set_building_active(
@@ -36,13 +30,7 @@ impl Settlement {
         id: BuildingId,
         active: bool,
     ) -> Result<(), BuildingCommandError> {
-        self.building_manager
-            .buildings
-            .iter_mut()
-            .find(|building| building.instance_id() == id)
-            .ok_or(BuildingCommandError::MissingBuilding(id))?
-            .set_active(active);
-        Ok(())
+        self.building_manager.set_active(id, active)
     }
 
     /// Recomputes cached multipliers immediately; `None` restores full productivity.

@@ -30,16 +30,18 @@ Its constructor accepts `&Map` and a reusable `PathFinder`, not a whole `World`.
 It returns `Option<Caravan>`; missing or invalid routes return `None`.
 Its state progresses through `TravelTo`,
 `Trading`, `TravelBack` and `Back`. `trade()` must be called externally on arrival.
-`World` owns the caravan collection; `caravan_travel()` advances movement only.
+`trade::caravan::CaravanFleet` owns the collection. Register with `add()`,
+inspect with `caravans()`, use `get_mut()` for an individual caravan's trade call,
+and call `advance()` to move each caravan in registration order. A caller of
+the former `World::caravans` or `World::caravan_travel()` API now owns a fleet.
 Sender and receiver IDs are carried as participant identity only. The caller
 resolves positions (for example from province centroids); the constructor does not
 use IDs to index provinces or require a settlement registry.
 
 ## Current limitations
 
-The reorganization renames `TradeLog` to `TradeBook` and decouples caravan
-construction from the whole world. Matching arithmetic and movement rules are
-unchanged. In particular:
+The reorganization renames `TradeLog` to `TradeBook` and gives fleet ownership to
+trade. Matching arithmetic and movement rules are unchanged.
 
 - Offer fields are private and have no public constructors. `TradeBook::new()`
   accepts a map of offers, but external callers cannot construct populated offer

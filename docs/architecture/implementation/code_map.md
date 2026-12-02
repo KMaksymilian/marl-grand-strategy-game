@@ -408,7 +408,7 @@ reports, failures and related test files in detail.
 | [domain/trade/book/matching.rs](../../../core/src/domain/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
 | [domain/trade/book/market.rs](../../../core/src/domain/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
 | [domain/trade/execution.rs](../../../core/src/domain/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
-| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock/gold, reducing unfunded sell quantities; `execute_gold_allocation` handles funds. Legacy `execute_remained_resources` ignores material admission rejection and is not used by the coordinated lifecycle. |
+| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
 
 ## Geography and world state
 
@@ -606,7 +606,7 @@ the default camera; `update()` handles WASD movement and wheel zoom;
 
 ### [adapters/src/view/map/map_texture.rs](../../../adapters/src/view/map/map_texture.rs)
 
-`MapTextureData` owns CPU images and GPU textures.
+`MapTextureData` owns the uploaded textures. The source images are temporary.
 
 | Method | Purpose |
 | --- | --- |
@@ -689,7 +689,7 @@ shares checked mouse-to-tile conversion between pathfinding overlays.
 | [domain/settlement/model/trading/mod.rs](../../../core/src/domain/settlement/model/trading/mod.rs) | `TradeManager` and `CaravanOrder`: templates, orders, funded departures and queued returns. |
 | [domain/settlement/model/trading/lifecycle.rs](../../../core/src/domain/settlement/model/trading/lifecycle.rs) | Market funding, visitor matching, returns and end-of-turn caravan realization. |
 | [domain/world/state/trade.rs](../../../core/src/domain/world/state/trade.rs) | `begin_trade_turn`, `prepare_settlement_turn`, `capital_trade_locations`, `finish_trade_turn`: transport and participant resolution. |
-| [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Test runner with explicit caravan endpoints. |
+| [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Caravan lifecycle scenarios using the global coordinator and settlement capitals. |
 
 `Simulation::step` invokes transport before Preparation and after EconomicUpdates.
 See [trading](trading.md) for report timing, failure semantics and all supporting files.

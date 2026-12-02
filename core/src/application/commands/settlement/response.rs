@@ -125,6 +125,8 @@ pub enum ActionError {
         requested: u64,
         available: u32,
     },
+    /// The full budget is larger than a settlement treasury can hold.
+    GoldBudgetTooLarge,
     /// Not enough gold for this action at funding time: `available` is what is
     /// left after the market (funded first) and earlier caravan orders.
     InsufficientGold {

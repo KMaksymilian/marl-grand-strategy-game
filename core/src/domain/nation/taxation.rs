@@ -1,10 +1,10 @@
 //! Taxation (gameplay specification §6): the rate rule and the reports written
 //! when the owning nation takes its share of each settlement's production.
 //!
-//! Only the production tax exists. The gold tax applies to a settlement's gold
-//! income (§4.4), which depends on happiness (§4.2); both belong to the
-//! settlement economy and are not implemented yet (see `ECONOMY` notes).
+//! The production tax applies to materials. The settlement reports gold income
+//! separately.
 use crate::domain::economy::ResourceType;
+use crate::domain::economy::rate::{RATE_SCALE, rate_millionths};
 use crate::domain::ids::{NationId, SettlementId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -18,12 +18,9 @@ pub type MaterialTotals = BTreeMap<ResourceType, u64>;
 /// significant digits, so 0.29 is stored as 0.28999999… and would tax 100
 /// units as 28. Rounding restores the 0.29 the agent meant.
 pub fn tax_amount(rate: f32, amount: u64) -> u64 {
-    let rate = (f64::from(rate) * 1e6).round() / 1e6;
-    let exact = amount as f64 * rate;
-    // A relative tolerance keeps exact products (e.g. 0.1 × 100 = 10.000…002
-    // or 9.999…98) on the whole number they represent.
-    let rounded = (exact * (1.0 + 1e-12)).floor();
-    (rounded.max(0.0) as u64).min(amount)
+    let millionths = rate_millionths(rate).min(RATE_SCALE);
+    let tax = u128::from(amount) * millionths / RATE_SCALE;
+    u64::try_from(tax).expect("tax is bounded by the input amount")
 }
 
 /// Which share of the nation's rate a settlement pays this turn (§6).
@@ -63,8 +60,6 @@ pub struct SettlementTaxReport {
     /// rounded down. Every produced material is taxed, intermediate goods too
     /// (grain, and bread made from earlier grain, both count).
     pub production_tax: MaterialTotals,
-    // ECONOMY (gold income, §4.4 and §6): add `gold_income` and `gold_tax`
-    // here when settlements earn gold; the gold tax is `income × effective_rate`.
 }
 
 /// What a nation collected in one turn.
@@ -102,5 +97,12 @@ mod tests {
         assert_eq!(TaxStatus::Regular.effective_rate(0.2), 0.2);
         assert_eq!(TaxStatus::FreshlyConquered.effective_rate(0.2), 0.1);
         assert_eq!(TaxStatus::UnderAttack.effective_rate(0.2), 0.0);
+    }
+
+    #[test]
+    fn full_width_balances_are_taxed_without_rounding_up() {
+        assert_eq!(tax_amount(0.1, u64::MAX), u64::MAX / 10);
+        assert_eq!(tax_amount(0.5, u64::MAX), u64::MAX / 2);
+        assert_eq!(tax_amount(1.0, u64::MAX), u64::MAX);
     }
 }

@@ -43,6 +43,7 @@ pub struct OwnershipChange {
 /// What one subsidy moved from a nation to one of its settlements.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SubsidyTransfer {
+    /// Gold credited to the settlement. Any remainder stays in the treasury.
     pub gold: u32,
     /// Materials stored in the settlement's warehouse.
     pub delivered: BTreeMap<ResourceType, u32>,
@@ -269,8 +270,8 @@ impl World {
         nation_id: NationId,
         amount: u32,
     ) -> Result<u32, WorldError> {
-        self.nation_mut(nation_id)?.deposit_gold(u64::from(amount));
-        Ok(amount)
+        let credited = self.nation_mut(nation_id)?.deposit_gold(u64::from(amount));
+        Ok(u32::try_from(credited).expect("credit is bounded by the input amount"))
     }
 
     /// Adds materials to the national stock up to its shared capacity; the rest
@@ -302,8 +303,7 @@ impl World {
         Ok(())
     }
 
-    /// Validates a funded subsidy and transfers only materials the warehouse admits.
-    /// Rejected materials never leave national stock.
+    /// Validates a funded subsidy and debits what the settlement actually accepts.
     pub(crate) fn subsidize(
         &mut self,
         nation_id: NationId,
@@ -343,16 +343,16 @@ impl World {
         }
 
         // The two inventories are exclusively borrowed and each requested
-        // amount was affordable. Only accepted materials need to be debited.
+        // amount was affordable. Debit each amount the settlement accepts.
         let nation = self.nations.get_mut(nation_id).expect("checked above");
         let settlement = self
             .settlements
             .get_mut(settlement_id)
             .expect("checked above");
-        assert!(nation.withdraw_gold(u64::from(gold)));
-        settlement.deposit_gold(gold);
+        let accepted_gold = settlement.deposit_gold(gold);
+        assert!(nation.withdraw_gold(u64::from(accepted_gold)));
         let mut transfer = SubsidyTransfer {
-            gold,
+            gold: accepted_gold,
             delivered: BTreeMap::new(),
             returned: BTreeMap::new(),
         };

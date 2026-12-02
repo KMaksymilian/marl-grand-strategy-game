@@ -97,7 +97,7 @@ impl ObservationQuery<'_> {
                     .collect(),
                 caravans_in_transit: self
                     .world
-                    .caravans
+                    .caravans()
                     .iter()
                     .filter(|caravan| caravan.sender_id == settlement_id)
                     .count(),

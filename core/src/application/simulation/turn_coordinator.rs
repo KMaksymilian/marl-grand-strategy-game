@@ -95,8 +95,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Allocation,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        allocated.push((id, settlement.allocate_turn(state)));
+        allocated.push((id, world.allocate_settlement_turn(id, state)));
     }
 
     let mut consumed = Vec::with_capacity(allocated.len());
@@ -105,8 +104,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Consumption,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        consumed.push((id, settlement.consume_turn(state)));
+        consumed.push((id, world.consume_settlement_turn(id, state)));
     }
 
     for (id, state) in &consumed {
@@ -115,8 +113,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Construction,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        settlement.progress_construction(state);
+        world.progress_settlement_construction(id, state);
     }
 
     let mut produced = Vec::with_capacity(consumed.len());
@@ -125,8 +122,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Production,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        produced.push((id, settlement.produce_turn(state)));
+        produced.push((id, world.produce_settlement_turn(id, state)));
     }
 
     // Taxation: the owner's rate × this turn's gross output of every
@@ -155,14 +151,9 @@ pub(super) fn run_turn(
             phase: TurnPhase::EconomicUpdates,
             settlement_id: id,
         });
-        let happiness = world
-            .settlement_happiness(id)
+        let mut report = world
+            .finish_settlement_turn(id, state, finder)
             .expect("registered settlement");
-        let (settlement, mut environment) = world
-            .settlement_turn_parts(id, finder)
-            .expect("registered settlement");
-        let mut report = settlement.finish_turn(state, &mut environment);
-        world.finish_settlement_happiness(id, happiness, &mut report);
         report.taxation = taxes
             .values()
             .find_map(|nation| nation.settlements.get(&id))

@@ -53,10 +53,6 @@ impl World {
         // 2. Settlement side: the tax leaves this turn's gross output.
         let production_tax = produced.levy_production_tax(effective_rate);
 
-        // ECONOMY (gold income, §4.4 and §6): once settlements earn gold, take
-        // `income × effective_rate` from it here, deposit it with
-        // `nation.deposit_gold` and report it in `SettlementTaxReport`.
-
         // 3. Nation side: the stock accepts what fits its shared capacity.
         let mut collection = TaxCollection {
             report: SettlementTaxReport {

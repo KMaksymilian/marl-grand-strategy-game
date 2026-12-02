@@ -444,14 +444,10 @@ impl World {
 
         // Armies without soldiers are gone; attackers at morale 0 desert.
         for &army_id in attackers.iter().chain(defenders) {
-            let Some(army) = self.armies.get_mut(army_id) else {
-                continue;
-            };
-            let attacking = attackers.contains(&army_id);
-            army.units_mut()
-                .retain(|unit| unit.soldiers > 0 && (!attacking || unit.morale > 0));
-            if army.units().is_empty() {
-                self.armies.remove(army_id);
+            if self
+                .armies
+                .prune_after_battle(army_id, attackers.contains(&army_id))
+            {
                 report.destroyed.push(army_id);
             }
         }
@@ -462,8 +458,7 @@ impl World {
             let standing = defenders
                 .iter()
                 .filter_map(|&id| self.armies.get(id))
-                .flat_map(Army::units)
-                .any(|unit| unit.soldiers > 0 && unit.morale > 0)
+                .any(Army::can_continue_battle)
                 || (garrison_after.soldiers > 0 && garrison_after.morale > 0);
             if !standing {
                 self.conquer(settlement_id, defenders, &mut report);
@@ -508,13 +503,10 @@ impl World {
         } else {
             0
         };
-        let army = self.armies.get_mut(army_id).expect("checked above");
-        let mut fallen = 0;
-        for unit in army.units_mut() {
-            fallen += battle::lose_soldiers(unit, share, lost);
-            unit.morale = unit.morale.saturating_sub(morale_loss);
-        }
-        fallen
+        self.armies
+            .get_mut(army_id)
+            .expect("checked above")
+            .apply_battle_losses(share, lost, morale_loss)
     }
 
     /// The settlement and its province pass to the attacking nation with the

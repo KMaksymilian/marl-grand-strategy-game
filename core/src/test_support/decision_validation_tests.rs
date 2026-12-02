@@ -1,4 +1,5 @@
 //! Ordered agent decision execution against the authoritative world.
+use crate::application::commands::settlement::{CommandDispatch, handler::handle_decision};
 use crate::test_support::material;
 use simulation_core::buildings::Building;
 use simulation_core::buildings::catalog::BuildingCatalog;
@@ -104,9 +105,14 @@ fn world_with_farm_load(load: f32) -> World {
 }
 
 fn apply(world: &mut World, actions: Vec<SettlementAction>) -> DecisionOutcome {
-    world
-        .apply_decision(&SettlementDecision::new(ME, actions))
-        .unwrap()
+    execute(world, &SettlementDecision::new(ME, actions)).unwrap()
+}
+
+fn execute(
+    world: &mut World,
+    decision: &SettlementDecision,
+) -> Result<DecisionOutcome, WorldError> {
+    handle_decision(CommandDispatch::new(world), decision)
 }
 
 fn rejections(result: &DecisionOutcome) -> Vec<RejectedAction> {
@@ -648,7 +654,7 @@ fn caravans_need_a_receiver_and_enough_stock_and_gold_together() {
 fn world_with_market(offers: Vec<OfferSpec>) -> World {
     let mut world = world();
     let decision = SettlementDecision::new(ME, vec![publish(offers)]);
-    let outcome = world.apply_decision(&decision).unwrap();
+    let outcome = execute(&mut world, &decision).unwrap();
     assert!(outcome.results[0].is_applied());
     world
 }
@@ -808,7 +814,7 @@ fn caravans_queued_earlier_in_the_turn_count_too() {
             vec![offer(material("wood"), OfferSide::Sell, 8, 1)],
         )],
     );
-    assert!(world.apply_decision(&earlier).unwrap().results[0].is_applied());
+    assert!(execute(&mut world, &earlier).unwrap().results[0].is_applied());
     let result = apply(
         &mut world,
         vec![caravan(
@@ -1046,7 +1052,7 @@ fn a_decision_of_an_unknown_settlement_is_rejected_as_a_whole() {
     let mut world = world();
     let decision = SettlementDecision::new(SettlementId(99), vec![workers(FARM, 1)]);
     assert!(matches!(
-        world.apply_decision(&decision),
+        execute(&mut world, &decision),
         Err(WorldError::MissingSettlement(SettlementId(99)))
     ));
 }

@@ -7,7 +7,6 @@ use simulation_core::{
 };
 
 pub struct MapTextureData {
-    pub images: Vec<Image>,
     pub textures: Vec<Texture2D>,
 }
 
@@ -53,7 +52,6 @@ impl MapTextureData {
         texture_ele.set_filter(FilterMode::Nearest);
 
         MapTextureData {
-            images: vec![image_geo, image_ele],
             textures: vec![texture_geo, texture_ele],
         }
     }

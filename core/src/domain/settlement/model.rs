@@ -12,7 +12,7 @@ pub(crate) use commands::{CaravanUsage, offer_units};
 pub use economy::{NeedRegistry, NeedTier, NeedsConfigError};
 pub use trading::CaravanOrder;
 pub use turn::report as turn_report;
-pub(crate) use turn::{PreparedTurn, ProducedTurn};
+pub(crate) use turn::{AllocatedTurn, ConsumedTurn, PreparedTurn, ProducedTurn};
 
 use crate::domain::buildings::Building;
 use crate::domain::buildings::productivity::BuildingProductivityCalculator;

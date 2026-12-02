@@ -29,12 +29,12 @@ impl ObservationStrategy<MarketObservationSource<'_>> for MarketObservation {
                         let affordable = source
                             .book
                             .gold()
-                            .checked_div(u64::from(limit))
+                            .checked_div(u128::from(limit))
                             .unwrap_or(0);
                         (
                             MarketOfferSide::Buy,
                             limit,
-                            affordable.min(u64::from(remaining)) as u32,
+                            affordable.min(u128::from(remaining)) as u32,
                         )
                     }
                     TradeOffer::Sell(sell) => (

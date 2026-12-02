@@ -7,11 +7,11 @@
 //! province; it occupies the whole province. Recruited soldiers leave their
 //! settlement for good: disbanding returns the living ones to the settlement
 //! of the province where the army stands.
-use super::UnitTypeId;
+use super::{UnitTypeId, battle, report::DesertedUnit};
 use crate::domain::economy::ResourceType;
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One unit of an army.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,8 +62,19 @@ impl Army {
         self.units.iter().map(|unit| unit.soldiers).sum()
     }
 
-    pub(crate) fn units_mut(&mut self) -> &mut Vec<Unit> {
-        &mut self.units
+    pub(crate) fn apply_battle_losses(&mut self, share: f32, lost: bool, morale_loss: u32) -> u32 {
+        let mut fallen = 0;
+        for unit in &mut self.units {
+            fallen += battle::lose_soldiers(unit, share, lost);
+            unit.morale = unit.morale.saturating_sub(morale_loss);
+        }
+        fallen
+    }
+
+    pub(crate) fn can_continue_battle(&self) -> bool {
+        self.units
+            .iter()
+            .any(|unit| unit.soldiers > 0 && unit.morale > 0)
     }
 
     pub fn destination(&self) -> Option<usize> {
@@ -91,6 +102,12 @@ impl Army {
         self.came_from = None;
         self.destination = None;
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ArmySplitError {
+    InvalidUnitSelection,
+    IdExhausted,
 }
 
 /// A settlement's garrison (§11.4): levy from a share of its people, without
@@ -212,7 +229,7 @@ impl ArmyRegistry {
     }
 
     /// A new empty army; None when the IDs are exhausted.
-    pub(crate) fn create(&mut self, nation: NationId, province: usize) -> Option<ArmyId> {
+    fn create(&mut self, nation: NationId, province: usize) -> Option<ArmyId> {
         let id = ArmyId(self.next_id);
         self.next_id = self.next_id.checked_add(1)?;
         self.armies.insert(
@@ -231,6 +248,86 @@ impl ArmyRegistry {
 
     pub(crate) fn remove(&mut self, id: ArmyId) -> Option<Army> {
         self.armies.remove(&id)
+    }
+
+    /// Moves a validated source into a distinct, same-nation army in its province.
+    pub(crate) fn merge(&mut self, source: ArmyId, target: ArmyId) {
+        let source = self.armies.remove(&source).expect("validated source");
+        self.armies
+            .get_mut(&target)
+            .expect("validated target")
+            .units
+            .extend(source.units);
+    }
+
+    /// Splits a registered army. Invalid selections and exhausted IDs leave it intact.
+    pub(crate) fn split(
+        &mut self,
+        id: ArmyId,
+        unit_indices: &[usize],
+    ) -> Result<ArmyId, ArmySplitError> {
+        let army = self.armies.get(&id).expect("validated army");
+        let selected: BTreeSet<_> = unit_indices.iter().copied().collect();
+        if selected.is_empty()
+            || selected.len() != unit_indices.len()
+            || selected.len() >= army.units.len()
+            || selected.iter().any(|&index| index >= army.units.len())
+        {
+            return Err(ArmySplitError::InvalidUnitSelection);
+        }
+        let new_id = self
+            .create(army.nation, army.province)
+            .ok_or(ArmySplitError::IdExhausted)?;
+        let source = self.armies.get_mut(&id).expect("validated army");
+        let (moved, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut source.units)
+            .into_iter()
+            .enumerate()
+            .partition(|(index, _)| selected.contains(index));
+        source.units = kept.into_iter().map(|(_, unit)| unit).collect();
+        self.armies.get_mut(&new_id).expect("new army").units =
+            moved.into_iter().map(|(_, unit)| unit).collect();
+        Ok(new_id)
+    }
+
+    pub(crate) fn apply_upkeep_morale(
+        &mut self,
+        nation: NationId,
+        change: i32,
+        max_morale: u32,
+    ) -> Vec<DesertedUnit> {
+        let mut deserted = Vec::new();
+        for army in self
+            .armies
+            .values_mut()
+            .filter(|army| army.nation == nation)
+        {
+            let army_id = army.id;
+            army.units.retain_mut(|unit| {
+                unit.morale = (i64::from(unit.morale) + i64::from(change))
+                    .clamp(0, i64::from(max_morale)) as u32;
+                if unit.morale > 0 {
+                    return true;
+                }
+                deserted.push(DesertedUnit {
+                    army_id,
+                    unit_type: unit.unit_type.clone(),
+                    soldiers: unit.soldiers,
+                });
+                false
+            });
+        }
+        deserted
+    }
+
+    /// Discards fallen units and, on the attacking side, units that lost all morale.
+    /// Returns whether the army was removed from the registry.
+    pub(crate) fn prune_after_battle(&mut self, id: ArmyId, attacking: bool) -> bool {
+        let Some(army) = self.armies.get_mut(&id) else {
+            return false;
+        };
+        army.units
+            .retain(|unit| unit.soldiers > 0 && (!attacking || unit.morale > 0));
+        army.units.is_empty() && self.armies.remove(&id).is_some()
     }
 
     pub(crate) fn add_recruitment(&mut self, recruitment: Recruitment) {
@@ -332,6 +429,18 @@ mod tests {
         assert_ne!(first, other_province);
         assert_eq!(registry.get(first).unwrap().soldiers(), 100);
         assert_eq!(registry.of_nation(NationId(0)).count(), 2);
+    }
+
+    #[test]
+    fn a_split_with_no_available_army_id_keeps_all_units_in_order() {
+        let mut registry = ArmyRegistry::default();
+        let units = vec![unit(1, 30), unit(2, 50), unit(3, 10)];
+        let id = registry.station(NationId(0), 10, units.clone()).unwrap();
+        registry.next_id = u32::MAX;
+
+        assert_eq!(registry.split(id, &[1]), Err(ArmySplitError::IdExhausted));
+        assert_eq!(registry.get(id).unwrap().units(), units);
+        assert_eq!(registry.iter().count(), 1);
     }
 
     #[test]

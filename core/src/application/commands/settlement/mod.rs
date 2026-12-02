@@ -1,6 +1,4 @@
 //! Settlement command contract and ordered execution.
-#[cfg(test)]
-mod compatibility;
 pub mod contract;
 mod dispatch;
 pub(crate) use dispatch::CommandDispatch;

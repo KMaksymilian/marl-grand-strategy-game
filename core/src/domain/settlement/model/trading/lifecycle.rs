@@ -52,13 +52,14 @@ impl Settlement {
             })
             .collect();
         admitted.retain(|_, amount| *amount > 0);
-        self.gold_inventory.add(gold);
+        let credited = self.gold_inventory.credit(gold);
         let receipt = ReturnedCaravan {
             receiver_id: caravan.receiver_id,
             outcome: caravan.outcome,
             trades: vec![],
             cargo: admitted,
-            gold,
+            gold: credited,
+            gold_overflow: gold - u128::from(credited),
         };
         if !remaining_offers.is_empty() {
             caravan.book = TradeBook::new(0, remaining_offers);
@@ -78,7 +79,8 @@ impl Settlement {
             demands,
         );
         report.market_reserved = totals(&self.book.goods_for_sale());
-        report.market_gold_reserved = self.book.gold();
+        report.market_gold_reserved =
+            u64::try_from(self.book.gold()).expect("market reservations come from one treasury");
     }
 
     /// Releases orders already funded at acceptance, in queue order.
@@ -159,20 +161,22 @@ impl Settlement {
         report.market_unsold = totals(&self.book.goods_for_sale());
         let (goods, gold) = self.book.return_resources();
         add(&goods);
-        self.gold_inventory.add(gold);
-        report.gold_received += gold;
+        let credited = self.gold_inventory.credit(gold);
+        report.gold_received += credited;
+        report.gold_overflow += gold - u128::from(credited);
 
         let mut refunded = MaterialTotals::new();
         for mut caravan in std::mem::take(&mut self.trade.returning) {
             if caravan.outcome == CaravanOutcome::OrderCanceled {
                 let receipt = self.refund_canceled_order(caravan);
-                if receipt.cargo.is_empty() && receipt.gold == 0 {
+                if receipt.cargo.is_empty() && receipt.gold == 0 && receipt.gold_overflow == 0 {
                     continue;
                 }
                 for (resource, &amount) in &receipt.cargo {
                     *refunded.entry(resource.clone()).or_default() += amount;
                 }
                 report.gold_received += receipt.gold;
+                report.gold_overflow += receipt.gold_overflow;
                 report.caravans_returned.push(receipt);
                 continue;
             }
@@ -181,14 +185,17 @@ impl Settlement {
             }
             let (goods, gold) = caravan.book.return_resources();
             add(&goods);
-            self.gold_inventory.add(gold);
-            report.gold_received += gold;
+            let credited = self.gold_inventory.credit(gold);
+            let gold_overflow = gold - u128::from(credited);
+            report.gold_received += credited;
+            report.gold_overflow += gold_overflow;
             report.caravans_returned.push(ReturnedCaravan {
                 receiver_id: caravan.receiver_id,
                 outcome: caravan.outcome,
                 trades: caravan.trades,
                 cargo: totals(&goods),
-                gold,
+                gold: credited,
+                gold_overflow,
             });
         }
 
@@ -279,6 +286,28 @@ mod tests {
             assert_eq!(settlement.inventory().amount(material("wood")), 5);
             assert_eq!(settlement.gold(), 20);
         }
+    }
+
+    #[test]
+    fn a_caravan_return_reports_only_gold_credited_to_a_near_full_treasury() {
+        let mut settlement = Settlement::new(SettlementId(1), 50, 0, Arc::default());
+        settlement.gold_inventory.add(u64::MAX - 2);
+        settlement.receive_caravan(CaravanReturn {
+            receiver_id: SettlementId(2),
+            outcome: CaravanOutcome::NoRoute,
+            book: TradeBook::new(10, Default::default()),
+            trades: vec![],
+            observations: vec![],
+        });
+
+        let report = turn(&mut settlement);
+
+        assert_eq!(settlement.gold(), u64::MAX);
+        assert_eq!(report.trade.gold_received, 2);
+        assert_eq!(report.trade.gold_overflow, 8);
+        let returned = &report.trade.caravans_returned[0];
+        assert_eq!((returned.gold, returned.gold_overflow), (2, 8));
+        assert!(report.is_gold_balanced());
     }
 
     #[test]

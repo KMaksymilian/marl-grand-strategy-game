@@ -3,8 +3,10 @@ pub mod happiness;
 mod model;
 pub mod start;
 
+pub(crate) use model::{
+    AllocatedTurn, CaravanUsage, ConsumedTurn, PreparedTurn, ProducedTurn, offer_units,
+};
 pub use model::{
     BuildingCommandError, CaravanOrder, NeedRegistry, NeedTier, NeedsConfigError, Settlement,
     TradeCommandError, projects, turn_report,
 };
-pub(crate) use model::{CaravanUsage, PreparedTurn, ProducedTurn, offer_units};

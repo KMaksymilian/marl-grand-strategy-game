@@ -7,14 +7,15 @@
 //! its decrees change the pool, the recruitment time and the upkeep.
 use super::World;
 use super::nations::NationOperationError;
+use crate::domain::economy::rate::{RATE_SCALE, rate_millionths};
 use crate::domain::economy::{FoodClass, ResourceType};
 use crate::domain::ids::{ArmyId, NationId, SettlementId};
 use crate::domain::military::{
-    Army, ArmyRegistry, ArmyUpkeepReport, DesertedUnit, Recruitment, RecruitsJoined, Unit,
-    UnitTypeId,
+    Army, ArmyRegistry, ArmyUpkeepReport, Recruitment, RecruitsJoined, Unit, UnitTypeId,
+    army::ArmySplitError,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// A settlement's conscription pool (§10.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,17 +91,22 @@ impl World {
         let multiplier = self
             .nation_decree_effects(nation_id)
             .map_or(1.0, |effects| effects.army_upkeep_multiplier);
-        let (mut food, mut gold) = (0_u64, 0_u64);
+        let (mut food, mut gold) = (0_u128, 0_u128);
         for unit in self.armies.of_nation(nation_id).flat_map(Army::units) {
             let definition = catalog.get(&unit.unit_type);
             let per_food = definition.map_or(0, |definition| definition.food_upkeep());
             let per_gold = definition.map_or(0, |definition| definition.gold_upkeep());
-            food += u64::from(unit.soldiers) * u64::from(per_food);
-            gold += u64::from(unit.soldiers) * u64::from(per_gold);
+            food += u128::from(unit.soldiers) * u128::from(per_food);
+            gold += u128::from(unit.soldiers) * u128::from(per_gold);
         }
-        // Discipline (§7): army upkeep ×1.25, rounded up.
-        let gold = (gold as f64 * f64::from(multiplier)).ceil() as u64;
-        (food, gold)
+        // Discipline (§7): apply the normalized rate, then round up to whole gold.
+        let gold = gold
+            .saturating_mul(rate_millionths(multiplier))
+            .div_ceil(RATE_SCALE);
+        (
+            u64::try_from(food).unwrap_or(u64::MAX),
+            u64::try_from(gold).unwrap_or(u64::MAX),
+        )
     }
 }
 
@@ -271,17 +277,7 @@ impl World {
         if self.owned_army(nation_id, into)?.province() != province {
             return Err(NationOperationError::ArmiesApart { army_id, into });
         }
-        let units = self
-            .armies
-            .remove(army_id)
-            .expect("checked above")
-            .units()
-            .to_vec();
-        self.armies
-            .get_mut(into)
-            .expect("checked above")
-            .units_mut()
-            .extend(units);
+        self.armies.merge(army_id, into);
         Ok(())
     }
 
@@ -294,41 +290,15 @@ impl World {
         army_id: ArmyId,
         unit_indices: &[usize],
     ) -> Result<ArmyId, NationOperationError> {
-        let army = self.owned_army(nation_id, army_id)?;
-        let selected: BTreeSet<_> = unit_indices.iter().copied().collect();
-        if selected.is_empty()
-            || selected.len() != unit_indices.len()
-            || selected.len() >= army.units().len()
-            || selected.iter().any(|&index| index >= army.units().len())
-        {
-            return Err(NationOperationError::InvalidUnitSelection(army_id));
-        }
-        let province = army.province();
-        let new_id = self
-            .armies
-            .create(nation_id, province)
-            .ok_or(NationOperationError::ArmyIdExhausted)?;
-        let units = std::mem::take(
-            self.armies
-                .get_mut(army_id)
-                .expect("checked above")
-                .units_mut(),
-        );
-        let (moved, kept): (Vec<_>, Vec<_>) = units
-            .into_iter()
-            .enumerate()
-            .partition(|(index, _)| selected.contains(index));
-        *self
-            .armies
-            .get_mut(army_id)
-            .expect("checked above")
-            .units_mut() = kept.into_iter().map(|(_, unit)| unit).collect();
-        *self
-            .armies
-            .get_mut(new_id)
-            .expect("created above")
-            .units_mut() = moved.into_iter().map(|(_, unit)| unit).collect();
-        Ok(new_id)
+        self.owned_army(nation_id, army_id)?;
+        self.armies
+            .split(army_id, unit_indices)
+            .map_err(|error| match error {
+                ArmySplitError::InvalidUnitSelection => {
+                    NationOperationError::InvalidUnitSelection(army_id)
+                }
+                ArmySplitError::IdExhausted => NationOperationError::ArmyIdExhausted,
+            })
     }
 }
 
@@ -386,6 +356,7 @@ impl World {
                     let amount = u32::try_from(taken).expect("at most a stored u32 amount");
                     assert!(nation.withdraw_resource(food.clone(), amount));
                     report.food_paid += taken;
+                    report.food_paid_by_material.insert(food.clone(), taken);
                     if *tier2 {
                         report.tier2_food_paid += taken;
                     }
@@ -422,25 +393,9 @@ impl World {
                     * f64::from(loss_multiplier);
                 -((loss - 1e-9).ceil().max(0.0) as i32)
             };
-            let army_ids: Vec<_> = self.armies.of_nation(nation_id).map(Army::id).collect();
-            for army_id in army_ids {
-                let army = self.armies.get_mut(army_id).expect("listed above");
-                let units = std::mem::take(army.units_mut());
-                for mut unit in units {
-                    unit.morale = (i64::from(unit.morale) + i64::from(report.morale_change))
-                        .clamp(0, i64::from(rules.max_morale))
-                        as u32;
-                    if unit.morale == 0 {
-                        report.deserted.push(DesertedUnit {
-                            army_id,
-                            unit_type: unit.unit_type,
-                            soldiers: unit.soldiers,
-                        });
-                    } else {
-                        army.units_mut().push(unit);
-                    }
-                }
-            }
+            report.deserted =
+                self.armies
+                    .apply_upkeep_morale(nation_id, report.morale_change, rules.max_morale);
             reports.insert(nation_id, report);
         }
         self.armies.remove_empty();

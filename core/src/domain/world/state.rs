@@ -11,6 +11,8 @@ mod military;
 mod nations;
 mod passive_buildings;
 mod resource_sites;
+mod settlement_commands;
+mod settlement_turn;
 mod site_facts;
 mod taxation;
 mod trade;
@@ -43,6 +45,8 @@ pub enum WorldError {
     SettlementIdExhausted,
     Project(crate::domain::settlement::projects::ProjectError),
     Building(crate::domain::settlement::BuildingCommandError),
+    StorageOrder(crate::domain::economy::storage_order::StorageOrderError),
+    Trade(crate::domain::settlement::TradeCommandError),
     DuplicateSettlement(SettlementId),
     MissingSettlement(SettlementId),
     /// Importing existing structures requires spatial registration (a later stage).
@@ -126,7 +130,7 @@ pub struct World {
     completed_turn: u64,
     map: Map,
     provinces: Vec<Province>,
-    pub caravans: Vec<Caravan>,
+    caravans: Vec<Caravan>,
     territory: TerritoryManager,
     settlements: SettlementRegistry,
     province_settlements: HashMap<usize, SettlementId>,
@@ -334,25 +338,6 @@ impl World {
         &self.settlements
     }
 
-    /// Internal split borrow for coordinated phases; never exposes mutable collections publicly.
-    pub(crate) fn settlement_turn_parts<'a>(
-        &'a mut self,
-        settlement_id: SettlementId,
-        finder: &'a mut crate::domain::world::pathfinding::path_finder::PathFinder,
-    ) -> Option<(
-        &'a mut Settlement,
-        crate::domain::world::settlement_environment::MapSettlementEnvironment<'a>,
-    )> {
-        Some((
-            self.settlements.get_mut(settlement_id)?,
-            crate::domain::world::settlement_environment::MapSettlementEnvironment::new(
-                &self.map,
-                finder,
-                &mut self.territory,
-            ),
-        ))
-    }
-
     pub fn new(map: Map, provinces: Vec<Province>) -> World {
         Self::with_resource_catalog(
             map,
@@ -530,10 +515,7 @@ impl World {
         self.settlements.get(id)
     }
 
-    pub(crate) fn settlement_mut(
-        &mut self,
-        id: SettlementId,
-    ) -> Result<&mut Settlement, WorldError> {
+    fn settlement_mut(&mut self, id: SettlementId) -> Result<&mut Settlement, WorldError> {
         self.settlements
             .get_mut(id)
             .ok_or(WorldError::MissingSettlement(id))

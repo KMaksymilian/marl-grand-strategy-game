@@ -62,8 +62,7 @@ application/commands/settlement/
 ├── response.rs                Applied effects and rejection reasons
 ├── input_validation.rs        Input checks without world access
 ├── handler.rs                 Executes accepted actions and collects results
-├── dispatch.rs                Calls the corresponding domain operation
-└── compatibility.rs           Existing World entry points
+└── dispatch.rs                Calls the corresponding domain operation
 
 application/queries/
 ├── observation.rs            Serializable observation model

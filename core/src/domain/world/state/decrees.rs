@@ -1,12 +1,11 @@
 //! Decree lifecycle and effects lookup (gameplay specification §7).
 //!
-//! World owns these operations because they need the decree catalogue and both
-//! aggregates: upkeep scales with the number of owned settlements and slots
-//! follow the settlements' happiness. Every method checks first and changes
-//! nothing on an error.
+//! World supplies the catalogue, settlement count and happiness-derived slots.
+//! Nation owns the active decrees and their treasury payments.
 use super::{NationOperationError, World, WorldError};
 use crate::domain::ids::{NationId, SettlementId};
-use crate::domain::nation::decree::{DecreeEffects, DecreeId, DecreeState, DecreeUpkeepReport};
+use crate::domain::nation::DecreeOperationError;
+use crate::domain::nation::decree::{DecreeEffects, DecreeId, DecreeUpkeepReport};
 use crate::domain::nation::decree_catalog::DecreeCatalog;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -84,29 +83,17 @@ impl World {
         if self.decree_catalog.get(&decree).is_none() {
             return Err(NationOperationError::UnknownDecree(decree));
         }
-        let nation = self
-            .nation(nation_id)
-            .ok_or(NationOperationError::MissingNation(nation_id))?;
-        match nation.decrees().state(&decree) {
-            Some(DecreeState::Pending | DecreeState::Active { .. }) => {
-                return Err(NationOperationError::DecreeAlreadyEnacted(decree));
-            }
-            Some(DecreeState::Cooldown { turns_left }) => {
-                return Err(NationOperationError::DecreeOnCooldown { decree, turns_left });
-            }
-            None => {}
+        if self.nation(nation_id).is_none() {
+            return Err(NationOperationError::MissingNation(nation_id));
         }
         let slots = self.decree_slots(nation_id).expect("nation exists");
-        if nation.decrees().used_slots() >= slots {
-            return Err(NationOperationError::NoFreeDecreeSlot(slots));
-        }
         let upkeep = self
             .decree_upkeep(nation_id, &decree)
             .expect("nation and decree exist");
         self.nation_mut(nation_id)
             .expect("nation exists")
-            .decrees_mut()
-            .enact(decree);
+            .enact_decree(&decree, slots)
+            .map_err(|error| decree_error(decree, error))?;
         Ok(upkeep)
     }
 
@@ -122,25 +109,11 @@ impl World {
             return Err(NationOperationError::UnknownDecree(decree.clone()));
         }
         let rules = *self.decree_catalog.rules();
-        let nation = self
-            .nations
+        self.nations
             .get_mut(nation_id)
-            .ok_or(NationOperationError::MissingNation(nation_id))?;
-        match nation.decrees().state(decree) {
-            Some(DecreeState::Active { turns_active })
-                if turns_active < rules.minimum_active_turns =>
-            {
-                Err(NationOperationError::DecreeMinimumDuration {
-                    decree: decree.clone(),
-                    turns_left: rules.minimum_active_turns - turns_active,
-                })
-            }
-            Some(DecreeState::Active { .. }) => {
-                nation.decrees_mut().revoke(decree, rules.cooldown_turns);
-                Ok(rules.cooldown_turns)
-            }
-            _ => Err(NationOperationError::DecreeNotActive(decree.clone())),
-        }
+            .ok_or(NationOperationError::MissingNation(nation_id))?
+            .revoke_decree(decree, rules)
+            .map_err(|error| decree_error(decree.clone(), error))
     }
 
     /// Every turn, right after nation decisions: each active decree costs its
@@ -163,19 +136,29 @@ impl World {
                 // A decree with a state is always in the catalogue: the
                 // catalogue cannot be replaced while any decree has a state.
                 let upkeep = catalog.upkeep(&decree, settlements).unwrap_or(0);
-                let paid = nation.withdraw_gold(upkeep);
-                if paid {
+                if nation.pay_decree_upkeep(&decree, upkeep, catalog.rules().cooldown_turns) {
                     report.gold_paid += upkeep;
                     report.paid.push(decree);
                 } else {
-                    nation
-                        .decrees_mut()
-                        .revoke(&decree, catalog.rules().cooldown_turns);
                     report.revoked_unpaid.push(decree);
                 }
             }
             reports.insert(nation_id, report);
         }
         reports
+    }
+}
+
+fn decree_error(decree: DecreeId, error: DecreeOperationError) -> NationOperationError {
+    match error {
+        DecreeOperationError::AlreadyEnacted => NationOperationError::DecreeAlreadyEnacted(decree),
+        DecreeOperationError::OnCooldown(turns_left) => {
+            NationOperationError::DecreeOnCooldown { decree, turns_left }
+        }
+        DecreeOperationError::NoFreeSlot(slots) => NationOperationError::NoFreeDecreeSlot(slots),
+        DecreeOperationError::MinimumDuration(turns_left) => {
+            NationOperationError::DecreeMinimumDuration { decree, turns_left }
+        }
+        DecreeOperationError::NotActive => NationOperationError::DecreeNotActive(decree),
     }
 }

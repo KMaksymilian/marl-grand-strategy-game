@@ -11,13 +11,16 @@ use std::collections::{BTreeMap, HashMap};
 /// Funded offers available for bilateral trade.
 #[derive(Debug)]
 pub struct TradeBook {
-    gold: u64,
+    gold: u128,
     offers: HashMap<ResourceType, TradeOffer>,
 }
 
 impl TradeBook {
     pub fn new(gold: u64, offers: HashMap<ResourceType, TradeOffer>) -> Self {
-        TradeBook { gold, offers }
+        TradeBook {
+            gold: u128::from(gold),
+            offers,
+        }
     }
 
     /// Unfunded book; reserve its demand before trading.
@@ -25,7 +28,7 @@ impl TradeBook {
         Self::new(0, offers)
     }
 
-    pub fn gold(&self) -> u64 {
+    pub fn gold(&self) -> u128 {
         self.gold
     }
 
@@ -42,7 +45,7 @@ impl TradeBook {
     }
 
     pub fn add_gold_amount(&mut self, gold_amount: u64) {
-        self.gold += gold_amount;
+        self.gold += u128::from(gold_amount);
     }
 
     pub fn update_sell_resource_amount(&mut self, res_type: ResourceType, avaiable_units: u32) {
@@ -55,21 +58,25 @@ impl TradeBook {
 
     pub fn calculate_demand(&self) -> (HashMap<ResourceType, u32>, u64) {
         let (goods, gold) = Self::funding_demand(&self.offers);
-        (goods.into_iter().collect(), gold)
+        // The entire treasury is still a valid partial budget for a standing market.
+        (
+            goods.into_iter().collect(),
+            u64::try_from(gold).unwrap_or(u64::MAX),
+        )
     }
 
     /// Exact sell quantities and full purchase budget before checking the funding limit.
     pub(crate) fn funding_demand(
         offers: &HashMap<ResourceType, TradeOffer>,
-    ) -> (BTreeMap<ResourceType, u32>, u64) {
+    ) -> (BTreeMap<ResourceType, u32>, u128) {
         let mut goods = BTreeMap::new();
-        let mut gold = 0_u64;
+        let mut gold = 0_u128;
         for (resource, offer) in offers {
             match offer.calculate_demand() {
                 TradeDemand::ResourceType(units) => {
                     goods.insert(resource.clone(), units);
                 }
-                TradeDemand::Gold(budget) => gold = gold.saturating_add(budget),
+                TradeDemand::Gold(budget) => gold += u128::from(budget),
             }
         }
         (goods, gold)
@@ -101,9 +108,9 @@ impl TradeBook {
             .collect()
     }
 
-    pub fn return_resources(&mut self) -> (HashMap<ResourceType, u32>, u64) {
+    pub fn return_resources(&mut self) -> (HashMap<ResourceType, u32>, u128) {
         let mut returned_resources: HashMap<ResourceType, u32> = HashMap::new();
-        let returned_gold: u64 = std::mem::take(&mut self.gold);
+        let returned_gold = std::mem::take(&mut self.gold);
 
         for (resource_type, offer) in &mut self.offers {
             match offer {
@@ -124,7 +131,7 @@ impl TradeBook {
     /// Moves `gold` and the given open units into a separate book with the same prices.
     pub(crate) fn take_share(
         &mut self,
-        gold: u64,
+        gold: u128,
         units: &BTreeMap<ResourceType, u32>,
     ) -> TradeBook {
         let gold = gold.min(self.gold);
@@ -136,7 +143,7 @@ impl TradeBook {
                 Some((resource.clone(), offer.take_share(amount)))
             })
             .collect();
-        TradeBook::new(gold, offers)
+        Self { gold, offers }
     }
 
     /// Merges a book created by `take_share` back, including its trade results.

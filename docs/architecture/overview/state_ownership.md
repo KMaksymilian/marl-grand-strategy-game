@@ -51,7 +51,8 @@ classDiagram
     World "1" *-- "1" Map
     World "1" *-- "1" TerritoryManager
     World "1" *-- "0..*" Province
-    World "1" *-- "0..*" Caravan
+    World "1" *-- "1" CaravanFleet
+    CaravanFleet "1" *-- "0..*" Caravan
     SettlementRegistry "1" *-- "0..*" Settlement
     NationRegistry "1" *-- "0..*" Nation
     ArmyRegistry "1" *-- "0..*" Army

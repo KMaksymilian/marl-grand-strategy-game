@@ -1,16 +1,14 @@
 //! Caravan scenarios driven by the global turn and real settlement capitals.
-use crate::domain::ids::SettlementId;
-use crate::domain::settlement::Settlement;
-use crate::domain::settlement::turn_report::{
-    CaravanDepartureRoute, InventoryLoss, InventoryLossStage,
-};
-use crate::domain::trade::caravan::{CaravanOutcome, CaravanState};
-use crate::domain::trade::execution::{TradeExecution, TradeSide};
-use crate::domain::trade::offer::TradeOffer;
-use crate::domain::world::terrain::area::Area;
-use crate::domain::world::{Map, Point, Position, Province, World};
+use crate::ids::SettlementId;
+use crate::settlement::Settlement;
+use crate::settlement::turn_report::{CaravanDepartureRoute, InventoryLoss, InventoryLossStage};
 use crate::simulation::{Simulation, SimulationTurnReport};
 use crate::test_support::material;
+use crate::trade::caravan::{CaravanOutcome, CaravanState};
+use crate::trade::execution::{TradeExecution, TradeSide};
+use crate::trade::offer::TradeOffer;
+use crate::world::terrain::area::Area;
+use crate::world::{Map, Point, Position, Province, World};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -242,7 +240,7 @@ fn cargo_without_route_or_receiver_comes_back_next_turn() {
         .order_caravan_with_usage(
             missing,
             offers.clone(),
-            crate::domain::settlement::CaravanUsage::default(),
+            crate::settlement::CaravanUsage::default(),
         )
         .unwrap();
     let mut world = world([(sender, 0), (settlement(SECOND, 100), 5)]);

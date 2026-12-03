@@ -103,8 +103,8 @@ fn decide(simulation: &mut Simulation, actions: Vec<SettlementAction>) {
 /// The local pipeline has no nations, so it writes no taxation report. The
 /// global turn adds one; without it both reports describe the same economy.
 fn without_taxation(
-    report: &crate::domain::settlement::turn_report::TurnReport,
-) -> crate::domain::settlement::turn_report::TurnReport {
+    report: &crate::settlement::turn_report::TurnReport,
+) -> crate::settlement::turn_report::TurnReport {
     let mut report = report.clone();
     assert!(
         report.inventory.taxed.is_empty(),

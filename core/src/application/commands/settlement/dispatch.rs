@@ -1,10 +1,10 @@
 //! Maps decision values to live domain operations and their reported outcomes.
 use super::{ActionEffect, ActionError, SettlementAction, input_validation::resolve_offers};
-use crate::domain::buildings::definition::BuildingDefinition;
-use crate::domain::ids::{BuildingTypeId, ProjectId, SettlementId};
-use crate::domain::settlement::{BuildingCommandError, TradeCommandError, projects::ProjectError};
-use crate::domain::spatial::{Position, TerritoryError};
-use crate::domain::world::{World, WorldError};
+use crate::buildings::definition::BuildingDefinition;
+use crate::ids::{BuildingTypeId, ProjectId, SettlementId};
+use crate::settlement::{BuildingCommandError, TradeCommandError, projects::ProjectError};
+use crate::spatial::{Position, TerritoryError};
+use crate::world::{World, WorldError};
 use std::sync::Arc;
 
 pub(crate) struct CommandDispatch<'a> {

@@ -1,6 +1,8 @@
 # Trading and Caravans
 
-Trading runs inside `Simulation::step()`. World owns registered settlements and active caravans; each settlement owns its treasury, published market templates, funded market book and order/departure/return queues.
+Trading runs inside `Simulation::step()`. World owns the settlement registry
+and holds the fleet. Each settlement owns its treasury, published market
+templates, funded market book and order, departure and return queues.
 
 See the [implementation reference](../implementation/trading.md) for file and method
 responsibilities, and [global lifecycle](../overview/turn_lifecycle.md) for phase order.
@@ -12,7 +14,8 @@ classDiagram
     Simulation *-- World
     World *-- SettlementRegistry
     SettlementRegistry *-- Settlement
-    World *-- Caravan
+    World *-- CaravanFleet
+    CaravanFleet *-- Caravan
     Settlement *-- GoldInventory
     Settlement *-- TradeBook : funded market
     Settlement *-- TradeManager
@@ -23,7 +26,8 @@ classDiagram
     Caravan *-- TradeBook : cargo and funds
     Caravan *-- TradeExecution : journey log
     TradeBook *-- TradeOffer : one per resource
-    Caravan ..> AStar : route creation
+    Caravan *-- CaravanRoute : prepared path
+    World ..> AStar : route query
     Settlement ..> ConstructionSpace : construction capability
     Settlement ..> TravelCostSource : productivity capability
 ```
@@ -110,11 +114,9 @@ stateDiagram-v2
     Back --> [*]: World removes caravan and queues return
 ```
 
-`Caravan::from_cargo` returns the original cargo on route failure; the coordinator
-uses it to preserve committed goods/funds.
-
-Simulation routes caravans between the recorded capitals of the sender and
-receiver. An unreachable capital produces `NoRoute` and the cargo is returned.
+World prepares an A* route between the recorded capitals of the sender and
+receiver. The caravan receives its validated route and funded cargo together.
+An unreachable capital produces `NoRoute` and the cargo is returned.
 
 Movement advances up to 10 stored path indices per turn. A* terrain costs influence
 route selection, not a movement budget.

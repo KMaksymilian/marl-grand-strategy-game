@@ -1,6 +1,6 @@
 # World Generation
 
-`WorldBuilder` in `core/src/domain/world/generation/` generates a flat grid map
+`WorldBuilder` in `core/src/world/generation/` generates a flat grid map
 with terrain and provinces. It belongs to the `simulation_core::world::generation`
 module.
 

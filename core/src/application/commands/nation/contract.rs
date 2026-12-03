@@ -29,11 +29,11 @@ pub use super::response::{
     NationActionEffect, NationActionError, NationActionOutcome, NationActionResult,
     NationDecisionOutcome,
 };
-use crate::domain::economy::ResourceType;
-use crate::domain::ids::{ArmyId, NationId, SettlementId};
-use crate::domain::military::UnitTypeId;
-use crate::domain::nation::decree::DecreeId;
-use crate::domain::nation::diplomacy::Treaty;
+use crate::economy::ResourceType;
+use crate::ids::{ArmyId, NationId, SettlementId};
+use crate::military::UnitTypeId;
+use crate::nation::decree::DecreeId;
+use crate::nation::diplomacy::Treaty;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;

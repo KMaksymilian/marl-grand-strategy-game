@@ -1,5 +1,5 @@
 //! Headless global turn coordination. World remains the only settlement registry.
-use crate::domain::ids::SettlementId;
+use crate::ids::SettlementId;
 mod turn_coordinator;
 pub mod turn_report;
 
@@ -16,8 +16,8 @@ pub use crate::application::queries::nation_observation::{
     NationObservation, OwnedSettlementObservation, RelationObservation,
 };
 pub use crate::application::queries::troop_observation::TroopObservation;
-pub use crate::domain::nation::report::NationTurnReport;
-pub use crate::domain::world::OwnershipChange;
+pub use crate::nation::report::NationTurnReport;
+pub use crate::world::OwnershipChange;
 pub use turn_report::{PhaseExecution, SimulationTurnReport, TurnPhase};
 
 use std::collections::{BTreeMap, HashSet};
@@ -26,11 +26,11 @@ use std::fmt;
 use crate::application::queries::{
     observation::SettlementObservation, observe_nation, observe_settlement,
 };
-use crate::domain::ids::NationId;
-use crate::domain::settlement::turn_report::TurnReport;
-use crate::domain::settlement::{NeedRegistry, Settlement};
-use crate::domain::world::settlement_registry::SettlementRegistry;
-use crate::domain::world::{Position, World, WorldError, pathfinding::path_finder::PathFinder};
+use crate::ids::NationId;
+use crate::settlement::turn_report::TurnReport;
+use crate::settlement::{NeedRegistry, Settlement};
+use crate::world::settlement_registry::SettlementRegistry;
+use crate::world::{Position, World, WorldError, pathfinding::path_finder::PathFinder};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,14 +123,14 @@ impl Simulation {
     /// Takes a configured world. Turn zero means no global turns have completed.
     pub fn new(world: World) -> Result<Self, SimulationError> {
         let map = world.map();
-        let area = map
-            .width
-            .checked_mul(map.height)
+        let (width, height) = map.dimensions();
+        let area = width
+            .checked_mul(height)
             .ok_or(SimulationError::InvalidMap)?;
         let provinces: HashSet<_> = world
             .provinces()
             .iter()
-            .map(|province| province.id)
+            .map(|province| province.id())
             .collect();
         if area == 0
             || map.terrain.len() != area
@@ -144,7 +144,7 @@ impl Simulation {
         {
             return Err(SimulationError::InvalidMap);
         }
-        let finder = PathFinder::new(map.width, map.height);
+        let finder = PathFinder::new(width, height);
         Ok(Self {
             world,
             finder,

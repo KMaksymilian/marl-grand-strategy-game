@@ -3,10 +3,10 @@ use super::contract::{
     NationAction, NationActionEffect, NationActionError, NationActionOutcome, NationActionResult,
     NationDecision, NationDecisionOutcome,
 };
-use crate::domain::ids::NationId;
-use crate::domain::nation::diplomacy::{DiplomaticOutcome, Treaty};
-use crate::domain::nation::{Nation, decree::DecreeId};
-use crate::domain::world::{NationOperationError, World, WorldError};
+use crate::ids::NationId;
+use crate::nation::diplomacy::{DiplomaticOutcome, Treaty};
+use crate::nation::{Nation, decree::DecreeId};
+use crate::world::{NationOperationError, World, WorldError};
 use std::collections::BTreeMap;
 
 /// Policies, decrees and other nations that a decision may change once.

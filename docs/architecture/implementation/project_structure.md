@@ -14,21 +14,23 @@ file and explicitly implemented runtime method.
 ├── configuration.toml               Runtime economy thresholds
 ├── core/                            Package: simulation_core
 │   ├── src/
-│   │   ├── lib.rs                   Layer exports and compatibility paths
+│   │   ├── lib.rs                   Functional module exports
 │   │   ├── configuration.rs         Runtime TOML parsing and validation
 │   │   ├── test_support/            Isolated turn and decision tests (test builds only)
 │   │   ├── application/
 │   │   │   ├── commands/            Agent contract, validation and execution
 │   │   │   ├── queries/             Settlement observations
 │   │   │   └── simulation/          Global turns, decision queue and reports
-│   │   └── domain/
-│   │       ├── buildings/           Blueprints, instances and production
-│   │       ├── economy/             Resources, inventories, currency and allocation
-│   │       ├── settlement/          Aggregate, projects, local economy and turns
-│   │       ├── spatial/             Positions, references and construction contract
-│   │       ├── trade/               Offers, books, matching and caravans
-│   │       ├── world/               Map, registries, terrain and pathfinding
-│   │       └── ids.rs               Typed identities
+│   │   ├── buildings/               Blueprints, instances and production
+│   │   ├── economy/                 Resources, inventories, currency and allocation
+│   │   ├── intelligence/            Market information and troop sightings
+│   │   ├── military/                Armies, units and battles
+│   │   ├── nation/                  Policy, taxation and diplomacy
+│   │   ├── settlement/              Aggregate, projects, local economy and turns
+│   │   ├── spatial/                 Positions, references and construction contract
+│   │   ├── trade/                   Offers, books, matching and caravans
+│   │   ├── world/                   Map, registries, terrain and pathfinding
+│   │   └── ids.rs                   Typed identities
 │   ├── examples/headless.rs         Simulation runner without graphics
 │   └── tests/                       Public-interface integration tests
 ├── adapters/src/view/map/           Macroquad rendering and input
@@ -68,7 +70,7 @@ application/queries/
 ├── observation.rs            Serializable observation model
 └── observe_settlement.rs     Projects an observation from the world
 
-domain/settlement/
+settlement/
 ├── mod.rs                     Public domain exports
 ├── model.rs                   Settlement state, constructor and accessors
 └── model/
@@ -78,7 +80,7 @@ domain/settlement/
     ├── trading/               Market reservations, caravan funding and returns
     └── turn/                  Local turn phases and accounting reports
 
-domain/buildings/
+buildings/
 ├── building.rs                Runtime instance, settings and views
 ├── building/production.rs     Demand, grants and recipe execution
 ├── definition.rs              Blueprint data and validation
@@ -120,19 +122,20 @@ needed to call these operations. Managers remain private implementation details.
 
 ## Settlement directory boundaries
 
-`domain/settlement/model.rs` defines the aggregate. Its child modules group
+`settlement/model.rs` defines the aggregate. Its child modules group
 local mutation commands, local economy managers, projects, trading state and turn processing.
 They implement operations on the same aggregate, without adding API wrapper objects.
 
-`domain/settlement/model/economy` owns local collections and their turn participation.
-`core/src/domain/economy` owns reusable resource/inventory primitives and allocation
+`settlement/model/economy` owns local collections and their turn participation.
+`core/src/economy` owns reusable resource/inventory primitives and allocation
 algorithms. `BuildingManager` stays local because it manages this settlement's
 instances and their turn work; building definitions, instances and productivity
-policies remain in `core/src/domain/buildings`. Projects also stay local: payment,
+policies remain in `core/src/buildings`. Projects also stay local: payment,
 upgrade targets and completion effects belong to the settlement lifecycle.
 
 World-wide settlement storage is in `world/settlement_registry.rs`, coordinates
 and construction contracts in `spatial`, and shared costs in `economy/cost.rs`.
+Import the shared cost as `economy::ProjectCost`.
 The obsolete `settlement/stat.rs` forwarding module is removed; use
 `buildings::effects::StatType` directly.
 
@@ -154,18 +157,18 @@ building. See [position ownership](../systems/buildings.md#position-and-spatial-
 `SettlementRegistry` is implemented under `world/settlement_registry.rs` and
 owned by `World`; see [registry responsibility](../systems/settlement_registry.md).
 
-`World` (implemented in `world/state.rs`) owns caravans, but `Caravan` no longer depends on `World`.
-Construction accepts a map, search buffer, explicit start/end points, participant
-IDs and a `TradeBook`. Callers resolve coordinates; the caravan does not look up
-province indices. `Caravan::new` returns `None` for missing routes; coordinated dispatch uses
-`from_cargo`, which returns the original funded cargo on failure. See the
+`World` holds a `CaravanFleet` from the trade module and supplies it with
+caravans built from funded cargo and prepared routes. `World::path_between`
+queries the map using explicit departure and destination points. The dispatch
+phase returns the funded cargo to the sender when routing fails. See the
 [trade implementation reference](trading.md).
 
 `World` also owns settlements and one global occupancy registry. Each registered
 settlement belongs to exactly one province; provinces may be empty. World entry
 points validate membership and pass construction/cost capabilities to `Settlement`, which owns the
 project lifecycle without importing the map. See [dependency boundaries](../overview/settlement_boundaries.md). See [territory](../systems/territory.md) for placement, cancellation and
-`World::inspect_tile`. The executable does not yet expose a tile inspection panel.
+`World::inspect_tile`. The graphical adapter uses this query to display coastal
+and deposit information.
 
 `configuration.rs` parses runtime economy TOML. `world/generation/config.rs`
 contains generation parameters and defaults; it remains a separate concern.
@@ -175,6 +178,7 @@ contains generation parameters and defaults; it remains a separate concern.
 | Previous | Current |
 | --- | --- |
 | Package `core` | Package/import name `simulation_core`, still at `core/` |
+| `simulation_core::domain::<module>` | `simulation_core::<module>` |
 | `core::domain::settlement::Settlement` | `simulation_core::settlement::Settlement` |
 | `core::domain::buildings::Building` | `simulation_core::buildings::Building` |
 | `core::domain::buildings::Position` | `simulation_core::world::Position` |

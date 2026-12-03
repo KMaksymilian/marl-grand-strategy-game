@@ -1,9 +1,9 @@
 use crate::test_support::material;
 use simulation_core::buildings::definition::BuildingDefinition;
-use simulation_core::domain::intelligence::{Information, MarketOffer, MarketOfferSide};
 use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::ProjectId;
 use simulation_core::ids::SettlementId;
+use simulation_core::intelligence::{Information, MarketOffer, MarketOfferSide};
 use simulation_core::settlement::observation::SettlementObservation;
 use simulation_core::settlement::{Settlement, projects::ProjectCost};
 use simulation_core::simulation::{Simulation, SimulationError};

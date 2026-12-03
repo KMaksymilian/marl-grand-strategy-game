@@ -18,10 +18,10 @@
 pub use super::response::{
     ActionEffect, ActionError, ActionOutcome, ActionResult, DecisionOutcome, RejectedAction,
 };
-use crate::domain::economy::ResourceType;
-use crate::domain::ids::{BuildingId, BuildingTypeId, ProjectId, SettlementId};
-use crate::domain::spatial::Position;
-use crate::domain::trade::offer::TradeOffer;
+use crate::economy::ResourceType;
+use crate::ids::{BuildingId, BuildingTypeId, ProjectId, SettlementId};
+use crate::spatial::Position;
+use crate::trade::offer::TradeOffer;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -199,7 +199,7 @@ impl std::error::Error for DecisionParseError {
 mod tests {
     use super::*;
     fn material(id: &str) -> ResourceType {
-        crate::domain::economy::ResourceCatalog::standard()
+        crate::economy::ResourceCatalog::standard()
             .resolve(id)
             .expect("fixture material exists")
     }

@@ -16,21 +16,21 @@ are data for the systems that apply them. Diplomacy follows `diplomacy.toml`
 
 | Part | Source |
 | --- | --- |
-| `Nation` (treasury, stock, tax rate, capital) | [domain/nation/mod.rs](../../../core/src/domain/nation/mod.rs) |
-| `NationRegistry` (nations and ownership) | [domain/nation/registry.rs](../../../core/src/domain/nation/registry.rs) |
-| `NationTurnReport` | [domain/nation/report.rs](../../../core/src/domain/nation/report.rs) |
-| `Ownership` (owner, conquest turns, under attack) | [domain/nation/registry.rs](../../../core/src/domain/nation/registry.rs) |
-| `tax_amount`, `TaxStatus`, tax reports | [domain/nation/taxation.rs](../../../core/src/domain/nation/taxation.rs) |
-| Tax collection | [domain/world/state/taxation.rs](../../../core/src/domain/world/state/taxation.rs) |
-| Ownership changes, capital succession, extinction, subsidies | [domain/world/state/nations.rs](../../../core/src/domain/world/state/nations.rs) |
+| `Nation` (treasury, stock, tax rate, capital) | [nation/mod.rs](../../../core/src/nation/mod.rs) |
+| `NationRegistry` (nations and ownership) | [nation/registry.rs](../../../core/src/nation/registry.rs) |
+| `NationTurnReport` | [nation/report.rs](../../../core/src/nation/report.rs) |
+| `Ownership` (owner, conquest turns, under attack) | [nation/registry.rs](../../../core/src/nation/registry.rs) |
+| `tax_amount`, `TaxStatus`, tax reports | [nation/taxation.rs](../../../core/src/nation/taxation.rs) |
+| Tax collection | [world/state/taxation.rs](../../../core/src/world/state/taxation.rs) |
+| Ownership changes, capital succession, extinction, subsidies | [world/state/nations.rs](../../../core/src/world/state/nations.rs) |
 | Decision contract and results | [application/commands/nation/contract.rs](../../../core/src/application/commands/nation/contract.rs), [response.rs](../../../core/src/application/commands/nation/response.rs) |
 | Validation and execution | [handler.rs](../../../core/src/application/commands/nation/handler.rs) |
 | Observation | [queries/nation_observation.rs](../../../core/src/application/queries/nation_observation.rs), [queries/observe_nation.rs](../../../core/src/application/queries/observe_nation.rs) |
-| `DecreeId`, `DecreeEffects`, `DecreeState`, `DecreeBook` | [domain/nation/decree.rs](../../../core/src/domain/nation/decree.rs) |
-| `DecreeCatalog`, `DecreeRules` (loaded from [decrees.toml](../../../decrees.toml)) | [domain/nation/decree_catalog.rs](../../../core/src/domain/nation/decree_catalog.rs) |
-| Decree operations in World | [domain/world/state/decrees.rs](../../../core/src/domain/world/state/decrees.rs) |
-| `Relation`, `Treaty`, `Diplomacy`, `DiplomacyRules` (loaded from [diplomacy.toml](../../../diplomacy.toml)), events and errors | [domain/nation/diplomacy.rs](../../../core/src/domain/nation/diplomacy.rs) |
-| Relation lookups, trade block, diplomatic actions in World | [domain/world/state/diplomacy.rs](../../../core/src/domain/world/state/diplomacy.rs) |
+| `DecreeId`, `DecreeEffects`, `DecreeState`, `DecreeBook` | [nation/decree.rs](../../../core/src/nation/decree.rs) |
+| `DecreeCatalog`, `DecreeRules` (loaded from [decrees.toml](../../../decrees.toml)) | [nation/decree_catalog.rs](../../../core/src/nation/decree_catalog.rs) |
+| Decree operations in World | [world/state/decrees.rs](../../../core/src/world/state/decrees.rs) |
+| `Relation`, `Treaty`, `Diplomacy`, `DiplomacyRules` (loaded from [diplomacy.toml](../../../diplomacy.toml)), events and errors | [nation/diplomacy.rs](../../../core/src/nation/diplomacy.rs) |
+| Relation lookups, trade block, diplomatic actions in World | [world/state/diplomacy.rs](../../../core/src/world/state/diplomacy.rs) |
 | Tests | [nation_tests.rs](../../../core/tests/nation_tests.rs), [taxation_tests.rs](../../../core/tests/taxation_tests.rs), [decree_tests.rs](../../../core/tests/decree_tests.rs), [diplomacy_tests.rs](../../../core/tests/diplomacy_tests.rs) |
 
 ## Ownership
@@ -103,9 +103,9 @@ state from the nation layer each turn.
 
 | What | Where | Rule from the specification |
 | --- | --- | --- |
-| Tax factor of happiness | `Nation::tax_rate` ([nation/mod.rs](../../../core/src/domain/nation/mod.rs)) | `10 − rate × 100` points in every settlement of the nation |
-| Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/domain/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
-| Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/domain/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
+| Tax factor of happiness | `Nation::tax_rate` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | `10 − rate × 100` points in every settlement of the nation |
+| Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
+| Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
 | War weariness | `Nation::war_weariness` | Subtract the national value from each settlement's score |
 | Gold income | Settlement economic updates | Credit income from opening population and the turn's happiness snapshot |
 

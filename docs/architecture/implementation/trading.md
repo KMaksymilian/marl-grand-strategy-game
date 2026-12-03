@@ -8,26 +8,26 @@ Child modules add methods to their owning types rather than extra service object
 
 | File | Types, methods and responsibility |
 | --- | --- |
-| [domain/trade/mod.rs](../../../core/src/domain/trade/mod.rs) | Exports allocation, book, caravan, execution, network and offer modules. |
-| [domain/trade/offer.rs](../../../core/src/domain/trade/offer.rs) | `TradeOffer`, `BuyTradeOffer`, `SellTradeOffer`, `TradeDemand`. `buy`/`sell` construct offers; `remaining_units` reads open quantity; `calculate_demand` requests stock or gold. `without_progress` strips earlier purchases from templates; `take_share`/`absorb` split/merge offers. Buy/sell accessors track stock and purchases. Buy gold demand uses saturating multiplication. |
-| [domain/trade/book.rs](../../../core/src/domain/trade/book.rs) | `TradeBook` owns reserved funds and offers. `new`/`with_offers`/`default` construct it; `replace_offers` installs templates; `calculate_demand` sums reservations; `update_sell_resource_amount` and `add_gold_amount` apply funding. `gold`, `offers`, `goods_for_sale`, `bought_goods` expose state; `return_resources` drains materials and funds. |
-| [domain/trade/book/matching.rs](../../../core/src/domain/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
-| [domain/trade/book/market.rs](../../../core/src/domain/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
-| [domain/trade/execution.rs](../../../core/src/domain/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
-| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
+| [trade/mod.rs](../../../core/src/trade/mod.rs) | Exports allocation, book, caravan, execution, network and offer modules. |
+| [trade/offer.rs](../../../core/src/trade/offer.rs) | `TradeOffer`, `BuyTradeOffer`, `SellTradeOffer`, `TradeDemand`. `buy`/`sell` construct offers; `remaining_units` reads open quantity; `calculate_demand` requests stock or gold. `without_progress` strips earlier purchases from templates; `take_share`/`absorb` split/merge offers. Buy/sell accessors track stock and purchases. Buy gold demand uses saturating multiplication. |
+| [trade/book.rs](../../../core/src/trade/book.rs) | `TradeBook` owns reserved funds and offers. `new`/`with_offers`/`default` construct it; `replace_offers` installs templates; `calculate_demand` sums reservations; `update_sell_resource_amount` and `add_gold_amount` apply funding. `gold`, `offers`, `goods_for_sale`, `bought_goods` expose state; `return_resources` drains materials and funds. |
+| [trade/book/matching.rs](../../../core/src/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
+| [trade/book/market.rs](../../../core/src/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
+| [trade/execution.rs](../../../core/src/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
+| [trade/allocation.rs](../../../core/src/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
 
 ## Settlement state and lifecycle
 
 | File | Types, methods and responsibility |
 | --- | --- |
-| [domain/settlement/model.rs](../../../core/src/domain/settlement/model.rs) | Owns treasury, funded market book and private `TradeManager`; exports `CaravanOrder` and `TradeCommandError`. |
-| [domain/settlement/model/commands/trade.rs](../../../core/src/domain/settlement/model/commands/trade.rs) | Public commands/views on Settlement, listed below. |
-| [domain/settlement/model/trading/mod.rs](../../../core/src/domain/settlement/model/trading/mod.rs) | `CaravanOrder`: receiver ID and offers. Private `TradeManager`: templates, pending orders, funded departures and pending returns. |
-| [domain/settlement/model/trading/lifecycle.rs](../../../core/src/domain/settlement/model/trading/lifecycle.rs) | Funds the market during preparation, matches visitors, collects returns, and realizes reserved orders in FIFO order at the end of the local turn. |
-| [domain/settlement/model/turn/mod.rs](../../../core/src/domain/settlement/model/turn/mod.rs) | The opening material snapshot includes caravan reservations already held at decision time. The closing snapshot follows normal storage admission. The report accounts for outgoing reservations and returned materials. |
-| [domain/settlement/model/turn/report.rs](../../../core/src/domain/settlement/model/turn/report.rs) | `TurnReport.trade`, `TradeTurnReport`, `MarketTrade`, `DispatchedCaravan`, `ReturnedCaravan`. `TradeTurnReport::reserved` totals outgoing market/departure materials. `InventoryTurnReport::is_balanced` accounts for reservations/receipts. Report records do not own runtime cargo. |
-| [domain/settlement/model/economy/inventory.rs](../../../core/src/domain/settlement/model/economy/inventory.rs) | `process_production_results` admits internal returns and produced/trade goods in storage order. `commit_pending_production` transfers buffered materials; both report rejected quantities. |
-| [domain/economy/gold_inventory.rs](../../../core/src/domain/economy/gold_inventory.rs) | Currency counter: `amount`, `add`, `consume`, `consume_available`; no warehouse capacity. |
+| [settlement/model.rs](../../../core/src/settlement/model.rs) | Owns treasury, funded market book and private `TradeManager`; exports `CaravanOrder` and `TradeCommandError`. |
+| [settlement/model/commands/trade.rs](../../../core/src/settlement/model/commands/trade.rs) | Public commands/views on Settlement, listed below. |
+| [settlement/model/trading/mod.rs](../../../core/src/settlement/model/trading/mod.rs) | `CaravanOrder`: receiver ID and offers. Private `TradeManager`: templates, pending orders, funded departures and pending returns. |
+| [settlement/model/trading/lifecycle.rs](../../../core/src/settlement/model/trading/lifecycle.rs) | Funds the market during preparation, matches visitors, collects returns, and realizes reserved orders in FIFO order at the end of the local turn. |
+| [settlement/model/turn/mod.rs](../../../core/src/settlement/model/turn/mod.rs) | The opening material snapshot includes caravan reservations already held at decision time. The closing snapshot follows normal storage admission. The report accounts for outgoing reservations and returned materials. |
+| [settlement/model/turn/report.rs](../../../core/src/settlement/model/turn/report.rs) | `TurnReport.trade`, `TradeTurnReport`, `MarketTrade`, `DispatchedCaravan`, `ReturnedCaravan`. `TradeTurnReport::reserved` totals outgoing market/departure materials. `InventoryTurnReport::is_balanced` accounts for reservations/receipts. Report records do not own runtime cargo. |
+| [settlement/model/economy/inventory.rs](../../../core/src/settlement/model/economy/inventory.rs) | `process_production_results` admits internal returns and produced/trade goods in storage order. `commit_pending_production` transfers buffered materials; both report rejected quantities. |
+| [economy/gold_inventory.rs](../../../core/src/economy/gold_inventory.rs) | Currency counter: `amount`, `add`, `consume`, `consume_available`; no warehouse capacity. |
 
 ### Public commands and views
 
@@ -50,15 +50,15 @@ defined in the [decision contract](settlement_decisions.md); the application han
 
 | File | Types, methods and responsibility |
 | --- | --- |
-| [domain/trade/caravan.rs](../../../core/src/domain/trade/caravan.rs) | `CaravanCargo` owns a funded book before routing; `CaravanReturn` owns its returned book/outcome/log. `Caravan::from_cargo` returns cargo on route failure; `new` returns `Option` without recovering its book. `travel` dispatches outbound/return movement; `finish_trading` mirrors executions and starts return; `abort_trading` marks a missing receiver; `into_return` extracts results. `state`, `position`, `book`, `trades` expose views; public `trade` handles one book outside shared matching. |
-| [domain/world/state.rs](../../../core/src/domain/world/state.rs) | Owns caravans and settlement/province registries. `caravan_travel` advances movement; internal `settlement_ids` supplies registry order and `settlement_mut` resolves persistent instances. |
-| [domain/world/state/trade.rs](../../../core/src/domain/world/state/trade.rs) | `begin_trade_turn` moves/removes caravans, queues returns and turns back missing receivers. `prepare_settlement_turn` supplies sender-sorted arrivals and a map adapter. `capital_trade_locations` reads the registered capital positions. `finish_trade_turn` routes each funded cargo and reports its result together with that cargo. |
-| [domain/world/state/construction.rs](../../../core/src/domain/world/state/construction.rs) | `validate_settlement_turn` checks project membership before mutation. |
-| [domain/world/settlement_environment.rs](../../../core/src/domain/world/settlement_environment.rs) | Temporary construction/productivity adapters; Settlement does not receive Map/PathFinder/TerritoryManager directly. |
+| [trade/caravan.rs](../../../core/src/trade/caravan.rs) | `CaravanRoute::from_points` checks endpoints and adjacent steps. `Caravan::from_cargo_route` combines a prepared route and funded cargo. `CaravanFleet` owns the ordered collection, advances movement and extracts completed returns. `CaravanReturn` holds the returned book, outcome and log. Direct callers can pass an explicit route to `Caravan::from_route` or use `Caravan::new` and `Caravan::from_cargo` with a map and pathfinder. |
+| [world/state.rs](../../../core/src/world/state.rs) | Holds the fleet and settlement/province registries. `path_between` reads the map and returns an A* path. |
+| [world/state/trade.rs](../../../core/src/world/state/trade.rs) | `begin_trade_turn` moves/removes caravans, queues returns and turns back missing receivers. `prepare_settlement_turn` supplies sender-sorted arrivals and a map adapter. `capital_trade_locations` reads the registered capital positions. `finish_trade_turn` prepares each route before creating a caravan and reports the result together with its cargo. |
+| [world/state/construction.rs](../../../core/src/world/state/construction.rs) | `validate_settlement_turn` checks project membership before mutation. |
+| [world/settlement_environment.rs](../../../core/src/world/settlement_environment.rs) | Temporary construction/productivity adapters; Settlement does not receive Map/PathFinder/TerritoryManager directly. |
 | [application/simulation/turn_coordinator.rs](../../../core/src/application/simulation/turn_coordinator.rs) | `step` preflights all settlements, applies decisions, starts transport, runs global phases, routes departures and increments time. |
 | [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Caravan lifecycle scenarios using the global coordinator and settlement capitals. |
-| [domain/world/pathfinding/a_star.rs](../../../core/src/domain/world/pathfinding/a_star.rs) | `AStar::a_star` returns point paths; terrain costs affect route choice. |
-| [domain/world/pathfinding/path_finder.rs](../../../core/src/domain/world/pathfinding/path_finder.rs) | Reusable search buffers owned/supplied by the coordinator. |
+| [world/pathfinding/a_star.rs](../../../core/src/world/pathfinding/a_star.rs) | `AStar::a_star` returns point paths; terrain costs affect route choice. |
+| [world/pathfinding/path_finder.rs](../../../core/src/world/pathfinding/path_finder.rs) | Reusable search buffers owned/supplied by the coordinator. |
 
 This integration preserves existing matching, movement and temporary endpoint
 selection. Use exactly one whole-world runner for an intended turn.

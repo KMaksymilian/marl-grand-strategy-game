@@ -7,11 +7,11 @@ use super::{
 };
 use crate::application::commands::nation::handler::handle_nation_decision;
 use crate::application::commands::settlement::{CommandDispatch, handler::handle_decision};
-use crate::domain::ids::{NationId, SettlementId};
-use crate::domain::military::MilitaryTurnReport;
-use crate::domain::nation::report::NationTurnReport;
-use crate::domain::nation::taxation::{MaterialTotals, NationTaxReport};
-use crate::domain::world::{World, pathfinding::path_finder::PathFinder};
+use crate::ids::{NationId, SettlementId};
+use crate::military::MilitaryTurnReport;
+use crate::nation::report::NationTurnReport;
+use crate::nation::taxation::{MaterialTotals, NationTaxReport};
+use crate::world::{World, pathfinding::path_finder::PathFinder};
 
 /// Completes each phase for every settlement in ascending ID order.
 /// Preflight errors preserve the world and the decision queue.
@@ -232,7 +232,7 @@ fn add_totals(totals: &mut MaterialTotals, added: &MaterialTotals) {
 mod tests {
     use super::super::Simulation;
     use super::*;
-    use crate::domain::world::{Map, Province, World, terrain::area::Area};
+    use crate::world::{Map, Province, World, terrain::area::Area};
 
     #[test]
     fn all_settlements_are_validated_before_decisions_or_economic_mutations() {
@@ -240,10 +240,10 @@ mod tests {
         use crate::application::turn_contract::{
             TURN_CONTRACT_VERSION, TurnContractError, TurnRequestV1, step,
         };
-        use crate::domain::buildings::definition::BuildingDefinition;
-        use crate::domain::ids::ProjectId;
-        use crate::domain::settlement::{Settlement, projects::ProjectCost};
-        use crate::domain::world::{Position, WorldError};
+        use crate::buildings::definition::BuildingDefinition;
+        use crate::ids::ProjectId;
+        use crate::settlement::{Settlement, projects::ProjectCost};
+        use crate::world::{Position, WorldError};
         use std::collections::HashMap;
         use std::sync::Arc;
 
@@ -358,7 +358,7 @@ mod tests {
         simulation
             .add_settlement(
                 0,
-                crate::domain::settlement::Settlement::new(
+                crate::settlement::Settlement::new(
                     SettlementId(1),
                     100,
                     0,
@@ -370,7 +370,7 @@ mod tests {
             .queue_decision(super::super::SettlementDecision::new(
                 SettlementId(1),
                 vec![super::super::SettlementAction::CancelProject {
-                    project_id: crate::domain::ids::ProjectId(7),
+                    project_id: crate::ids::ProjectId(7),
                 }],
             ))
             .unwrap();

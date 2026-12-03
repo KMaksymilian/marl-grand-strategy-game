@@ -5,10 +5,10 @@
 //! recipient's own armies and its allies' are left out (by the relations of
 //! now): only foreign troops are news. An entry with no troops is an observed
 //! absence; a province without an entry was never observed.
-use crate::domain::ids::NationId;
-use crate::domain::intelligence::{Information, InformationSnapshot, TroopSighting, TroopSource};
-use crate::domain::nation::diplomacy::Relation;
-use crate::domain::world::World;
+use crate::ids::NationId;
+use crate::intelligence::{Information, InformationSnapshot, TroopSighting, TroopSource};
+use crate::nation::diplomacy::Relation;
+use crate::world::World;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

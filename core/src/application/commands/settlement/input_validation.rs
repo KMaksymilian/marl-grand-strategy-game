@@ -1,9 +1,9 @@
 //! Checks submitted data without accessing simulation state.
 use super::dispatch::trade_error;
 use super::{ActionError, OfferSpec, SettlementAction};
-use crate::domain::economy::ResourceType;
-use crate::domain::settlement::TradeCommandError;
-use crate::domain::trade::offer::TradeOffer;
+use crate::economy::ResourceType;
+use crate::settlement::TradeCommandError;
+use crate::trade::offer::TradeOffer;
 use std::collections::{HashMap, hash_map::Entry};
 
 /// Validates constraints decidable from the command's fields alone.

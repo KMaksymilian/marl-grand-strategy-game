@@ -10,18 +10,18 @@ use crate::application::queries::observation::{
 };
 use crate::application::queries::observation::{KnownMarketObservation, KnownMarketOffer};
 use crate::application::queries::troop_observation::troop_observations;
-use crate::domain::buildings::Building;
-use crate::domain::buildings::definition::BuildingBehavior;
-use crate::domain::economy::{ResourceInventory, ResourceType};
-use crate::domain::ids::{BuildingTypeId, SettlementId};
-use crate::domain::intelligence::{Information, InformationSnapshot, MarketOfferSide};
-use crate::domain::nation::diplomacy::Relation;
-use crate::domain::settlement::Settlement;
-use crate::domain::settlement::projects::ProjectResult;
-use crate::domain::settlement::turn_report::TurnReport;
-use crate::domain::spatial::TileOccupancy;
-use crate::domain::trade::offer::TradeOffer;
-use crate::domain::world::{World, WorldError};
+use crate::buildings::Building;
+use crate::buildings::definition::BuildingBehavior;
+use crate::economy::{ResourceInventory, ResourceType};
+use crate::ids::{BuildingTypeId, SettlementId};
+use crate::intelligence::{Information, InformationSnapshot, MarketOfferSide};
+use crate::nation::diplomacy::Relation;
+use crate::settlement::Settlement;
+use crate::settlement::projects::ProjectResult;
+use crate::settlement::turn_report::TurnReport;
+use crate::spatial::TileOccupancy;
+use crate::trade::offer::TradeOffer;
+use crate::world::{World, WorldError};
 
 pub(crate) fn observe_settlement(
     world: &World,

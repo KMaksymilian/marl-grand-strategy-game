@@ -10,16 +10,16 @@ sieges, battles, retreats, conquest and troop visibility are implemented.
 
 | Part | Source |
 | --- | --- |
-| `UnitCatalog`, `UnitDefinition`, `MilitaryRules`, `UnitTypeId` | [domain/military/unit_catalog.rs](../../../core/src/domain/military/unit_catalog.rs) |
-| `ProvinceGraph` | [domain/world/province_graph.rs](../../../core/src/domain/world/province_graph.rs) |
+| `UnitCatalog`, `UnitDefinition`, `MilitaryRules`, `UnitTypeId` | [military/unit_catalog.rs](../../../core/src/military/unit_catalog.rs) |
+| `ProvinceGraph` | [world/province_graph.rs](../../../core/src/world/province_graph.rs) |
 | Content | [units.toml](../../../units.toml) |
-| `Unit`, `Army`, `Recruitment`, `ArmyRegistry` | [domain/military/army.rs](../../../core/src/domain/military/army.rs) |
-| `MilitaryTurnReport`, `ArmyUpkeepReport` | [domain/military/report.rs](../../../core/src/domain/military/report.rs) |
-| Recruitment, grouping, upkeep in World; `Conscription` | [domain/world/state/military.rs](../../../core/src/domain/world/state/military.rs) |
-| Battle arithmetic (strength, advantage, walls, losses) | [domain/military/battle.rs](../../../core/src/domain/military/battle.rs) |
-| Access, marches, battles, conquest, sieges, garrisons in World | [domain/world/state/war.rs](../../../core/src/domain/world/state/war.rs) |
-| `TroopSighting`, `TroopSource`, `Information::TroopPresence` | [domain/intelligence/troops.rs](../../../core/src/domain/intelligence/troops.rs) |
-| Troop observations of a turn in World | [domain/world/state/intelligence.rs](../../../core/src/domain/world/state/intelligence.rs) |
+| `Unit`, `Army`, `Recruitment`, `ArmyRegistry` | [military/army.rs](../../../core/src/military/army.rs) |
+| `MilitaryTurnReport`, `ArmyUpkeepReport` | [military/report.rs](../../../core/src/military/report.rs) |
+| Recruitment, grouping, upkeep in World; `Conscription` | [world/state/military.rs](../../../core/src/world/state/military.rs) |
+| Battle arithmetic (strength, advantage, walls, losses) | [military/battle.rs](../../../core/src/military/battle.rs) |
+| Access, marches, battles, conquest, sieges, garrisons in World | [world/state/war.rs](../../../core/src/world/state/war.rs) |
+| `TroopSighting`, `TroopSource`, `Information::TroopPresence` | [intelligence/troops.rs](../../../core/src/intelligence/troops.rs) |
+| Troop observations of a turn in World | [world/state/intelligence.rs](../../../core/src/world/state/intelligence.rs) |
 | `TroopObservation` and the reader's filter | [application/queries/troop_observation.rs](../../../core/src/application/queries/troop_observation.rs) |
 | Tests | [unit_catalog_tests.rs](../../../core/tests/unit_catalog_tests.rs), [army_tests.rs](../../../core/tests/army_tests.rs), [war_tests.rs](../../../core/tests/war_tests.rs), [troop_observation_tests.rs](../../../core/tests/troop_observation_tests.rs) |
 

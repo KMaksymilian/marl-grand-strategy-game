@@ -1,6 +1,6 @@
 use crate::buildings::passive::TradeLimitBonuses;
 use crate::buildings::productivity::{InvalidTravelCosts, TravelCostEfficiencyPolicy};
-use crate::domain::economy::material_units_from_display;
+use crate::economy::material_units_from_display;
 use serde::Deserialize;
 use std::fmt;
 use std::path::Path;

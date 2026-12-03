@@ -3,12 +3,12 @@
 //! see the owner of each trade partner.
 use super::observation::ResourceAmounts;
 use super::troop_observation::TroopObservation;
-use crate::domain::ids::{ArmyId, NationId, SettlementId};
-use crate::domain::military::{Recruitment, Unit};
-use crate::domain::nation::decree::{DecreeEffects, DecreeId, DecreeState};
-use crate::domain::nation::diplomacy::{Proposal, Relation};
-use crate::domain::nation::report::NationTurnReport;
-use crate::domain::world::Conscription;
+use crate::ids::{ArmyId, NationId, SettlementId};
+use crate::military::{Recruitment, Unit};
+use crate::nation::decree::{DecreeEffects, DecreeId, DecreeState};
+use crate::nation::diplomacy::{Proposal, Relation};
+use crate::nation::report::NationTurnReport;
+use crate::world::Conscription;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

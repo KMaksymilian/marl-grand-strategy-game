@@ -124,4 +124,4 @@ Tests use private helpers to execute settlement phases in isolation.
 
 API details: [simulation commands](../implementation/simulation_commands.md).
 Code: [global pipeline](../../../core/src/application/simulation/turn_coordinator.rs),
-[shared local phases](../../../core/src/domain/settlement/model/turn/mod.rs).
+[shared local phases](../../../core/src/settlement/model/turn/mod.rs).

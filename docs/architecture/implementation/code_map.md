@@ -71,7 +71,7 @@ Defines `TurnPhase`, `PhaseExecution` and `SimulationTurnReport`; no explicit me
 
 ## Buildings
 
-### [core/src/domain/buildings/building.rs](../../../core/src/domain/buildings/building.rs)
+### [core/src/buildings/building.rs](../../../core/src/buildings/building.rs)
 
 Runtime `Building`, `LoadError` and
 `ProductionResult`. Types are re-exported from `simulation_core::buildings`. This file owns
@@ -88,7 +88,7 @@ state, lifecycle, settings and read-only views; recipe processing is a child mod
 | `set_location_productivity` | Internally replace the exact cached multiplier. |
 | `upgrade` | Replace the validated shared definition while retaining instance state and clamping workers; returns (). |
 
-### [core/src/domain/buildings/building/production.rs](../../../core/src/domain/buildings/building/production.rs)
+### [core/src/buildings/building/production.rs](../../../core/src/buildings/building/production.rs)
 
 Additional methods on the same `Building` type, grouped around the production cycle.
 
@@ -98,7 +98,7 @@ Additional methods on the same `Building` type, grouped around the production cy
 | `produce_from_grants` | Apply actual staffing, site efficiency and production modifiers. Return products and unused grants. |
 | `execute_production` | Apply worker/material bottlenecks and exact output scaling. |
 
-### [core/src/domain/buildings/definition.rs](../../../core/src/domain/buildings/definition.rs)
+### [core/src/buildings/definition.rs](../../../core/src/buildings/definition.rs)
 
 Contains `BuildingDefinition`, composed `BuildingBehavior` variants and
 `DefinitionError`. `BuildingDefinition::new()` calls private `validate()` to check
@@ -107,13 +107,13 @@ recipe sums, forbid labour in material recipes, validate stat arithmetic and lim
 `id`, `name`, `tier`, `max_workers`, `behaviors` and `construction_cost` expose
 read-only views; fields are private. Construction returns Result.
 
-### [core/src/domain/buildings/catalog.rs](../../../core/src/domain/buildings/catalog.rs)
+### [core/src/buildings/catalog.rs](../../../core/src/buildings/catalog.rs)
 
 `BuildingCatalog` stores blueprints as shared `Arc<BuildingDefinition>` values.
 `register()` inserts/replaces an already validated definition by string ID and returns ();
 `get_blueprint()` clones its shared reference or returns `None`.
 
-### [core/src/domain/buildings/productivity.rs](../../../core/src/domain/buildings/productivity.rs)
+### [core/src/buildings/productivity.rs](../../../core/src/buildings/productivity.rs)
 
 | Type / method | Purpose |
 | --- | --- |
@@ -134,7 +134,7 @@ read-only views; fields are private. Construction returns Result.
 ## Settlement
 
 
-### [core/src/domain/settlement/model.rs](../../../core/src/domain/settlement/model.rs)
+### [core/src/settlement/model.rs](../../../core/src/settlement/model.rs)
 
 Owns `Settlement`, `BuildingCommandError`, module visibility and re-exports of
 `NeedRegistry` and `NeedTier`. It holds private managers, gold and the trade book.
@@ -149,7 +149,7 @@ Owns `Settlement`, `BuildingCommandError`, module visibility and re-exports of
 | `storage_order` | Borrow the ordered material storage policy. |
 
 
-### [core/src/domain/settlement/model/commands/mod.rs](../../../core/src/domain/settlement/model/commands/mod.rs)
+### [core/src/settlement/model/commands/mod.rs](../../../core/src/settlement/model/commands/mod.rs)
 
 Declares the three private command groups below; it contains no methods.
 Every public command remains a method on the same `Settlement` type.
@@ -159,7 +159,7 @@ is exposed through `settlement::command`; `turn/report.rs` through
 `settlement::turn_report`. `settlement/stat.rs` is removed; stat targets live in
 `buildings::effects`.
 
-### [core/src/domain/settlement/model/commands/inventory.rs](../../../core/src/domain/settlement/model/commands/inventory.rs)
+### [core/src/settlement/model/commands/inventory.rs](../../../core/src/settlement/model/commands/inventory.rs)
 
 Warehouse mutations and storage admission policy.
 
@@ -170,7 +170,7 @@ Warehouse mutations and storage admission policy.
 | `set_inventory_capacity` | Change capacity, rejecting a limit below stored materials. |
 | `set_storage_order` | Validate and replace the complete ordered material list. |
 
-### [core/src/domain/settlement/model/commands/buildings.rs](../../../core/src/domain/settlement/model/commands/buildings.rs)
+### [core/src/settlement/model/commands/buildings.rs](../../../core/src/settlement/model/commands/buildings.rs)
 
 Building registration and operational settings.
 
@@ -181,7 +181,7 @@ Building registration and operational settings.
 | `set_building_load` | Find a building and validate its requested utilization. |
 | `set_building_active` | Find a building and toggle activity. |
 
-### [core/src/domain/settlement/model/commands/projects.rs](../../../core/src/domain/settlement/model/commands/projects.rs)
+### [core/src/settlement/model/commands/projects.rs](../../../core/src/settlement/model/commands/projects.rs)
 
 Requests that create construction/upgrade projects.
 
@@ -191,7 +191,7 @@ Requests that create construction/upgrade projects.
 | `queue_upgrade` | Check the upgrade target and project ID, then register an upgrade using a validated replacement blueprint. |
 | `cancel_project` | Release the exact construction reservation and remove the project; preserve upgrades' buildings and already paid costs. |
 
-### [core/src/domain/settlement/model/economy/buildings.rs](../../../core/src/domain/settlement/model/economy/buildings.rs)
+### [core/src/settlement/model/economy/buildings.rs](../../../core/src/settlement/model/economy/buildings.rs)
 
 Private `BuildingManager` owns instances and the optional productivity calculator.
 
@@ -209,7 +209,7 @@ Private `BuildingManager` owns instances and the optional productivity calculato
 | `generate_requests` | Create nonempty building demands with typed recipients. |
 | `process_allocations` | Execute each building and aggregate production/returns into `u64` totals. |
 
-### [core/src/domain/settlement/model/economy/inventory.rs](../../../core/src/domain/settlement/model/economy/inventory.rs)
+### [core/src/settlement/model/economy/inventory.rs](../../../core/src/settlement/model/economy/inventory.rs)
 
 Private `SettlementInventoryManager` owns main/pending inventories. Each inventory owns its storage order.
 
@@ -222,7 +222,7 @@ Private `SettlementInventoryManager` owns main/pending inventories. Each invento
 | `commit_pending_production` | Drain the buffer into the warehouse and report transfer losses. |
 | `report_rejections` | Attach the turn-report loss stage to inventory rejections. |
 
-### [core/src/domain/settlement/model/economy/population.rs](../../../core/src/domain/settlement/model/economy/population.rs)
+### [core/src/settlement/model/economy/population.rs](../../../core/src/settlement/model/economy/population.rs)
 
 `NeedTier` defines a population threshold and per-capita needs; `ConsumptionResult`
 records satisfaction. `PopulationManager` is private; needs types are public via
@@ -237,7 +237,7 @@ the settlement root and the consumption result via `turn_report`.
 | `calculate_demand` | Sum active per-capita needs and multiply by population using checked integers. |
 | `process_allocation` | Evaluate satisfaction from each resource's delivered fraction. |
 
-### [core/src/domain/settlement/model/projects/mod.rs](../../../core/src/domain/settlement/model/projects/mod.rs)
+### [core/src/settlement/model/projects/mod.rs](../../../core/src/settlement/model/projects/mod.rs)
 
 Re-exports `economy::cost::ProjectCost`. Contains `Project`, `ProjectResult`, `ProjectError`,
 `ProjectCompletion` and `ProjectOutcome`.
@@ -250,14 +250,14 @@ Re-exports `economy::cost::ProjectCost`. Contains `Project`, `ProjectResult`, `P
 | `resolve_allocation` | Reduce material costs and advance elapsed turn time. |
 | `is_completed` | Report whether both material and time costs are paid. |
 
-### [core/src/domain/settlement/model/projects/manager.rs](../../../core/src/domain/settlement/model/projects/manager.rs)
+### [core/src/settlement/model/projects/manager.rs](../../../core/src/settlement/model/projects/manager.rs)
 
 Private `ProjectManager` owns active projects. `new()` initializes the list;
 `add_project()` normalizes costs and rejects duplicate IDs; `generate_requests()`
 creates nonempty demands; `process_allocation()` advances every project;
 `extract_completed()` removes and returns completed projects in collection order.
 
-### [core/src/domain/settlement/model/projects/lifecycle.rs](../../../core/src/domain/settlement/model/projects/lifecycle.rs)
+### [core/src/settlement/model/projects/lifecycle.rs](../../../core/src/settlement/model/projects/lifecycle.rs)
 
 Internal project validation and effects on the same `Settlement` type.
 
@@ -270,7 +270,7 @@ Internal project validation and effects on the same `Settlement` type.
 | `validate_project_site` | Delegate placement and matching reservation validation to ConstructionSpace. |
 | `release_project_site` | Release only a rejected project's own construction reservation. |
 
-### [core/src/domain/settlement/model/turn/mod.rs](../../../core/src/domain/settlement/model/turn/mod.rs)
+### [core/src/settlement/model/turn/mod.rs](../../../core/src/settlement/model/turn/mod.rs)
 
 | Method on `Settlement` | Purpose |
 | --- | --- |
@@ -284,7 +284,7 @@ Internal project validation and effects on the same `Settlement` type.
 
 Contains inline unit tests of turn behavior and private aggregate invariants.
 
-### [core/src/domain/settlement/model/turn/report.rs](../../../core/src/domain/settlement/model/turn/report.rs)
+### [core/src/settlement/model/turn/report.rs](../../../core/src/settlement/model/turn/report.rs)
 
 Contains `TurnReport`, `InventoryTurnReport`, `MaterialTotals`, `InventoryLoss`,
 `InventoryLossStage`, and the `ConsumptionResult` re-export.
@@ -298,7 +298,7 @@ in transit remain separate; see [trading](../systems/trading.md).
 
 ## Economy
 
-### [core/src/domain/economy/inventory.rs](../../../core/src/domain/economy/inventory.rs)
+### [core/src/economy/inventory.rs](../../../core/src/economy/inventory.rs)
 
 `resize` (crate-internal) sets a capacity also below the stored amount; nothing
 is discarded and additions wait. The national stock uses it.
@@ -322,38 +322,38 @@ Contains capacity-aware `ResourceInventory`, `InventoryAddResult`, `InventoryRej
 | `reset_labour` | Internally reset labour without warehouse capacity constraints. |
 | `take_all` | Internally drain all stock for a transfer. |
 
-### [core/src/domain/economy/resources.rs](../../../core/src/domain/economy/resources.rs)
+### [core/src/economy/resources.rs](../../../core/src/economy/resources.rs)
 
 Contains `ResourceId`, a stable identifier for a material, and `ResourceType`,
 which represents a material or labour capacity in the allocation engine.
 
-### [core/src/domain/economy/resource_catalog.rs](../../../core/src/domain/economy/resource_catalog.rs)
+### [core/src/economy/resource_catalog.rs](../../../core/src/economy/resource_catalog.rs)
 
 `ResourceCatalog::load` and `from_toml` validate material definitions and aliases.
 `resolve` maps content identifiers to material keys. `materials` provides the
 default storage order for the active catalog.
 
-### [core/src/domain/economy/allocation.rs](../../../core/src/domain/economy/allocation.rs)
+### [core/src/economy/allocation.rs](../../../core/src/economy/allocation.rs)
 
 `AllocationRecipient` distinguishes population, buildings and projects;
 `DemandRequest` and `AllocationResult` carry typed demand/grant maps.
 `AllocationEngine::execute()` combines demands, allocates scarce resources
 proportionally with deterministic remainder handling, and withdraws material grants.
 
-### [core/src/domain/economy/storage_order.rs](../../../core/src/domain/economy/storage_order.rs)
+### [core/src/economy/storage_order.rs](../../../core/src/economy/storage_order.rs)
 
 `StorageOrder` stores a validated ordered material list; `StorageOrderError`
 identifies invalid lists. `default()` follows the material catalogue; `set()`
 rejects missing/duplicate/unsupported entries; `get()` returns the order;
 `compare()` orders two materials by their positions in the list.
 
-### [core/src/domain/economy/gold_inventory.rs](../../../core/src/domain/economy/gold_inventory.rs)
+### [core/src/economy/gold_inventory.rs](../../../core/src/economy/gold_inventory.rs)
 
 `GoldInventory::new()` sets initial currency; `add()` increments it; `consume()`
 spends only when sufficient; `consume_available()` drains it; `default()` starts
 at zero. Currency is separate from warehouse materials.
 
-### [core/src/domain/ids.rs](../../../core/src/domain/ids.rs)
+### [core/src/ids.rs](../../../core/src/ids.rs)
 
 `SettlementId`, `NationId`, `BuildingId` and `ProjectId` are distinct `u32` tuple types.
 `SettlementId::fmt` formats the numeric ID without conflating it with other ID types.
@@ -364,17 +364,17 @@ See [Nations](nations.md) for rules and the decision contract.
 
 | File | Contents |
 | --- | --- |
-| [domain/nation/mod.rs](../../../core/src/domain/nation/mod.rs) | `Nation`: treasury, stock (`ResourceInventory` with one shared capacity), `f32` tax rate (`is_valid_tax_rate`), capital; `deposit_resource`, `withdraw_resource`, `take_stock`, `set_stock_capacity`, `replace_lost_capital`, `decrees`, `advance_turn`. |
-| [domain/nation/decree.rs](../../../core/src/domain/nation/decree.rs) | `DecreeId`, `ProductionChange`, `DecreeEffects` (`production_change`), `DecreeState`, `DecreeUpkeepReport`, `DecreeBook` (one nation's decree lifecycle). |
-| [domain/nation/decree_catalog.rs](../../../core/src/domain/nation/decree_catalog.rs) | `DecreeCatalog` loaded from `decrees.toml` (`standard`, `load`, `from_toml`, `get`, `upkeep`, `effects_of`), `DecreeRules` (`upkeep`, `slots`), `DecreeDefinition`, `DecreeCatalogError`. |
-| [domain/world/state/decrees.rs](../../../core/src/domain/world/state/decrees.rs) | `World::decree_catalog`, `set_decree_catalog`, `decree_effects`, `nation_decree_effects`, `decree_slots`, `decree_upkeep`, `enact_decree`, `revoke_decree`, `pay_decree_upkeep`. |
-| [domain/nation/registry.rs](../../../core/src/domain/nation/registry.rs) | `Ownership` (nation, conquest turns, under attack) and `NationRegistry`: nations and the single ownership record; `owner_of`, `ownership`, `settlements_of`, `stock_capacity`, `can_found`, `found`, `add_member`, `capture` (all update stock capacities), `set_under_attack`, `remove`, `advance_turn`. |
-| [domain/nation/report.rs](../../../core/src/domain/nation/report.rs) | `NationTurnReport` (`closing`), with decree upkeep and diplomatic events. |
-| [domain/nation/diplomacy.rs](../../../core/src/domain/nation/diplomacy.rs) | `Relation` (`allows_trade`), `Treaty`, `DiplomacyError`, `DiplomaticOutcome`, `DiplomaticEvent`, `Proposal`, `DiplomacyRules` loaded from `diplomacy.toml` (`standard`, `load`, `from_toml`, `tariff`), `Diplomacy` (`relation`, `relation_since`, `in_warning_period`, `reputation`, `proposals`; `declare_war`, `declare_embargo`, `lift_embargo`, `break_treaty`, `propose`, `respond`, alliance wars and peace, `advance_turn`, `remove_nation`, `take_events`). |
-| [domain/world/state/diplomacy.rs](../../../core/src/domain/world/state/diplomacy.rs) | `World::diplomacy`, `relation`, `trade_blocked_by`, `trade_allowed`, `set_diplomacy_rules`, `declare_war`, `declare_embargo`, `lift_embargo`, `break_treaty`, `propose_treaty`, `respond_to_proposal`, `take_diplomatic_events`. |
-| [domain/nation/taxation.rs](../../../core/src/domain/nation/taxation.rs) | `tax_amount` (rounded-down share of an amount), `TaxStatus` (`effective_rate`), `SettlementTaxReport`, `NationTaxReport`. |
-| [domain/world/state/taxation.rs](../../../core/src/domain/world/state/taxation.rs) | `World::collect_taxes` (status, production tax, shared capacity); `TaxCollection`. |
-| [domain/world/state/nations.rs](../../../core/src/domain/world/state/nations.rs) | `World::nations`, `nation`, `settlement_owner`, `province_owner`, `nation_settlements`, `nation_stock_capacity`, `transfer_settlement` (capital succession, extinction), `deposit_nation_gold`, `deposit_nation_resource`, `set_tax_rate`, `subsidize`, `set_settlement_under_attack`, `advance_nations_turn`; `OwnershipChange`, `SubsidyTransfer`. Registration in `state.rs` founds or joins a nation (`add_settlement_to_nation`). |
+| [nation/mod.rs](../../../core/src/nation/mod.rs) | `Nation`: treasury, stock (`ResourceInventory` with one shared capacity), `f32` tax rate (`is_valid_tax_rate`), capital; `deposit_resource`, `withdraw_resource`, `take_stock`, `set_stock_capacity`, `replace_lost_capital`, `decrees`, `advance_turn`. |
+| [nation/decree.rs](../../../core/src/nation/decree.rs) | `DecreeId`, `ProductionChange`, `DecreeEffects` (`production_change`), `DecreeState`, `DecreeUpkeepReport`, `DecreeBook` (one nation's decree lifecycle). |
+| [nation/decree_catalog.rs](../../../core/src/nation/decree_catalog.rs) | `DecreeCatalog` loaded from `decrees.toml` (`standard`, `load`, `from_toml`, `get`, `upkeep`, `effects_of`), `DecreeRules` (`upkeep`, `slots`), `DecreeDefinition`, `DecreeCatalogError`. |
+| [world/state/decrees.rs](../../../core/src/world/state/decrees.rs) | `World::decree_catalog`, `set_decree_catalog`, `decree_effects`, `nation_decree_effects`, `decree_slots`, `decree_upkeep`, `enact_decree`, `revoke_decree`, `pay_decree_upkeep`. |
+| [nation/registry.rs](../../../core/src/nation/registry.rs) | `Ownership` (nation, conquest turns, under attack) and `NationRegistry`: nations and the single ownership record; `owner_of`, `ownership`, `settlements_of`, `stock_capacity`, `can_found`, `found`, `add_member`, `capture` (all update stock capacities), `set_under_attack`, `remove`, `advance_turn`. |
+| [nation/report.rs](../../../core/src/nation/report.rs) | `NationTurnReport` (`closing`), with decree upkeep and diplomatic events. |
+| [nation/diplomacy.rs](../../../core/src/nation/diplomacy.rs) | `Relation` (`allows_trade`), `Treaty`, `DiplomacyError`, `DiplomaticOutcome`, `DiplomaticEvent`, `Proposal`, `DiplomacyRules` loaded from `diplomacy.toml` (`standard`, `load`, `from_toml`, `tariff`), `Diplomacy` (`relation`, `relation_since`, `in_warning_period`, `reputation`, `proposals`; `declare_war`, `declare_embargo`, `lift_embargo`, `break_treaty`, `propose`, `respond`, alliance wars and peace, `advance_turn`, `remove_nation`, `take_events`). |
+| [world/state/diplomacy.rs](../../../core/src/world/state/diplomacy.rs) | `World::diplomacy`, `relation`, `trade_blocked_by`, `trade_allowed`, `set_diplomacy_rules`, `declare_war`, `declare_embargo`, `lift_embargo`, `break_treaty`, `propose_treaty`, `respond_to_proposal`, `take_diplomatic_events`. |
+| [nation/taxation.rs](../../../core/src/nation/taxation.rs) | `tax_amount` (rounded-down share of an amount), `TaxStatus` (`effective_rate`), `SettlementTaxReport`, `NationTaxReport`. |
+| [world/state/taxation.rs](../../../core/src/world/state/taxation.rs) | `World::collect_taxes` (status, production tax, shared capacity); `TaxCollection`. |
+| [world/state/nations.rs](../../../core/src/world/state/nations.rs) | `World::nations`, `nation`, `settlement_owner`, `province_owner`, `nation_settlements`, `nation_stock_capacity`, `transfer_settlement` (capital succession, extinction), `deposit_nation_gold`, `deposit_nation_resource`, `set_tax_rate`, `subsidize`, `set_settlement_under_attack`, `advance_nations_turn`; `OwnershipChange`, `SubsidyTransfer`. Registration in `state.rs` founds or joins a nation (`add_settlement_to_nation`). |
 | [application/commands/nation/](../../../core/src/application/commands/nation/) | `contract.rs` (decision types), `response.rs` (errors, effects, outcomes), `handler.rs` (live validation and ordered execution). |
 | [application/queries/nation_observation.rs](../../../core/src/application/queries/nation_observation.rs), [observe_nation.rs](../../../core/src/application/queries/observe_nation.rs) | `NationObservation`, `OwnedSettlementObservation`, `DecreesObservation` and their builder. |
 
@@ -384,16 +384,16 @@ See [Military](military.md) for rules and content.
 
 | File | Contents |
 | --- | --- |
-| [domain/military/unit_catalog.rs](../../../core/src/domain/military/unit_catalog.rs) | `UnitTypeId`, `MilitaryRules`, `UnitDefinition`, `UnitCatalog` loaded from `units.toml` (`standard`, `load`, `from_toml`, `get`, `definitions`, `garrison_unit`, `has_advantage`), `UnitCatalogError`. `World::unit_catalog` and `set_unit_catalog` live in `state.rs`. |
-| [domain/military/army.rs](../../../core/src/domain/military/army.rs) | `Unit` (type, living soldiers, morale, `raised_in`), `Army` (`soldiers`), `Recruitment`, `ArmyRegistry` (`of_nation`, `recruitments`, `serving_from`, `station`, `create`, `advance_recruitments`, `remove_nation`). |
-| [domain/military/report.rs](../../../core/src/domain/military/report.rs) | `MilitaryTurnReport`, `ArmyUpkeepReport`, `DesertedUnit`, `RecruitsJoined`. |
-| [domain/world/state/military.rs](../../../core/src/domain/world/state/military.rs) | `World::armies`, `army`, `conscription` (`Conscription`), `army_movement`, `army_upkeep_demand`, `recruit_units`, `disband_army`, `merge_armies`, `split_army`, `pay_army_upkeep`, `finish_recruitments`. |
-| [domain/military/battle.rs](../../../core/src/domain/military/battle.rs) | `Stat`, `advantage`, `side_strength`, `wall_multiplier`, `lose_soldiers`. |
-| [domain/world/state/war.rs](../../../core/src/domain/world/state/war.rs) | `World::set_battle_seed`, `may_enter`, `is_enemy_province`, `terrain_modifier`, `wall_bonus`, `garrison`, `order_army_march`, `resolve_war` (withdrawals, marches, battles, conquest, sieges), `refill_garrisons`; `WarTurn`. |
-| [domain/intelligence/troops.rs](../../../core/src/domain/intelligence/troops.rs) | `TroopSighting`, `TroopSource`; `Information::TroopPresence` in `intelligence/mod.rs`. |
-| [domain/world/state/intelligence.rs](../../../core/src/domain/world/state/intelligence.rs) | `World::observe_troops`: armies, settlements and caravans observe at the end of the turn. |
+| [military/unit_catalog.rs](../../../core/src/military/unit_catalog.rs) | `UnitTypeId`, `MilitaryRules`, `UnitDefinition`, `UnitCatalog` loaded from `units.toml` (`standard`, `load`, `from_toml`, `get`, `definitions`, `garrison_unit`, `has_advantage`), `UnitCatalogError`. `World::unit_catalog` and `set_unit_catalog` live in `state.rs`. |
+| [military/army.rs](../../../core/src/military/army.rs) | `Unit` (type, living soldiers, morale, `raised_in`), `Army` (`soldiers`), `Recruitment`, `ArmyRegistry` (`of_nation`, `recruitments`, `serving_from`, `station`, `create`, `advance_recruitments`, `remove_nation`). |
+| [military/report.rs](../../../core/src/military/report.rs) | `MilitaryTurnReport`, `ArmyUpkeepReport`, `DesertedUnit`, `RecruitsJoined`. |
+| [world/state/military.rs](../../../core/src/world/state/military.rs) | `World::armies`, `army`, `conscription` (`Conscription`), `army_movement`, `army_upkeep_demand`, `recruit_units`, `disband_army`, `merge_armies`, `split_army`, `pay_army_upkeep`, `finish_recruitments`. |
+| [military/battle.rs](../../../core/src/military/battle.rs) | `Stat`, `advantage`, `side_strength`, `wall_multiplier`, `lose_soldiers`. |
+| [world/state/war.rs](../../../core/src/world/state/war.rs) | `World::set_battle_seed`, `may_enter`, `is_enemy_province`, `terrain_modifier`, `wall_bonus`, `garrison`, `order_army_march`, `resolve_war` (withdrawals, marches, battles, conquest, sieges), `refill_garrisons`; `WarTurn`. |
+| [intelligence/troops.rs](../../../core/src/intelligence/troops.rs) | `TroopSighting`, `TroopSource`; `Information::TroopPresence` in `intelligence/mod.rs`. |
+| [world/state/intelligence.rs](../../../core/src/world/state/intelligence.rs) | `World::observe_troops`: armies, settlements and caravans observe at the end of the turn. |
 | [application/queries/troop_observation.rs](../../../core/src/application/queries/troop_observation.rs) | `TroopObservation`, `troop_observations` (leaves out the reader's own and allied armies). |
-| [domain/world/province_graph.rs](../../../core/src/domain/world/province_graph.rs) | `ProvinceGraph` (`from_map`, `neighbors`, `are_neighbors`, `route`, `route_to_nearest`); `World::province_graph`, rebuilt by `set_tile_province` and `set_tile_terrain`. |
+| [world/province_graph.rs](../../../core/src/world/province_graph.rs) | `ProvinceGraph` (`from_map`, `neighbors`, `are_neighbors`, `route`, `route_to_nearest`); `World::province_graph`, rebuilt by `set_tile_province` and `set_tile_terrain`. |
 
 ## Trade and transport
 
@@ -402,17 +402,17 @@ reports, failures and related test files in detail.
 
 | File | Types, methods and responsibility |
 | --- | --- |
-| [domain/trade/mod.rs](../../../core/src/domain/trade/mod.rs) | Exports allocation, book, caravan, execution, network and offer modules. |
-| [domain/trade/offer.rs](../../../core/src/domain/trade/offer.rs) | `TradeOffer`, `BuyTradeOffer`, `SellTradeOffer`, `TradeDemand`. `buy`/`sell` construct offers; `remaining_units` reads open quantity; `calculate_demand` requests stock or gold. `without_progress` strips earlier purchases from templates; `take_share`/`absorb` split/merge offers. Buy/sell accessors track stock and purchases. Buy gold demand uses saturating multiplication. |
-| [domain/trade/book.rs](../../../core/src/domain/trade/book.rs) | `TradeBook` owns reserved funds and offers. `new`/`with_offers`/`default` construct it; `replace_offers` installs templates; `calculate_demand` sums reservations; `update_sell_resource_amount` and `add_gold_amount` apply funding. `gold`, `offers`, `goods_for_sale`, `bought_goods` expose state; `return_resources` drains materials and funds. |
-| [domain/trade/book/matching.rs](../../../core/src/domain/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
-| [domain/trade/book/market.rs](../../../core/src/domain/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
-| [domain/trade/execution.rs](../../../core/src/domain/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
-| [domain/trade/allocation.rs](../../../core/src/domain/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
+| [trade/mod.rs](../../../core/src/trade/mod.rs) | Exports allocation, book, caravan, execution, network and offer modules. |
+| [trade/offer.rs](../../../core/src/trade/offer.rs) | `TradeOffer`, `BuyTradeOffer`, `SellTradeOffer`, `TradeDemand`. `buy`/`sell` construct offers; `remaining_units` reads open quantity; `calculate_demand` requests stock or gold. `without_progress` strips earlier purchases from templates; `take_share`/`absorb` split/merge offers. Buy/sell accessors track stock and purchases. Buy gold demand uses saturating multiplication. |
+| [trade/book.rs](../../../core/src/trade/book.rs) | `TradeBook` owns reserved funds and offers. `new`/`with_offers`/`default` construct it; `replace_offers` installs templates; `calculate_demand` sums reservations; `update_sell_resource_amount` and `add_gold_amount` apply funding. `gold`, `offers`, `goods_for_sale`, `bought_goods` expose state; `return_resources` drains materials and funds. |
+| [trade/book/matching.rs](../../../core/src/trade/book/matching.rs) | `TradeBook::trade` returns executions from self's perspective. Private `transaction` scales purchases to gold, orders price/resource ties and spends remainders. `execute_single_trade` updates buyer/seller quantities and funds. |
+| [trade/book/market.rs](../../../core/src/trade/book/market.rs) | `TradeBook::trade_with_visitors` shares a market and returns execution vectors in visitor order. `visitor_interest`, `price`, `equal_shares`, `split`, `take_share`, `absorb` implement repeated sharing. |
+| [trade/execution.rs](../../../core/src/trade/execution.rs) | `TradeExecution`: resource, units, unit price, `TradeSide`. `total_price` multiplies in `u64`; `mirrored` and `TradeSide::opposite` switch perspective. |
+| [trade/allocation.rs](../../../core/src/trade/allocation.rs) | `TradeAllocationEngine::execute` withdraws available stock and gold, reducing unfunded sell quantities. |
 
 ## Geography and world state
 
-### [core/src/domain/world/settlement_registry.rs](../../../core/src/domain/world/settlement_registry.rs)
+### [core/src/world/settlement_registry.rs](../../../core/src/world/settlement_registry.rs)
 
 `SettlementRegistry` stores persistent instances in `BTreeMap<SettlementId, Settlement>`.
 Only crate-internal world registration/commands can mutate the store.
@@ -431,16 +431,16 @@ Only crate-internal world registration/commands can mutate the store.
 
 | File | Types and explicit methods |
 | --- | --- |
-| [domain/world/terrain/area.rs](../../../core/src/domain/world/terrain/area.rs) | `Area::new` stores elevation/moisture; `default` sets both to zero; `determine_biome`, `determine_elevation`, `determine_moisture` classify its values. |
-| [domain/world/terrain/biome.rs](../../../core/src/domain/world/terrain/biome.rs) | `Biome::determine` maps elevation/moisture categories to a biome. |
-| [domain/world/terrain/elevation.rs](../../../core/src/domain/world/terrain/elevation.rs) | `Elevation` and threshold constants; `determine` classifies elevation. |
-| [domain/world/terrain/moisture.rs](../../../core/src/domain/world/terrain/moisture.rs) | `Moisture` and threshold constants; `determine` classifies moisture. |
-| [domain/world/map.rs](../../../core/src/domain/world/map.rs) | `Map::new` stores buffers; `tile_index` checks coordinates/layer bounds; `province_at` resolves a province ID; `validate_building_position` enforces valid land. |
-| [domain/world/coordinates.rs](../../../core/src/domain/world/coordinates.rs) | Compatibility re-export of `spatial::Point` and `spatial::Position`. |
-| [domain/world/province.rs](../../../core/src/domain/world/province.rs) | `Province::new` creates an empty territory; `centroid` averages tile coordinates, returning `(0, 0)` for an empty territory. |
-| [domain/world/state.rs](../../../core/src/domain/world/state.rs) | `World`, registries, province membership and checked tile reads; methods detailed below. |
+| [world/terrain/area.rs](../../../core/src/world/terrain/area.rs) | `Area::new` stores elevation/moisture; `default` sets both to zero; `determine_biome`, `determine_elevation`, `determine_moisture` classify its values. |
+| [world/terrain/biome.rs](../../../core/src/world/terrain/biome.rs) | `Biome::determine` maps elevation/moisture categories to a biome. |
+| [world/terrain/elevation.rs](../../../core/src/world/terrain/elevation.rs) | `Elevation` and threshold constants; `determine` classifies elevation. |
+| [world/terrain/moisture.rs](../../../core/src/world/terrain/moisture.rs) | `Moisture` and threshold constants; `determine` classifies moisture. |
+| [world/map.rs](../../../core/src/world/map.rs) | `Map::new` stores buffers. `dimensions`, `terrain_at` and `province_id_at` expose grid reads. `tile_index` checks signed coordinates and layer bounds. `validate_building_position` checks whether a building can be placed on the tile's terrain. |
+| [world/coordinates.rs](../../../core/src/world/coordinates.rs) | Compatibility re-export of `spatial::Point` and `spatial::Position`. |
+| [world/province.rs](../../../core/src/world/province.rs) | `Province::new` creates an empty territory. `id` and `territory` expose shared views. `centroid` averages tile coordinates, returning `(0, 0)` for an empty territory. |
+| [world/state.rs](../../../core/src/world/state.rs) | `World`, registries, province membership and checked tile reads; methods detailed below. |
 
-### [core/src/domain/world/state.rs](../../../core/src/domain/world/state.rs)
+### [core/src/world/state.rs](../../../core/src/world/state.rs)
 
 | Method on `World` | Purpose |
 | --- | --- |
@@ -450,6 +450,7 @@ Only crate-internal world registration/commands can mutate the store.
 | `settlement`, `settlements` | Read settlement instances; iteration follows ascending SettlementId. |
 | `settlement_registry` | Borrow the central registry without public mutation access. |
 | `map`, `provinces` | Read-only views of private world layers. |
+| `path_between`, `reachable_from` | Resolve a point route or reachable area using the caller's search buffer. |
 | `province` | Resolve an actual province ID or return MissingProvince. |
 | `initialize_settlement` | Allocate an unused ID and register an initialized settlement atomically. |
 | `territory` | Read the global occupancy registry without mutation access. |
@@ -458,10 +459,9 @@ Only crate-internal world registration/commands can mutate the store.
 | `settlement_at` | Resolve a tile to its province's optional settlement. |
 | `tile_at` | Read occupancy after checking map coordinates and province. |
 | `validate_settlement_position` | Require a position in the registered settlement's province. |
-| `caravan_travel` | Advance every caravan's travel state. |
 | `centroid` | Resolve a province by ID and return its centroid or MissingProvince. |
 
-### [core/src/domain/world/territory.rs](../../../core/src/domain/world/territory.rs)
+### [core/src/world/territory.rs](../../../core/src/world/territory.rs)
 
 Contains `Tile`, `TileOccupancy`, settlement-qualified references and `TerritoryError`.
 
@@ -476,7 +476,7 @@ Contains `Tile`, `TileOccupancy`, settlement-qualified references and `Territory
 | `finish_construction` | Replace a matching reservation with its settlement's completed building. |
 | `validate_reservation` | Check project and settlement identity without mutation. |
 
-### [core/src/domain/world/state/construction.rs](../../../core/src/domain/world/state/construction.rs)
+### [core/src/world/state/construction.rs](../../../core/src/world/state/construction.rs)
 
 | Method on `World` | Purpose |
 | --- | --- |
@@ -487,7 +487,7 @@ Contains `Tile`, `TileOccupancy`, settlement-qualified references and `Territory
 | `process_settlement_turn_for_test` | Test-only helper that advances one settlement with shared spatial state. |
 | `validate_settlement_turn` | Preflight existing project positions without mutating world state. |
 
-### [core/src/domain/world/state/inspection.rs](../../../core/src/domain/world/state/inspection.rs)
+### [core/src/world/state/inspection.rs](../../../core/src/world/state/inspection.rs)
 
 `World::inspect_tile` returns `TileView`: terrain, coastal-land designation, province, separate
 `province_settlement`/`occupant_settlement` references, occupancy and borrowed
@@ -496,18 +496,24 @@ and structural references, returning `InconsistentOccupancy` for dangling or mis
 
 ## Pathfinding services
 
-### [core/src/domain/world/pathfinding/a_star.rs](../../../core/src/domain/world/pathfinding/a_star.rs)
+### [core/src/world/pathfinding/mod.rs](../../../core/src/world/pathfinding/mod.rs)
+
+`map_route_cost` queries directed route cost between signed positions with the
+map and reusable search buffer. The world productivity adapter uses this function
+to implement `TravelCostSource`.
+
+### [core/src/world/pathfinding/a_star.rs](../../../core/src/world/pathfinding/a_star.rs)
 
 `AStar::a_star()` returns the reconstructed `Vec<Point>` route;
 `travel_cost()` runs the shared search and returns its minimum directed cost
 without path allocation; private `heuristic()` computes the octile lower bound.
 
-### [core/src/domain/world/pathfinding/dijkstra_flood.rs](../../../core/src/domain/world/pathfinding/dijkstra_flood.rs)
+### [core/src/world/pathfinding/dijkstra_flood.rs](../../../core/src/world/pathfinding/dijkstra_flood.rs)
 
 `DijkstraFlood::dijkstra_flood()` returns the land points reachable within a
 movement-cost budget using the shared buffer and movement rules.
 
-### [core/src/domain/world/pathfinding/path_finder.rs](../../../core/src/domain/world/pathfinding/path_finder.rs)
+### [core/src/world/pathfinding/path_finder.rs](../../../core/src/world/pathfinding/path_finder.rs)
 
 `PathFinder` owns reusable private `Node` state. Movement constants define straight,
 diagonal and slope costs.
@@ -531,7 +537,7 @@ diagonal and slope costs.
 
 ## World generation services
 
-### [core/src/domain/world/generation/deposits.rs](../../../core/src/domain/world/generation/deposits.rs)
+### [core/src/world/generation/deposits.rs](../../../core/src/world/generation/deposits.rs)
 
 `DepositGenerationConfig` defines a seed, vein size limit and per-biome ore
 probabilities. `OreDepositRule::chance_for` reads the probability for a biome.
@@ -542,7 +548,7 @@ See [world generation](../systems/world_generation.md) for biome selection,
 collision handling, water barriers and deterministic ordering.
 
 
-### [core/src/domain/world/generation/config.rs](../../../core/src/domain/world/generation/config.rs)
+### [core/src/world/generation/config.rs](../../../core/src/world/generation/config.rs)
 
 Parameter data and six explicit `Default::default` implementations:
 `WorldDimensions` sets map size, `VoronoiConfig` province count/relaxation passes,
@@ -550,7 +556,7 @@ Parameter data and six explicit `Default::default` implementations:
 `SeedConfig` point/noise seeds, and `ElevationTuningFineConfig` island falloff.
 These defaults are independent of runtime economy TOML.
 
-### [core/src/domain/world/generation/world_builder.rs](../../../core/src/domain/world/generation/world_builder.rs)
+### [core/src/world/generation/world_builder.rs](../../../core/src/world/generation/world_builder.rs)
 
 | Method on `WorldBuilder` | Purpose |
 | --- | --- |
@@ -558,7 +564,7 @@ These defaults are independent of runtime economy TOML.
 | `new` | Allocate terrain/territory and initialize noise managers. |
 | `generate` | Coordinate terrain, province relaxation and ocean cleanup. |
 
-### [core/src/domain/world/generation/world_builder/terrain.rs](../../../core/src/domain/world/generation/world_builder/terrain.rs)
+### [core/src/world/generation/world_builder/terrain.rs](../../../core/src/world/generation/world_builder/terrain.rs)
 
 Terrain generation methods on the same `WorldBuilder` type.
 
@@ -567,7 +573,7 @@ Terrain generation methods on the same `WorldBuilder` type.
 | `build_elevation`, `build_moisture` | Fill terrain channels using warped noise. |
 | `ocean_set` | Normalize ocean tiles to zero elevation and full moisture. |
 
-### [core/src/domain/world/generation/world_builder/provinces.rs](../../../core/src/domain/world/generation/world_builder/provinces.rs)
+### [core/src/world/generation/world_builder/provinces.rs](../../../core/src/world/generation/world_builder/provinces.rs)
 
 Province generation methods on the same `WorldBuilder` type.
 
@@ -577,13 +583,13 @@ Province generation methods on the same `WorldBuilder` type.
 | `build_voronoi` | Repeat territory assignment and centroid relaxation. |
 | `edge_alignment` | Turn a whole province into ocean if any of its tiles is ocean. |
 
-### [core/src/domain/world/generation/voronoi.rs](../../../core/src/domain/world/generation/voronoi.rs)
+### [core/src/world/generation/voronoi.rs](../../../core/src/world/generation/voronoi.rs)
 
 `Voronoi::generate_random_points()` generates unique seeded grid
 points; `apply_voronoi()` assigns tiles to the nearest warped seed and rebuilds
 province territories; `calculate_centroids()` maps provinces to their centroids.
 
-### [core/src/domain/world/generation/noise_manager.rs](../../../core/src/domain/world/generation/noise_manager.rs)
+### [core/src/world/generation/noise_manager.rs](../../../core/src/world/generation/noise_manager.rs)
 
 `NoiseManager::new()` initializes four-octave Perlin FBM using a supplied/random
 seed; `get_noise_value()` samples/clamps noise;
@@ -595,8 +601,9 @@ seed; `get_noise_value()` samples/clamps noise;
 ### [adapters/src/view/map/game_screen.rs](../../../adapters/src/view/map/game_screen.rs)
 
 `GameScreen::new()` stores textures/camera and empty overlay selections;
-`run()` processes camera and mouse input, queries routes/reachable areas and draws
-textures/overlays. `CameraType::index()` maps the selected layer to its texture slot.
+`run()` processes camera controls, then calls `update_navigation()` for
+mouse-driven route queries and `draw()` for the map textures and overlays.
+`CameraType::index()` maps the selected layer to its texture slot.
 
 ### [adapters/src/view/map/map_camera.rs](../../../adapters/src/view/map/map_camera.rs)
 
@@ -611,7 +618,8 @@ the default camera; `update()` handles WASD movement and wheel zoom;
 | Method | Purpose |
 | --- | --- |
 | `generate_from_world` | Render biome/elevation images and upload nearest-filtered textures. |
-| `calculate_light` | Estimate terrain lighting from neighboring heights. |
+| `render_images` | Build both images from map reads before uploading textures. |
+| `calculate_land_light` | Estimate land lighting from neighboring heights. |
 | `determine_biome_color`, `determine_elevation_color` | Map terrain categories/values to colors. |
 | `extract_map_borders` | Draw the outer map frame. |
 | `extract_province_borders` | Draw boundaries between differing province indices. |
@@ -626,13 +634,13 @@ the default camera; `update()` handles WASD movement and wheel zoom;
 The following files only declare/export modules; they contain no explicit methods:
 
 - [core/src/lib.rs](../../../core/src/lib.rs)
-- [core/src/domain/buildings/mod.rs](../../../core/src/domain/buildings/mod.rs)
-- [core/src/domain/economy/mod.rs](../../../core/src/domain/economy/mod.rs)
-- [core/src/domain/world/terrain/mod.rs](../../../core/src/domain/world/terrain/mod.rs)
-- [core/src/domain/trade/mod.rs](../../../core/src/domain/trade/mod.rs)
-- [core/src/domain/world/mod.rs](../../../core/src/domain/world/mod.rs)
-- [core/src/domain/world/pathfinding/mod.rs](../../../core/src/domain/world/pathfinding/mod.rs)
-- [core/src/domain/world/generation/mod.rs](../../../core/src/domain/world/generation/mod.rs)
+- [core/src/buildings/mod.rs](../../../core/src/buildings/mod.rs)
+- [core/src/economy/mod.rs](../../../core/src/economy/mod.rs)
+- [core/src/world/terrain/mod.rs](../../../core/src/world/terrain/mod.rs)
+- [core/src/trade/mod.rs](../../../core/src/trade/mod.rs)
+- [core/src/world/mod.rs](../../../core/src/world/mod.rs)
+- [core/src/world/pathfinding/mod.rs](../../../core/src/world/pathfinding/mod.rs)
+- [core/src/world/generation/mod.rs](../../../core/src/world/generation/mod.rs)
 - [adapters/src/lib.rs](../../../adapters/src/lib.rs)
 - [adapters/src/view/mod.rs](../../../adapters/src/view/mod.rs)
 - [adapters/src/view/map/mod.rs](../../../adapters/src/view/map/mod.rs)
@@ -653,7 +661,7 @@ The following files only declare/export modules; they contain no explicit method
 Documentation is indexed in [docs/README.md](../../README.md). Update this map when
 adding, moving or renaming an implementation file or method.
 
-### [domain/world/state/map_commands.rs](../../../core/src/domain/world/state/map_commands.rs)
+### [world/state/map_commands.rs](../../../core/src/world/state/map_commands.rs)
 
 `World::set_tile_terrain` checks bounds and finite terrain values before replacing
 one tile. `set_tile_province` checks bounds and target province, then updates the
@@ -665,15 +673,15 @@ projects outside their settlement's province after a membership change.
 
 | Source | Types and methods |
 | --- | --- |
-| [domain/spatial/mod.rs](../../../core/src/domain/spatial/mod.rs) | Coordinate/occupancy values, qualified references, `TerritoryError`, and the `ConstructionSpace` contract: evaluate site requirements, reserve, validate, cancel, finish, register, release rejected. |
-| [domain/economy/cost.rs](../../../core/src/domain/economy/cost.rs) | `ProjectCost::normalize` removes zero entries; `is_fully_paid` checks materials and elapsed time. |
-| [domain/buildings/effects.rs](../../../core/src/domain/buildings/effects.rs) | `StatType`: shared housing, inventory and trade modifier targets. |
-| [domain/buildings/productivity.rs](../../../core/src/domain/buildings/productivity.rs) | `TravelCostSource::travel_cost` supplies a directed optional cost to the calculator. |
+| [spatial/mod.rs](../../../core/src/spatial/mod.rs) | Coordinate/occupancy values, qualified references, `TerritoryError`, and the `ConstructionSpace` contract: evaluate site requirements, reserve, validate, cancel, finish, register, release rejected. |
+| [economy/cost.rs](../../../core/src/economy/cost.rs) | `ProjectCost::normalize` removes zero entries; `is_fully_paid` checks materials and elapsed time. |
+| [buildings/effects.rs](../../../core/src/buildings/effects.rs) | `StatType`: shared housing, inventory and trade modifier targets. |
+| [buildings/productivity.rs](../../../core/src/buildings/productivity.rs) | `TravelCostSource::travel_cost` supplies a directed optional cost to the calculator. |
 | [application/commands/settlement/handler.rs](../../../core/src/application/commands/settlement/handler.rs) | `handle_decision` validates, executes accepted actions and returns `DecisionOutcome`. |
 | [application/queries/observe_settlement.rs](../../../core/src/application/queries/observe_settlement.rs) | `observe_settlement` projects a `SettlementObservation` from the world and latest report. |
 | [application/queries/observation.rs](../../../core/src/application/queries/observation.rs) | Serializable observation types. See [settlement observations](settlement_observations.md). |
 | [application/commands/settlement/contract.rs](../../../core/src/application/commands/settlement/contract.rs) | Agent contract: `SettlementDecision`, `SettlementAction`, `ActionKind`, `OfferSpec`; `to_json`/`from_json`. See [settlement decisions](settlement_decisions.md). |
-| [domain/world/settlement_environment.rs](../../../core/src/domain/world/settlement_environment.rs) | `AStarTravelCosts::new/travel_cost`, `MapConstructionSpace::new` and its construction operations, `MapSettlementEnvironment::new` and delegation of both ports. |
+| [world/settlement_environment.rs](../../../core/src/world/settlement_environment.rs) | `AStarTravelCosts::new/travel_cost`, `MapConstructionSpace::new` and its construction operations, `MapSettlementEnvironment::new` and delegation of both ports. |
 | [application/commands/settlement/dispatch.rs](../../../core/src/application/commands/settlement/dispatch.rs) | Internal dispatcher maps prepared commands to domain operations. |
 
 `World::settlement_turn_parts` borrows a target and temporary map adapter;
@@ -685,10 +693,10 @@ shares checked mouse-to-tile conversion between pathfinding overlays.
 
 | File | Methods and responsibilities |
 | --- | --- |
-| [domain/settlement/model/commands/trade.rs](../../../core/src/domain/settlement/model/commands/trade.rs) | `publish_trade_offers`, `clear_trade_offers`, `order_caravan`, `cancel_caravan_orders`, treasury/views and cargo handoff. |
-| [domain/settlement/model/trading/mod.rs](../../../core/src/domain/settlement/model/trading/mod.rs) | `TradeManager` and `CaravanOrder`: templates, orders, funded departures and queued returns. |
-| [domain/settlement/model/trading/lifecycle.rs](../../../core/src/domain/settlement/model/trading/lifecycle.rs) | Market funding, visitor matching, returns and end-of-turn caravan realization. |
-| [domain/world/state/trade.rs](../../../core/src/domain/world/state/trade.rs) | `begin_trade_turn`, `prepare_settlement_turn`, `capital_trade_locations`, `finish_trade_turn`: transport and participant resolution. |
+| [settlement/model/commands/trade.rs](../../../core/src/settlement/model/commands/trade.rs) | `publish_trade_offers`, `clear_trade_offers`, `order_caravan`, `cancel_caravan_orders`, treasury/views and cargo handoff. |
+| [settlement/model/trading/mod.rs](../../../core/src/settlement/model/trading/mod.rs) | `TradeManager` and `CaravanOrder`: templates, orders, funded departures and queued returns. |
+| [settlement/model/trading/lifecycle.rs](../../../core/src/settlement/model/trading/lifecycle.rs) | Market funding, visitor matching, returns and end-of-turn caravan realization. |
+| [world/state/trade.rs](../../../core/src/world/state/trade.rs) | `begin_trade_turn`, `prepare_settlement_turn`, `capital_trade_locations`, `finish_trade_turn`: transport and participant resolution. |
 | [test_support/trade_network.rs](../../../core/src/test_support/trade_network.rs) | Caravan lifecycle scenarios using the global coordinator and settlement capitals. |
 
 `Simulation::step` invokes transport before Preparation and after EconomicUpdates.

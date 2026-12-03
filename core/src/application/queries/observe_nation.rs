@@ -8,10 +8,10 @@ use super::nation_observation::{
     NationObservation, OwnedSettlementObservation, RelationObservation,
 };
 use super::troop_observation::troop_observations;
-use crate::domain::ids::NationId;
-use crate::domain::nation::diplomacy::Proposal;
-use crate::domain::nation::report::NationTurnReport;
-use crate::domain::world::{World, WorldError};
+use crate::ids::NationId;
+use crate::nation::diplomacy::Proposal;
+use crate::nation::report::NationTurnReport;
+use crate::world::{World, WorldError};
 
 pub(crate) fn observe_nation(
     world: &World,

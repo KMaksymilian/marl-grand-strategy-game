@@ -68,6 +68,9 @@ Add `--jsonl` after the scenario path to write one simulation report per turn.
 See [headless scenarios](docs/architecture/implementation/headless_scenarios.md)
 and [settlement turn contract](docs/architecture/implementation/settlement_turn_contract.md).
 
+The [Rust–Python settlement environment](docs/architecture/implementation/rust_python_environment.md)
+provides a subprocess bridge, policy interface, and benchmark.
+
 The map includes seeded ore veins. Press **O** to toggle deposit colors, and
 hover over a tile to inspect its deposit and coastal-land designation.
 
@@ -92,7 +95,7 @@ hover over a tile to inspect its deposit and coastal-land designation.
 | `core/tests/` | Public-interface integration tests; unit tests stay inline with implementation |
 | `adapters/` | Macroquad camera, map rendering and input |
 | `main_app/` | Executable composition and rendering loop |
-| `ml_brain/` | Python dependency placeholder; training is not implemented |
+| `ml_brain/` | Python settlement environment, bridge benchmark and cooperative reward metrics |
 | `docs/` | Current architecture, decisions, future plans and historical reviews |
 
 See the [structure guide](docs/architecture/implementation/project_structure.md) for the complete

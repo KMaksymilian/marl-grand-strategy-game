@@ -6,7 +6,6 @@ use simulation_core::{
 };
 
 pub struct MapTextureData {
-    pub images: Vec<Image>,
     pub textures: Vec<Texture2D>,
 }
 
@@ -19,7 +18,6 @@ impl MapTextureData {
         texture_ele.set_filter(FilterMode::Nearest);
 
         MapTextureData {
-            images: vec![image_geo, image_ele],
             textures: vec![texture_geo, texture_ele],
         }
     }
@@ -130,8 +128,8 @@ impl MapTextureData {
 
     fn extract_province_borders(map: &Map, map_image: &mut Image, width: usize, height: usize) {
         let province_at = |x, y| map.province_id_at(Point(x, y)).unwrap();
-        for y in 1..height - 1 {
-            for x in 1..width - 1 {
+        for y in 1..height.saturating_sub(1) {
+            for x in 1..width.saturating_sub(1) {
                 let province_id = province_at(x, y);
 
                 if province_id != province_at(x, y - 1)

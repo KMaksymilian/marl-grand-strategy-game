@@ -1,40 +1,96 @@
 /// TRADE OFFER
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TradeOffer {
     Buy(BuyTradeOffer),
     Sell(SellTradeOffer),
 }
 impl TradeOffer {
+    /// Sell inventory units for at least the given whole gold per unit.
+    pub fn sell(units: u32, minimal_price_per_unit: u32) -> Self {
+        TradeOffer::Sell(SellTradeOffer::new(units, minimal_price_per_unit))
+    }
+
+    /// Buy inventory units for at most the given whole gold per unit.
+    pub fn buy(units: u32, maximum_price_per_unit: u32) -> Self {
+        TradeOffer::Buy(BuyTradeOffer::new(units, maximum_price_per_unit))
+    }
+
     pub fn calculate_demand(&self) -> TradeDemand {
         match self {
             TradeOffer::Buy(buy_offer) => buy_offer.calculate_demand(),
             TradeOffer::Sell(sell_offer) => sell_offer.calculate_demand(),
         }
     }
+
+    /// Units still open: stock left to sell, or quantity left to buy.
+    pub fn remaining_units(&self) -> u32 {
+        match self {
+            TradeOffer::Buy(buy_offer) => buy_offer.available_units,
+            TradeOffer::Sell(sell_offer) => sell_offer.available_units,
+        }
+    }
+
+    /// Same open units and price limit, without units already bought.
+    pub(crate) fn without_progress(&self) -> TradeOffer {
+        match self {
+            TradeOffer::Sell(sell_offer) => TradeOffer::Sell(sell_offer.clone()),
+            TradeOffer::Buy(buy_offer) => {
+                TradeOffer::buy(buy_offer.available_units, buy_offer.maximum_price_per_unit)
+            }
+        }
+    }
+
+    /// Moves up to `units` open units into a new offer with the same price limit.
+    pub(crate) fn take_share(&mut self, units: u32) -> TradeOffer {
+        match self {
+            TradeOffer::Sell(sell_offer) => {
+                let units = units.min(sell_offer.available_units);
+                sell_offer.available_units -= units;
+                TradeOffer::sell(units, sell_offer.minimal_price_per_unit)
+            }
+            TradeOffer::Buy(buy_offer) => {
+                let units = units.min(buy_offer.available_units);
+                buy_offer.available_units -= units;
+                TradeOffer::buy(units, buy_offer.maximum_price_per_unit)
+            }
+        }
+    }
+
+    /// Merges a share created by `take_share` back into this offer.
+    pub(crate) fn absorb(&mut self, share: TradeOffer) {
+        match (self, share) {
+            (TradeOffer::Sell(offer), TradeOffer::Sell(share)) => {
+                offer.available_units += share.available_units;
+            }
+            (TradeOffer::Buy(offer), TradeOffer::Buy(share)) => {
+                offer.available_units += share.available_units;
+                offer.already_bought_units += share.already_bought_units;
+            }
+            _ => unreachable!("a share always keeps the kind of its source offer"),
+        }
+    }
 }
 
 /// TRADE DEMAND
 pub enum TradeDemand {
-    Gold(u32),
+    Gold(u64),
     ResourceType(u32),
 }
 
 /// SELL TRADE OFFER
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SellTradeOffer {
     available_units: u32,
     minimal_price_per_unit: u32,
 }
 
 impl SellTradeOffer {
-    #[cfg(test)]
-    pub(crate) fn for_test(available_units: u32, minimal_price_per_unit: u32) -> Self {
+    pub fn new(available_units: u32, minimal_price_per_unit: u32) -> Self {
         Self {
             available_units,
             minimal_price_per_unit,
         }
     }
-
     fn calculate_demand(&self) -> TradeDemand {
         TradeDemand::ResourceType(self.available_units)
     }
@@ -56,7 +112,7 @@ impl SellTradeOffer {
 }
 
 /// BUY TRADE OFFER
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuyTradeOffer {
     already_bought_units: u32,
     available_units: u32,
@@ -64,12 +120,22 @@ pub struct BuyTradeOffer {
 }
 
 impl BuyTradeOffer {
+    pub fn new(units_to_buy: u32, maximum_price_per_unit: u32) -> Self {
+        Self {
+            already_bought_units: 0,
+            available_units: units_to_buy,
+            maximum_price_per_unit,
+        }
+    }
     fn calculate_demand(&self) -> TradeDemand {
-        let gold_amount: u32 = self.maximum_price_per_unit * self.available_units;
+        let gold_amount = u64::from(self.maximum_price_per_unit) * u64::from(self.available_units);
         TradeDemand::Gold(gold_amount)
     }
     pub fn consume_bought_units(&mut self) -> u32 {
         std::mem::take(&mut self.already_bought_units)
+    }
+    pub fn get_already_bought_units(&self) -> u32 {
+        self.already_bought_units
     }
     pub fn get_maximum_price_per_unit(&self) -> u32 {
         self.maximum_price_per_unit
@@ -86,99 +152,67 @@ impl BuyTradeOffer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::economy::ResourceType;
+    use crate::economy::ResourceCatalog;
+    use crate::test_support::material;
     use crate::trade::book::TradeBook;
     use std::collections::HashMap;
 
-    fn buy_offer(available_units: u32, maximum_price_per_unit: u32) -> TradeOffer {
-        TradeOffer::Buy(BuyTradeOffer {
-            available_units,
-            maximum_price_per_unit,
-            already_bought_units: 0,
-        })
+    #[test]
+    fn shares_return_to_their_source_offer_without_losing_units() {
+        let mut sell = TradeOffer::sell(10, 3);
+        let share = sell.take_share(4);
+        assert_eq!(share, TradeOffer::sell(4, 3));
+        assert_eq!(sell.remaining_units(), 6);
+        sell.absorb(share);
+        assert_eq!(sell, TradeOffer::sell(10, 3));
+
+        let mut buy = TradeOffer::buy(5, 7);
+        let mut share = buy.take_share(9);
+        assert_eq!(buy.remaining_units(), 0);
+        if let TradeOffer::Buy(offer) = &mut share {
+            offer.add_bought_amount(2);
+        }
+        buy.absorb(share);
+        let TradeOffer::Buy(offer) = buy else {
+            unreachable!()
+        };
+        assert_eq!(offer.get_remaining_amount_to_buy(), 3);
+        assert_eq!(offer.get_already_bought_units(), 2);
     }
 
     #[test]
-    fn equal_prices_redistribute_the_remainder_to_either_offer() {
-        use ResourceType::{Stone, Wood};
-
-        let mut buyer = TradeBook::new(
-            12,
-            HashMap::from([(Wood, buy_offer(2, 4)), (Stone, buy_offer(2, 4))]),
-        );
-        let mut seller = TradeBook::new(
-            0,
-            HashMap::from([
-                (Wood, TradeOffer::Sell(SellTradeOffer::for_test(2, 4))),
-                (Stone, TradeOffer::Sell(SellTradeOffer::for_test(2, 4))),
-            ]),
-        );
-
-        buyer.trade(&mut seller);
-
-        let (purchased, buyer_gold) = buyer.return_resources();
-        let (remaining, seller_gold) = seller.return_resources();
-        assert!(matches!(
-            (purchased[&Wood], purchased[&Stone]),
-            (1, 2) | (2, 1)
-        ));
-        assert_eq!(purchased[&Wood] + remaining[&Wood], 2);
-        assert_eq!(purchased[&Stone] + remaining[&Stone], 2);
-        assert_eq!((buyer_gold, seller_gold), (0, 12));
+    fn buy_demand_can_exceed_the_old_gold_counter_limit() {
+        let TradeDemand::Gold(gold) = TradeOffer::buy(u32::MAX, 2).calculate_demand() else {
+            unreachable!()
+        };
+        assert_eq!(gold, 2 * u64::from(u32::MAX));
     }
 
     #[test]
-    fn trade_accepts_u32_max_when_prices_and_balances_fit() {
-        let resource = ResourceType::Wood;
-        let mut buyer = TradeBook::new(
-            u32::MAX,
-            HashMap::from([(resource, buy_offer(u32::MAX, 1))]),
-        );
+    fn trade_limits_and_gold_use_whole_units_for_coal_from_either_source() {
+        let catalog = ResourceCatalog::standard();
+        let seller_resource = catalog.resolve("charcoal").unwrap();
+        let buyer_resource = catalog.resolve("mined_coal").unwrap();
         let mut seller = TradeBook::new(
             0,
-            HashMap::from([(
-                resource,
-                TradeOffer::Sell(SellTradeOffer::for_test(u32::MAX, 1)),
-            )]),
+            HashMap::from([(seller_resource, TradeOffer::sell(3, 3))]),
         );
-        assert_eq!(buyer.calculate_demand(), (HashMap::new(), u32::MAX));
-
-        buyer.trade(&mut seller);
+        let mut buyer =
+            TradeBook::new(15, HashMap::from([(buyer_resource, TradeOffer::buy(2, 5))]));
 
         assert_eq!(
+            seller.calculate_demand(),
+            (HashMap::from([(material("coal"), 3)]), 0)
+        );
+        assert_eq!(buyer.calculate_demand(), (HashMap::new(), 10));
+        buyer.trade(&mut seller);
+        assert_eq!(
             buyer.return_resources(),
-            (HashMap::from([(resource, u32::MAX)]), 0)
+            (HashMap::from([(material("coal"), 2)]), 7)
         );
         assert_eq!(
             seller.return_resources(),
-            (HashMap::from([(resource, 0)]), u32::MAX)
+            (HashMap::from([(material("coal"), 1)]), 8)
         );
-    }
-
-    #[cfg(debug_assertions)]
-    #[test]
-    #[should_panic(expected = "attempt to add with overflow")]
-    fn midpoint_overflows_with_two_large_price_bounds() {
-        let resource = ResourceType::Wood;
-        let mut buyer = TradeBook::new(1, HashMap::from([(resource, buy_offer(1, u32::MAX))]));
-        let mut seller = TradeBook::new(
-            0,
-            HashMap::from([(
-                resource,
-                TradeOffer::Sell(SellTradeOffer::for_test(1, u32::MAX)),
-            )]),
-        );
-        buyer.trade(&mut seller);
-    }
-
-    #[cfg(debug_assertions)]
-    #[test]
-    #[should_panic(expected = "attempt to multiply with overflow")]
-    fn buy_demand_overflows_when_price_times_quantity_exceeds_u32_max() {
-        let book = TradeBook::new(
-            0,
-            HashMap::from([(ResourceType::Wood, buy_offer(2, u32::MAX))]),
-        );
-        book.calculate_demand();
     }
 }

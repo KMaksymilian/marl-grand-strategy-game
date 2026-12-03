@@ -13,7 +13,11 @@ impl DijkstraFlood {
         start: (usize, usize),
         budget: u32,
     ) -> Vec<Point> {
-        if PathFinder::is_ocean(map, PathFinder::point_to_idx(start, map.width)) {
+        if start.0 >= map.width
+            || start.1 >= map.height
+            || !path_finder.matches_map(map)
+            || map.is_ocean_at_index(PathFinder::point_to_idx(start, map.width))
+        {
             return Vec::new();
         }
 

@@ -1,0 +1,178 @@
+# The order of entries is the default settlement warehouse priority.
+# Each content identifier maps to a stable simulation resource.
+
+[deposits]
+max_vein_tiles = 16 # Includes the focus tile.
+max_veins = 100 # Across the map. Set to 0 to disable generated veins.
+
+[[resources]]
+id = "wood"
+name = "Wood"
+tier = 1
+category = "construction_material"
+
+[[resources]]
+id = "stone"
+name = "Stone"
+tier = 1
+category = "construction_material"
+
+[[resources]]
+id = "grain"
+name = "Grain"
+tier = 1
+category = "raw_food"
+
+[[resources]]
+id = "cattle"
+name = "Cattle"
+tier = 1
+category = "raw_food"
+
+[[resources]]
+id = "fish"
+name = "Fish"
+tier = 1
+category = "raw_food"
+
+[[resources]]
+id = "dates"
+name = "Dates"
+tier = 1
+category = "raw_food"
+
+[[resources]]
+id = "clay"
+name = "Clay"
+tier = 1
+category = "construction_material"
+
+[[resources]]
+id = "limestone"
+name = "Limestone"
+tier = 1
+category = "construction_material"
+
+[[resources]]
+id = "coal"
+name = "Coal"
+tier = 1
+category = "metal"
+aliases = ["charcoal", "mined_coal"]
+
+[resources.deposit]
+probabilities = { forest = 25, rainforest = 10, hills = 5, taiga = 30 }
+
+[[resources]]
+id = "iron_ore"
+name = "Iron Ore"
+tier = 1
+category = "metal"
+
+[resources.deposit]
+max_vein_tiles = 14
+probabilities = { forest = 5, hills = 25, taiga = 5, tundra = 30, snow = 20 }
+
+[[resources]]
+id = "copper_ore"
+name = "Copper Ore"
+tier = 1
+category = "metal"
+
+[resources.deposit]
+max_vein_tiles = 10
+probabilities = { desert = 30, hills = 20, tundra = 5 }
+
+[[resources]]
+id = "tin_ore"
+name = "Tin Ore"
+tier = 1
+category = "metal"
+
+[resources.deposit]
+max_vein_tiles = 8
+probabilities = { desert = 5, tundra = 10, snow = 20 }
+
+[[resources]]
+id = "bread"
+name = "Bread"
+tier = 2
+category = "processed_food"
+
+[[resources]]
+id = "meat"
+name = "Meat"
+tier = 2
+category = "processed_food"
+
+[[resources]]
+id = "smoked_fish"
+name = "Smoked Fish"
+tier = 2
+category = "processed_food"
+
+[[resources]]
+id = "date_syrup"
+name = "Date Syrup"
+tier = 2
+category = "processed_food"
+
+[[resources]]
+id = "planks"
+name = "Planks"
+tier = 2
+category = "construction_material"
+
+[[resources]]
+id = "stone_bricks"
+name = "Stone Bricks"
+tier = 2
+category = "construction_material"
+
+[[resources]]
+id = "bricks"
+name = "Bricks"
+tier = 2
+category = "construction_material"
+
+[[resources]]
+id = "steel"
+name = "Steel"
+tier = 2
+category = "metal"
+
+[[resources]]
+id = "bronze"
+name = "Bronze"
+tier = 2
+category = "metal"
+
+[[resources]]
+id = "fortification_components"
+name = "Fortification Components"
+tier = 3
+category = "defense"
+
+[[resources]]
+id = "furniture"
+name = "Furniture"
+tier = 3
+category = "crafted_good"
+
+[[resources]]
+id = "tools"
+name = "Tools"
+tier = 3
+category = "crafted_good"
+
+[[resources]]
+id = "monument_components"
+name = "Monument Components"
+tier = 3
+category = "crafted_good"
+
+[[resources]]
+id = "beer"
+name = "Beer"
+tier = 2
+category = "beverage"

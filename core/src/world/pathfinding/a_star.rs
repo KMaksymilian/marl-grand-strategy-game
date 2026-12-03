@@ -25,14 +25,12 @@ impl AStar {
         start: (usize, usize),
         end: (usize, usize),
     ) -> Option<u32> {
-        let size = map.width.checked_mul(map.height)?;
         if start.0 >= map.width
             || start.1 >= map.height
             || end.0 >= map.width
             || end.1 >= map.height
             || map.width > i32::MAX as usize
             || map.height > i32::MAX as usize
-            || map.terrain.len() != size
             || !path_finder.matches_map(map)
         {
             return None;
@@ -40,7 +38,7 @@ impl AStar {
         let start_idx: usize = PathFinder::point_to_idx(start, map.width);
         let end_idx: usize = PathFinder::point_to_idx(end, map.width);
 
-        if PathFinder::is_ocean(map, start_idx) || PathFinder::is_ocean(map, end_idx) {
+        if map.is_ocean_at_index(start_idx) || map.is_ocean_at_index(end_idx) {
             return None;
         }
 

@@ -1,7 +1,4 @@
-use crate::{
-    world::terrain::elevation::Elevation,
-    world::{coordinates::Point, map::Map},
-};
+use crate::world::{coordinates::Point, map::Map};
 
 pub(super) const STRAIGHT: u32 = 10;
 pub(super) const DIAGONAL: u32 = 14;
@@ -64,6 +61,7 @@ impl PathFinder {
         self.width == map.width
             && self.height == map.height
             && map.width.checked_mul(map.height) == Some(self.nodes.len())
+            && map.terrain.len() == self.nodes.len()
     }
 
     /// Best known cost to reach `idx` in the current search (`u32::MAX` if unreached).
@@ -142,15 +140,11 @@ impl PathFinder {
             if x >= map.width || y >= map.height {
                 return None;
             }
-            if Self::is_ocean(map, Self::point_to_idx((x, y), map.width)) {
+            if map.is_ocean_at_index(Self::point_to_idx((x, y), map.width)) {
                 return None;
             }
             Some(((x, y), step))
         })
-    }
-
-    pub(super) fn is_ocean(map: &Map, idx: usize) -> bool {
-        map.terrain[idx].elevation_val < Elevation::OCEAN_LEVEL
     }
 
     pub(super) fn move_cost(map: &Map, from: usize, to: usize, step: u32) -> u32 {

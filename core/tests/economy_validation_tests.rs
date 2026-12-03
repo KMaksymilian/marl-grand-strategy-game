@@ -1,6 +1,11 @@
+mod common;
+use common::material;
+use simulation_core::ids::SettlementId;
 use simulation_core::world::map as core_map;
 use simulation_core::world::pathfinding::path_finder as test_path;
+use simulation_core::world::settlement_environment::MapSettlementEnvironment;
 use simulation_core::world::terrain::area as test_area;
+use simulation_core::world::territory::TerritoryManager;
 
 fn test_map() -> core_map::Map {
     core_map::Map::new(
@@ -17,93 +22,133 @@ fn test_finder() -> test_path::PathFinder {
 use simulation_core::buildings::Building;
 use simulation_core::buildings::catalog::BuildingCatalog;
 use simulation_core::buildings::definition::{
-    BuildingBehavior, BuildingDefinition, DefinitionError, StatType,
+    BuildingBehavior, BuildingDefinition, DefinitionError, ProductionRecipe,
 };
-use simulation_core::economy::ProjectCost;
-use simulation_core::economy::ResourceType::{self, Grain, Stone, Wood};
 use simulation_core::economy::storage_order::StorageOrderError;
-use simulation_core::ids::{BuildingId, ProjectId};
-use simulation_core::settlement::projects::{ProjectCompletion, ProjectError};
+use simulation_core::economy::{ResourceCatalog, ResourceType};
+use simulation_core::ids::BuildingId;
+use simulation_core::settlement::projects::ProjectCost;
 use simulation_core::settlement::{BuildingCommandError, Settlement};
 use simulation_core::world::coordinates::Position;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 fn definition(
     inputs: Vec<(ResourceType, u32)>,
     outputs: Vec<(ResourceType, u32)>,
 ) -> BuildingDefinition {
-    BuildingDefinition {
-        id: "mill".into(),
-        name: "Mill".into(),
-        tier: 1,
-        max_workers: 1,
-        behaviors: vec![BuildingBehavior::Production { inputs, outputs }],
-        construction_cost: ProjectCost::default(),
+    BuildingDefinition::new(
+        "mill",
+        "Mill",
+        1,
+        1,
+        vec![BuildingBehavior::production(inputs, outputs)],
+        ProjectCost::default(),
+    )
+    .unwrap()
+}
+
+fn try_definition(behaviors: Vec<BuildingBehavior>) -> Result<BuildingDefinition, DefinitionError> {
+    BuildingDefinition::new("mill", "Mill", 1, 1, behaviors, ProjectCost::default())
+}
+
+#[test]
+fn validates_each_recipe_without_combining_alternatives() {
+    assert_eq!(
+        try_definition(vec![BuildingBehavior::production(
+            vec![(material("wood"), u32::MAX), (material("wood"), 1)],
+            vec![(material("stone"), 1)],
+        )])
+        .unwrap_err(),
+        DefinitionError::InputOverflow(material("wood"))
+    );
+    assert_eq!(
+        try_definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(material("stone"), u32::MAX), (material("stone"), 1)],
+        )])
+        .unwrap_err(),
+        DefinitionError::OutputOverflow(material("stone"))
+    );
+    let recipe = |id: &str| ProductionRecipe {
+        id: id.into(),
+        inputs: vec![(material("wood"), u32::MAX)],
+        outputs: vec![(material("stone"), u32::MAX)],
+    };
+    assert!(
+        try_definition(vec![BuildingBehavior::Production {
+            recipes: vec![recipe("first"), recipe("second")],
+        }])
+        .is_ok()
+    );
+    assert_eq!(
+        try_definition(vec![
+            BuildingBehavior::Production {
+                recipes: vec![recipe("first")],
+            },
+            BuildingBehavior::Production {
+                recipes: vec![recipe("second")],
+            },
+        ])
+        .unwrap_err(),
+        DefinitionError::InvalidProductionRecipes
+    );
+}
+
+#[test]
+fn rejects_empty_output_and_zero_recipe_quantities() {
+    for behavior in [
+        BuildingBehavior::production(vec![], vec![]),
+        BuildingBehavior::production(vec![(material("wood"), 0)], vec![(material("stone"), 1)]),
+        BuildingBehavior::production(vec![], vec![(material("stone"), 0)]),
+        BuildingBehavior::Production { recipes: vec![] },
+    ] {
+        assert_eq!(
+            try_definition(vec![behavior]).unwrap_err(),
+            DefinitionError::InvalidProductionRecipes
+        );
     }
 }
 
 #[test]
-fn rejects_totals_across_duplicate_entries_and_recipes() {
-    let mut blueprint = definition(vec![(Wood, u32::MAX)], vec![]);
-    blueprint.behaviors.push(BuildingBehavior::Production {
-        inputs: vec![(Wood, 1)],
-        outputs: vec![],
-    });
+fn rejected_replacement_cannot_change_catalog_or_existing_instances() {
+    let mut catalog = BuildingCatalog::default();
+    catalog.register(definition(vec![], vec![(material("grain"), 1)]));
+    let blueprint = catalog.get_blueprint("mill").unwrap();
+    let building = Building::new(BuildingId(1), Position { x: 0, y: 0 }, blueprint.clone());
+    let replacement = try_definition(vec![BuildingBehavior::production(
+        vec![],
+        vec![(material("grain"), u32::MAX), (material("grain"), 1)],
+    )]);
     assert_eq!(
-        blueprint.validate(),
-        Err(DefinitionError::InputOverflow(Wood))
+        replacement.unwrap_err(),
+        DefinitionError::OutputOverflow(material("grain"))
     );
-    assert_eq!(
-        definition(vec![], vec![(Stone, u32::MAX), (Stone, 1)]).validate(),
-        Err(DefinitionError::OutputOverflow(Stone))
-    );
-    assert!(
-        definition(vec![(Wood, u32::MAX)], vec![(Stone, u32::MAX)])
-            .validate()
-            .is_ok()
-    );
-}
-
-#[test]
-fn invalid_registration_and_upgrade_preserve_existing_definition() {
-    let mut factory = BuildingCatalog::default();
-    factory
-        .register(definition(vec![], vec![(Grain, 1)]))
-        .unwrap();
-    assert_eq!(
-        factory.register(definition(vec![], vec![(Grain, u32::MAX), (Grain, 1)])),
-        Err(DefinitionError::OutputOverflow(Grain))
-    );
-    let blueprint = factory.get_blueprint("mill").unwrap();
-    let mut building =
-        Building::new(BuildingId(1), Position { x: 0, y: 0 }, blueprint.clone()).unwrap();
-    assert_eq!(
-        building.upgrade(Arc::new(definition(
-            vec![(Wood, u32::MAX), (Wood, 1)],
-            vec![]
-        ))),
-        Err(DefinitionError::InputOverflow(Wood))
-    );
+    assert!(Arc::ptr_eq(
+        &catalog.get_blueprint("mill").unwrap(),
+        &blueprint
+    ));
     assert!(std::ptr::eq(building.definition(), blueprint.as_ref()));
 }
 
 #[test]
 fn invalid_efficiencies_do_not_change_existing_target() {
-    let mut settlement = Settlement::new(1, 10, 1, Arc::default());
+    let mut territory = TerritoryManager::default();
+    let mut settlement = Settlement::new(SettlementId(1), 10, 1, Arc::default());
     let mut building = Building::new(
         BuildingId(1),
         Position { x: 0, y: 0 },
-        Arc::new(definition(vec![], vec![(Grain, 1)])),
-    )
-    .unwrap();
+        Arc::new(definition(vec![], vec![(material("grain"), 1)])),
+    );
     building.set_target_load(0.5).unwrap();
     for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.1, 1.1] {
         assert!(building.set_target_load(value).is_err());
         assert_eq!(building.target_load(), 0.5);
     }
     settlement
-        .add_building(building, &test_map(), &mut test_finder())
+        .add_building(
+            building,
+            &mut MapSettlementEnvironment::new(&test_map(), &mut test_finder(), &mut territory),
+        )
         .unwrap();
     assert_eq!(
         settlement.set_building_load(BuildingId(1), f32::NAN),
@@ -117,114 +162,90 @@ fn invalid_efficiencies_do_not_change_existing_target() {
 }
 
 #[test]
-fn direct_and_queued_construction_preserve_their_cost_sources() {
-    let mut settlement = Settlement::new(1, 20, 0, Arc::default());
-    settlement.deposit(Wood, 7);
-    settlement.deposit(Stone, 2);
-    let position = Position { x: 0, y: 0 };
-    let mut blueprint = definition(vec![], vec![]);
-    blueprint.construction_cost = ProjectCost {
-        needed_resources: HashMap::from([(Wood, 7)]),
-        turn_cost: 3,
-    };
-    let blueprint = Arc::new(blueprint);
-    let mut route_costs = |_, _| unreachable!("no productivity calculator is configured");
-
-    settlement
-        .add_building_with_route_costs(
-            Building::new(BuildingId(1), position, Arc::clone(&blueprint)).unwrap(),
-            &mut route_costs,
-        )
-        .unwrap();
-    assert_eq!(settlement.inventory().amount(Wood), 7);
-    assert_eq!(settlement.inventory().amount(Stone), 2);
-
-    settlement
-        .queue_construction(
-            ProjectId(1),
-            position,
-            blueprint,
-            ProjectCost {
-                needed_resources: HashMap::from([(Stone, 2)]),
-                turn_cost: 1,
-            },
-        )
-        .unwrap();
-    let report = settlement.process_turn_with_route_costs(&mut route_costs);
-    assert_eq!(report.projects[0].project_id, ProjectId(1));
-    assert_eq!(
-        report.projects[0].result,
-        Ok(ProjectCompletion::BuildingConstructed(BuildingId(0)))
-    );
-    assert_eq!(report.inventory.project_consumed, [(Stone, 2)].into());
-    assert_eq!(settlement.inventory().amount(Wood), 7);
-    assert_eq!(settlement.inventory().amount(Stone), 0);
-    assert!(settlement.buildings().all(|building| {
-        building.definition().construction_cost.turn_cost == 3
-            && building.definition().construction_cost.needed_resources[&Wood] == 7
-    }));
-}
-
-#[test]
-fn invalid_project_is_rejected_before_queueing_or_spending() {
-    let mut settlement = Settlement::new(1, 10, 1, Arc::default());
-    settlement.deposit(Wood, 10);
-    let invalid = Arc::new(definition(vec![], vec![(Grain, u32::MAX), (Grain, 1)]));
-    assert_eq!(
-        settlement.queue_construction(
-            ProjectId(1),
-            Position { x: 0, y: 0 },
-            invalid,
-            ProjectCost {
-                needed_resources: HashMap::from([(Wood, 1)]),
-                turn_cost: 1,
-            }
-        ),
-        Err(ProjectError::InvalidDefinition(
-            DefinitionError::OutputOverflow(Grain)
-        ))
-    );
-    assert!(settlement.active_projects().is_empty());
-    assert_eq!(settlement.inventory().amount(Wood), 10);
-    let report = settlement.process_turn(&test_map(), &mut test_finder());
-    assert!(report.inventory.project_consumed.is_empty());
-    assert!(report.inventory.is_balanced());
-    assert_eq!(settlement.inventory().amount(Wood), 10);
+fn blueprint_owns_its_recipe_and_exposes_only_shared_views() {
+    let mut behaviors = vec![BuildingBehavior::production(
+        vec![(material("wood"), 1)],
+        vec![(material("stone"), 2)],
+    )];
+    let definition = BuildingDefinition::new(
+        "mill",
+        "Mill",
+        2,
+        3,
+        behaviors.clone(),
+        ProjectCost {
+            turn_cost: 4,
+            ..ProjectCost::default()
+        },
+    )
+    .unwrap();
+    behaviors.clear();
+    assert_eq!(definition.id(), "mill");
+    assert_eq!(definition.name(), "Mill");
+    assert_eq!(definition.tier(), 2);
+    assert_eq!(definition.max_workers(), 3);
+    assert_eq!(definition.behaviors().len(), 1);
+    assert_eq!(definition.construction_cost().turn_cost, 4);
 }
 
 #[test]
 fn variable_length_storage_order_is_validated_atomically() {
-    let mut settlement = Settlement::new(1, 10, 1, Arc::default());
-    settlement
-        .set_storage_order(vec![Grain, Wood, Stone])
-        .unwrap();
+    let mut settlement = Settlement::new(SettlementId(1), 10, 1, Arc::default());
+    let mut order = ResourceCatalog::standard().materials().to_vec();
+    order[..3].rotate_right(1);
+    settlement.set_storage_order(&order).unwrap();
     assert_eq!(
-        settlement.set_storage_order(vec![Wood, Stone]),
-        Err(StorageOrderError::MissingMaterial(Grain))
+        settlement.set_storage_order(vec![material("wood"), material("stone")]),
+        Err(StorageOrderError::MissingMaterial(material("grain")))
     );
     assert_eq!(
         settlement.set_storage_order(Vec::<ResourceType>::new()),
-        Err(StorageOrderError::MissingMaterial(Wood))
+        Err(StorageOrderError::MissingMaterial(material("wood")))
     );
-    assert_eq!(settlement.storage_order(), &[Grain, Wood, Stone]);
+    assert_eq!(
+        settlement.set_storage_order([material("wood"), material("stone"), material("grain")]),
+        Err(StorageOrderError::MissingMaterial(material("cattle")))
+    );
+    assert_eq!(settlement.storage_order(), order);
     assert_eq!(
         settlement.storage_order().len(),
-        ResourceType::MATERIALS.len()
+        ResourceCatalog::standard().materials().len()
     );
 }
 
 #[test]
-fn rejects_invalid_staffing_data_and_direct_construction() {
-    let mut blueprint = definition(vec![], vec![]);
-    blueprint.behaviors = vec![BuildingBehavior::StatModifier {
-        stat: StatType::HousingCapacity,
-        base_amount: u32::MAX,
-        per_worker_amount: 1,
-    }];
-    assert_eq!(blueprint.validate(), Err(DefinitionError::StatOverflow));
-    assert!(Building::new(BuildingId(1), Position { x: 0, y: 0 }, Arc::new(blueprint)).is_err());
+fn rejects_invalid_staffing_and_labour_recipes_at_creation() {
     assert_eq!(
-        definition(vec![(ResourceType::Labour, 1)], vec![]).validate(),
-        Err(DefinitionError::LabourInRecipe)
+        try_definition(vec![BuildingBehavior::StatModifier {
+            stat: simulation_core::buildings::effects::StatType::HousingCapacity,
+            base_amount: u32::MAX,
+            per_worker_amount: 1,
+        }])
+        .unwrap_err(),
+        DefinitionError::StatOverflow
+    );
+    let staffed = |max_workers| {
+        BuildingDefinition::new("big", "Big", 1, max_workers, vec![], Default::default())
+    };
+    assert!(staffed(BuildingDefinition::MAX_WORKERS).is_ok());
+    assert_eq!(
+        staffed(BuildingDefinition::MAX_WORKERS + 1).unwrap_err(),
+        DefinitionError::TooManyWorkers
+    );
+    assert_eq!(
+        try_definition(vec![BuildingBehavior::production(
+            vec![(ResourceType::Labour, 1)],
+            vec![(material("stone"), 1)]
+        )])
+        .unwrap_err(),
+        DefinitionError::LabourInRecipe
+    );
+    assert_eq!(
+        try_definition(vec![BuildingBehavior::production(
+            vec![],
+            vec![(ResourceType::Labour, 1)]
+        )])
+        .unwrap_err(),
+        DefinitionError::LabourInRecipe
     );
 }

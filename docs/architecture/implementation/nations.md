@@ -16,21 +16,21 @@ are data for the systems that apply them. Diplomacy follows `diplomacy.toml`
 
 | Part | Source |
 | --- | --- |
-| `Nation` (treasury, stock, tax rate, capital) | [domain/nation/mod.rs](../../../core/src/domain/nation/mod.rs) |
-| `NationRegistry` (nations and ownership) | [domain/nation/registry.rs](../../../core/src/domain/nation/registry.rs) |
-| `NationTurnReport` | [domain/nation/report.rs](../../../core/src/domain/nation/report.rs) |
-| `Ownership` (owner, conquest turns, under attack) | [domain/nation/registry.rs](../../../core/src/domain/nation/registry.rs) |
-| `tax_amount`, `TaxStatus`, tax reports | [domain/nation/taxation.rs](../../../core/src/domain/nation/taxation.rs) |
-| Tax collection | [domain/world/state/taxation.rs](../../../core/src/domain/world/state/taxation.rs) |
-| Ownership changes, capital succession, extinction, subsidies | [domain/world/state/nations.rs](../../../core/src/domain/world/state/nations.rs) |
+| `Nation` (treasury, stock, tax rate, capital) | [nation/mod.rs](../../../core/src/nation/mod.rs) |
+| `NationRegistry` (nations and ownership) | [nation/registry.rs](../../../core/src/nation/registry.rs) |
+| `NationTurnReport` | [nation/report.rs](../../../core/src/nation/report.rs) |
+| `Ownership` (owner, conquest turns, under attack) | [nation/registry.rs](../../../core/src/nation/registry.rs) |
+| `tax_amount`, `TaxStatus`, tax reports | [nation/taxation.rs](../../../core/src/nation/taxation.rs) |
+| Tax collection | [world/state/taxation.rs](../../../core/src/world/state/taxation.rs) |
+| Ownership changes, capital succession, extinction, subsidies | [world/state/nations.rs](../../../core/src/world/state/nations.rs) |
 | Decision contract and results | [application/commands/nation/contract.rs](../../../core/src/application/commands/nation/contract.rs), [response.rs](../../../core/src/application/commands/nation/response.rs) |
 | Validation and execution | [handler.rs](../../../core/src/application/commands/nation/handler.rs) |
 | Observation | [queries/nation_observation.rs](../../../core/src/application/queries/nation_observation.rs), [queries/observe_nation.rs](../../../core/src/application/queries/observe_nation.rs) |
-| `DecreeId`, `DecreeEffects`, `DecreeState`, `DecreeBook` | [domain/nation/decree.rs](../../../core/src/domain/nation/decree.rs) |
-| `DecreeCatalog`, `DecreeRules` (loaded from [decrees.toml](../../../decrees.toml)) | [domain/nation/decree_catalog.rs](../../../core/src/domain/nation/decree_catalog.rs) |
-| Decree operations in World | [domain/world/state/decrees.rs](../../../core/src/domain/world/state/decrees.rs) |
-| `Relation`, `Treaty`, `Diplomacy`, `DiplomacyRules` (loaded from [diplomacy.toml](../../../diplomacy.toml)), events and errors | [domain/nation/diplomacy.rs](../../../core/src/domain/nation/diplomacy.rs) |
-| Relation lookups, trade block, diplomatic actions in World | [domain/world/state/diplomacy.rs](../../../core/src/domain/world/state/diplomacy.rs) |
+| `DecreeId`, `DecreeEffects`, `DecreeState`, `DecreeBook` | [nation/decree.rs](../../../core/src/nation/decree.rs) |
+| `DecreeCatalog`, `DecreeRules` (loaded from [decrees.toml](../../../decrees.toml)) | [nation/decree_catalog.rs](../../../core/src/nation/decree_catalog.rs) |
+| Decree operations in World | [world/state/decrees.rs](../../../core/src/world/state/decrees.rs) |
+| `Relation`, `Treaty`, `Diplomacy`, `DiplomacyRules` (loaded from [diplomacy.toml](../../../diplomacy.toml)), events and errors | [nation/diplomacy.rs](../../../core/src/nation/diplomacy.rs) |
+| Relation lookups, trade block, diplomatic actions in World | [world/state/diplomacy.rs](../../../core/src/world/state/diplomacy.rs) |
 | Tests | [nation_tests.rs](../../../core/tests/nation_tests.rs), [taxation_tests.rs](../../../core/tests/taxation_tests.rs), [decree_tests.rs](../../../core/tests/decree_tests.rs), [diplomacy_tests.rs](../../../core/tests/diplomacy_tests.rs) |
 
 ## Ownership
@@ -103,9 +103,9 @@ state from the nation layer each turn.
 
 | What | Where | Rule from the specification |
 | --- | --- | --- |
-| Tax factor of happiness | `Nation::tax_rate` ([nation/mod.rs](../../../core/src/domain/nation/mod.rs)) | `10 − rate × 100` points in every settlement of the nation |
-| Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/domain/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
-| Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/domain/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
+| Tax factor of happiness | `Nation::tax_rate` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | `10 − rate × 100` points in every settlement of the nation |
+| Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
+| Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
 | War weariness | `Nation::war_weariness` | Subtract the national value from each settlement's score |
 | Gold income | Settlement economic updates | Credit income from opening population and the turn's happiness snapshot |
 
@@ -214,8 +214,9 @@ proposals, ended truces).
   a member of B's alliance and a member of A's becomes a truce as well
   (`allied_truces` in `proposal_accepted`, `peace_joined` events); alliances are
   taken as they are at the moment of peace. Then neutrality (`truce_ended`).
-  Settlements keep their owners (status quo). Armies, which return home after
-  peace, are marked with `ARMY` in `World::respond_to_proposal`.
+  Settlements keep their owners (status quo). Armies on the other side's land
+  return to the nearest own province in the war phase of the same turn (see
+  [Military](military.md#war-on-the-map-11)).
 - **Trade block.** Settlements of nations at war or under an embargo cannot
   trade: `order_caravan` is rejected with `trade_blocked` (with the receiver's
   `nation_id`), a funded caravan of a turn with a new war or embargo does not
@@ -248,6 +249,7 @@ proposals, ended truces).
 | `enact_decree` | `decree_enacted` with the `upkeep` per active turn | `unknown_decree`, `decree_already_enacted`, `decree_on_cooldown` (`turns_left`), `no_free_decree_slot`, `conflict` for the same decree twice |
 | `revoke_decree` | `decree_revoked` with `cooldown_turns` | `unknown_decree`, `decree_not_active` (also a pending one), `decree_minimum_duration` (`turns_left`), `conflict` |
 | `declare_war`, `declare_embargo`, `lift_embargo`, `break_trade_agreement`, `break_alliance`, `propose_treaty`, `respond_to_proposal` | `diplomacy` with a `DiplomaticOutcome` (`war_declared`, `embargo_declared`, `embargo_lifted`, `treaty_broken`, `proposal_sent`, `proposal_accepted`, `proposal_rejected`) | `diplomacy` with a `DiplomacyError` (`unknown_nation`, `diplomacy_with_self`, `invalid_relation`, `truce_in_force`, `warning_period`, `not_embargo_imposer`, `proposal_already_pending`, `no_such_proposal`), `conflict` for a second action towards the same nation |
+| `recruit_units`, `disband_army`, `merge_armies`, `split_army`, `move_army` | see [Military](military.md) | |
 
 A decree ID only needs the snake-case shape to parse; whether it exists in the
 catalogue is checked by validation (`unknown_decree`), so the contract does not
@@ -263,9 +265,9 @@ settlement actually received.
 ## Global turn
 
 ```
-nation decisions -> decree upkeep -> settlement decisions -> Preparation -> Allocation ->
+nation decisions -> decree upkeep -> army upkeep -> war (withdrawals, marches, battles, sieges) -> settlement decisions -> Preparation -> Allocation ->
 Consumption -> Construction -> Production -> Taxation -> EconomicUpdates ->
-trade dispatch -> national timers, decree states, truces and proposals -> nation reports
+trade dispatch -> recruitments -> garrisons refill -> national timers, decree states, truces and proposals -> nation reports
 ```
 
 `Simulation::queue_nation_decision` accepts decisions of existing nations. Nation
@@ -274,7 +276,8 @@ decide under the new policy and can use this turn's subsidies.
 `SimulationTurnReport::nation_decisions` holds the outcomes and
 `SimulationTurnReport::nations` each nation's own `NationTurnReport` (tax rate,
 capital, capital-loss turns, settlements, closing treasury and stock, taxes,
-decree states and `decree_upkeep`, diplomatic events concerning the nation).
+decree states and `decree_upkeep`, diplomatic events concerning the nation,
+`military`).
 Decrees advance with the national timers:
 pending becomes active, active counts a turn, cooldowns run down. Settlement
 decisions stay independent: a nation never builds, staffs or trades for its
@@ -289,8 +292,11 @@ population, gold, conquest turns, under attack, free warehouse capacity), the ID
 of other nations, `decrees` (slots, used slots, minimum duration, cooldown,
 states, the upkeep of every decree of the catalogue and the combined effects),
 `diplomacy` (relation with every nation and the turn it started, nations in the
-warning period, own incoming and outgoing proposals, every nation's reputation)
-and `last_turn`. Proposals between other nations are not visible. Another
+warning period, own incoming and outgoing proposals, every nation's reputation),
+`military` (own armies, recruitments, conscription pools, upkeep), `troops`
+(latest foreign troop observation of each province from own and allied armies
+and settlements, see [Military](military.md#troop-visibility-mgs-45)) and
+`last_turn`. Proposals between other nations are not visible. Another
 nation's treasury, stock and policy are not visible.
 
 A settlement's `SettlementObservation::nation` shows its owner's policy (nation,

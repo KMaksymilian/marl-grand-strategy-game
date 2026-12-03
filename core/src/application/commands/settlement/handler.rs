@@ -3,9 +3,9 @@ use super::{
     ActionEffect, ActionError, ActionOutcome, ActionResult, CommandDispatch, DecisionOutcome,
     SettlementAction, SettlementDecision,
 };
-use crate::domain::ids::{BuildingId, ProjectId};
-use crate::domain::spatial::Position;
-use crate::domain::world::WorldError;
+use crate::ids::{BuildingId, ProjectId};
+use crate::spatial::Position;
+use crate::world::WorldError;
 use std::collections::HashMap;
 
 /// Objects that successful actions may claim once within one decision.

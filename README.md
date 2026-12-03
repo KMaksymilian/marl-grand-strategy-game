@@ -47,9 +47,9 @@ graph TD
 
 The Rust application generates and displays a map, with camera controls and A*/Dijkstra
 overlays. The domain library implements settlement inventories, population needs,
-production, construction/upgrade projects, configurable travel-cost productivity,
-and prototype trade books and caravans. A headless `Simulation` coordinates global
-settlement phases, trade matching, and caravan travel with an ordered registry.
+production, construction and upgrades, and configurable travel-cost productivity.
+A headless `Simulation` coordinates registered settlements, market matching and
+caravan transport. `simulation_core` exposes its functional modules at the crate root.
 The graphical frame loop renders the world. The headless example drives turns.
 Nations can submit decisions through Rust. AI training remains future work.
 

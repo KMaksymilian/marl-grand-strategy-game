@@ -38,3 +38,12 @@ fn configured_scenario_has_a_repeatable_start_and_settles_a_delivery() {
     assert_eq!(scenario.simulation.current_turn(), 500);
     assert_eq!(received, 1000);
 }
+
+#[test]
+fn configured_settlement_gold_is_deposited_when_the_scenario_loads() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios/reference-trade.toml");
+    let scenario = Scenario::load(path).unwrap();
+    let world = scenario.simulation.world();
+    assert_eq!(world.settlement(SettlementId(0)).unwrap().gold(), 0);
+    assert_eq!(world.settlement(SettlementId(1)).unwrap().gold(), 5000);
+}

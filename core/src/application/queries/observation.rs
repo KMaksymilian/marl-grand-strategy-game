@@ -7,17 +7,16 @@
 //! partners. Not visible: other settlements' stock, gold, buildings, projects,
 //! live offers, caravans and any tile outside the own province. Returned
 //! caravans supply dated foreign-market snapshots.
+pub use super::troop_observation::TroopObservation;
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
-use crate::domain::buildings::effects::StatType;
-use crate::domain::buildings::passive::{
-    PassiveBuildingEffects, PassiveBuildingRules, TradeLimitBonuses,
-};
-use crate::domain::economy::ResourceType;
-use crate::domain::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
-use crate::domain::nation::decree::DecreeId;
-use crate::domain::spatial::Position;
-use crate::domain::world::terrain::elevation::Elevation;
-use crate::domain::world::terrain::moisture::Moisture;
+use crate::buildings::effects::StatType;
+use crate::buildings::passive::{PassiveBuildingEffects, PassiveBuildingRules, TradeLimitBonuses};
+use crate::economy::ResourceType;
+use crate::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
+use crate::nation::decree::DecreeId;
+use crate::spatial::Position;
+use crate::world::terrain::elevation::Elevation;
+use crate::world::terrain::moisture::Moisture;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -58,6 +57,9 @@ pub struct SettlementObservation {
     pub building_types: Vec<BuildingTypeObservation>,
     /// Policy of the owning nation; every settlement belongs to one (§5.3).
     pub nation: NationPolicyObservation,
+    /// Latest troop observation of each province from this settlement's own
+    /// watch and its returned caravans, ascending province ID (MGS-45).
+    pub troops: Vec<TroopObservation>,
 }
 
 impl SettlementObservation {
@@ -175,7 +177,7 @@ pub struct LastTurnObservation {
     /// Share of the population's needs met, from 0.0 to 1.0.
     pub satisfaction_percent: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub happiness: Option<crate::domain::settlement::turn_report::HappinessTurnReport>,
+    pub happiness: Option<crate::settlement::turn_report::HappinessTurnReport>,
     pub missing_needs: Vec<ResourceType>,
     pub produced: ResourceTotals,
     pub population_consumed: ResourceTotals,
@@ -278,7 +280,7 @@ pub struct BuildingTypeObservation {
     pub requires_province_deposit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biome_efficiencies:
-        Option<std::collections::BTreeMap<crate::domain::world::terrain::biome::Biome, u8>>,
+        Option<std::collections::BTreeMap<crate::world::terrain::biome::Biome, u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passive_rules: Option<PassiveBuildingRules>,
     /// Quantities per fully staffed turn.

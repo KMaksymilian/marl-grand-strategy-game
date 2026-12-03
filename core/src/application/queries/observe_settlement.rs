@@ -9,18 +9,19 @@ use crate::application::queries::observation::{
     TradePartner, WorkforceObservation,
 };
 use crate::application::queries::observation::{KnownMarketObservation, KnownMarketOffer};
-use crate::domain::buildings::Building;
-use crate::domain::buildings::definition::BuildingBehavior;
-use crate::domain::economy::{ResourceInventory, ResourceType};
-use crate::domain::ids::{BuildingTypeId, SettlementId};
-use crate::domain::intelligence::{Information, InformationSnapshot, MarketOfferSide};
-use crate::domain::nation::diplomacy::Relation;
-use crate::domain::settlement::Settlement;
-use crate::domain::settlement::projects::ProjectResult;
-use crate::domain::settlement::turn_report::TurnReport;
-use crate::domain::spatial::TileOccupancy;
-use crate::domain::trade::offer::TradeOffer;
-use crate::domain::world::{World, WorldError};
+use crate::application::queries::troop_observation::troop_observations;
+use crate::buildings::Building;
+use crate::buildings::definition::BuildingBehavior;
+use crate::economy::{ResourceInventory, ResourceType};
+use crate::ids::{BuildingTypeId, SettlementId};
+use crate::intelligence::{Information, InformationSnapshot, MarketOfferSide};
+use crate::nation::diplomacy::Relation;
+use crate::settlement::Settlement;
+use crate::settlement::projects::ProjectResult;
+use crate::settlement::turn_report::TurnReport;
+use crate::spatial::TileOccupancy;
+use crate::trade::offer::TradeOffer;
+use crate::world::{World, WorldError};
 
 pub(crate) fn observe_settlement(
     world: &World,
@@ -90,10 +91,13 @@ impl ObservationQuery<'_> {
             trade: TradeObservation {
                 limits: settlement.trade_limits(),
                 market_offers: market_offers(settlement),
-                known_markets: settlement.known_markets().map(known_market).collect(),
+                known_markets: settlement
+                    .known_markets()
+                    .filter_map(known_market)
+                    .collect(),
                 caravans_in_transit: self
                     .world
-                    .caravans
+                    .caravans()
                     .iter()
                     .filter(|caravan| caravan.sender_id == settlement_id)
                     .count(),
@@ -106,6 +110,11 @@ impl ObservationQuery<'_> {
             nation: self
                 .nation_policy(settlement_id)
                 .ok_or(WorldError::MissingSettlement(settlement_id))?,
+            troops: troop_observations(
+                self.world,
+                self.world.settlement_owner(settlement_id),
+                settlement.known_troops(),
+            ),
         })
     }
 
@@ -327,13 +336,13 @@ fn market_offers(settlement: &Settlement) -> Vec<OfferSpec> {
         .collect()
 }
 
-fn known_market(snapshot: &InformationSnapshot) -> KnownMarketObservation {
+fn known_market(snapshot: &InformationSnapshot) -> Option<KnownMarketObservation> {
     match snapshot.information() {
         Information::ForeignMarket {
             market,
             province_id,
             offers,
-        } => KnownMarketObservation {
+        } => Some(KnownMarketObservation {
             market: *market,
             province_id: *province_id,
             observed_turn: snapshot.observed_turn(),
@@ -354,7 +363,8 @@ fn known_market(snapshot: &InformationSnapshot) -> KnownMarketObservation {
                     )
                 })
                 .collect(),
-        },
+        }),
+        Information::TroopPresence { .. } => None,
     }
 }
 

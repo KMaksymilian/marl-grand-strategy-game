@@ -1,0 +1,186 @@
+# A small world for trying the map view (`--demo`): six settlements, each
+# its own nation at the start. The demo script of the viewer adds the
+# diplomacy and the war (adapters/src/session/demo.rs); the settlements trade
+# by these opening decisions. Province layout:
+#   0 1 2
+#   3 4 5
+seed = 2026
+turn_limit = 500
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+    [3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5],
+]
+elevation = 0.5
+moisture = 0.55
+
+[[settlements]]
+province = 0
+capital = { x = 4, y = 3 }
+gold = 20000
+
+[settlements.start]
+population = 600
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 160, grain = 250, bread = 30 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 2, y = 1 }
+workers = 20
+
+[[settlements.buildings]]
+id = 2
+blueprint = "logging_camp"
+position = { x = 5, y = 1 }
+workers = 12
+
+[[settlements.buildings]]
+id = 3
+blueprint = "brewery"
+position = { x = 2, y = 4 }
+workers = 0
+
+[[settlements]]
+province = 1
+capital = { x = 12, y = 3 }
+gold = 5000
+
+[settlements.start]
+population = 500
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 120, bread = 40, beer = 10 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "bakery"
+position = { x = 10, y = 1 }
+workers = 10
+
+[[settlements.buildings]]
+id = 2
+blueprint = "logging_camp"
+position = { x = 13, y = 4 }
+workers = 12
+
+[[settlements]]
+province = 2
+capital = { x = 20, y = 3 }
+gold = 5000
+
+[settlements.start]
+population = 400
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 100, grain = 120 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 18, y = 1 }
+workers = 20
+
+[[settlements.buildings]]
+id = 2
+blueprint = "plantation"
+position = { x = 21, y = 1 }
+workers = 20
+
+[[settlements]]
+province = 3
+capital = { x = 4, y = 9 }
+gold = 8000
+
+[settlements.start]
+population = 1000
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 160, grain = 300, bread = 40 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 1, y = 8 }
+workers = 20
+
+[[settlements.buildings]]
+id = 2
+blueprint = "logging_camp"
+position = { x = 6, y = 10 }
+workers = 12
+
+[[settlements.buildings]]
+id = 3
+blueprint = "bakery"
+position = { x = 2, y = 10 }
+workers = 10
+
+[[settlements]]
+province = 4
+capital = { x = 12, y = 9 }
+gold = 2000
+
+[settlements.start]
+population = 200
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 60, grain = 60 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 10, y = 8 }
+workers = 15
+
+[[settlements]]
+province = 5
+capital = { x = 20, y = 9 }
+gold = 5000
+
+[settlements.start]
+population = 400
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 100, grain = 100, beer = 20 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "logging_camp"
+position = { x = 18, y = 8 }
+workers = 12
+
+[[settlements.buildings]]
+id = 2
+blueprint = "brewery"
+position = { x = 21, y = 10 }
+workers = 0
+
+# Settlement 0 sells grain; settlements 1 (next door) and 5 (across the map)
+# send caravans to buy it.
+[[opening_decisions]]
+settlement_id = 0
+actions = [
+    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 1000, price_per_unit = 2 }] },
+]
+
+[[opening_decisions]]
+settlement_id = 1
+actions = [
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+]
+
+[[opening_decisions]]
+settlement_id = 5
+actions = [
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+]

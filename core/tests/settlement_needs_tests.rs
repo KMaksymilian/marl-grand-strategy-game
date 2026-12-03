@@ -183,3 +183,38 @@ fn a_product_shortage_leaves_other_products_in_stock() {
     let observation = simulation.observe(id).unwrap();
     assert_eq!(observation.workforce.available, 120);
 }
+
+#[test]
+fn a_settlement_founded_in_a_nation_joins_it_at_its_own_capital() {
+    use simulation_core::world::Position;
+    let profile = SettlementStart::from_toml(
+        include_str!("../../settlement_start.toml"),
+        ResourceCatalog::standard(),
+        needs(),
+    )
+    .unwrap();
+    let mut world = World::new(
+        Map::new(3, 1, vec![Area::new(0.5, 0.5); 3], vec![1, 2, 3]),
+        vec![Province::new(1), Province::new(2), Province::new(3)],
+    );
+    let first = world.found_settlement(1, None, &profile).unwrap();
+    let nation = world.settlement_owner(first).unwrap();
+    let capital = Position { x: 1, y: 0 };
+    let second = world
+        .found_settlement_in_nation(nation, 2, Some(capital), &profile)
+        .unwrap();
+    assert_eq!(world.settlement_owner(second), Some(nation));
+    assert_eq!(
+        world.nation_settlements(nation).unwrap(),
+        vec![first, second]
+    );
+    assert_eq!(world.settlement(second).unwrap().capital(), Some(capital));
+    assert_eq!(world.settlement(second).unwrap().population(), 1_000);
+    // A nation that does not exist is refused.
+    let missing = simulation_core::ids::NationId(9);
+    assert!(
+        world
+            .found_settlement_in_nation(missing, 3, None, &profile)
+            .is_err()
+    );
+}

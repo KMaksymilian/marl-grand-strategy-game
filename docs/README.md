@@ -47,6 +47,7 @@ system overview to functional areas and implementation references.
 ## Plans and proposals
 
 - [Target simulation aggregates](planning/aggregates.md)
+- [ML Brains architecture](planning/ml-brains/architecture.md) · [implementation plan](planning/ml-brains/implementation-plan.md) · [task index](planning/ml-brains/tasks/README.md)
 
 ## Thesis requirements
 

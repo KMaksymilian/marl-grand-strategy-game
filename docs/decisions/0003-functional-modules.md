@@ -1,6 +1,6 @@
 # 0003 - Functional Modules and Spatial Dependencies
 
-Status: implemented. Summary updated October 29, 2026.
+Status: implemented.
 
 ## Context
 
@@ -10,22 +10,29 @@ identities with province indices. This decision follows the method grouping in 0
 
 ## Decisions
 
-1. **Group by function.** Place related models and operations together, such as
-   economy, settlements and trade. Keep terrain, generation and pathfinding under `world`.
+1. **Group by function.** Declare economy, settlements, trade and other
+   domain modules at the crate root. Keep terrain, generation and pathfinding
+   under `world`. Application commands, queries and turn coordination stay under
+   `application`.
 2. **Use an unambiguous package name.** Name the Rust package `simulation_core`
    while retaining the `core/` directory, avoiding confusion with Rust's standard library.
 3. **Keep coordinate contracts explicit.** Store `Point` and `Position` together,
    preserving unsigned grid indices and signed placement coordinates.
-4. **Pass spatial dependencies directly.** Construct caravans using a map, pathfinder,
-   participant IDs, explicit endpoints and a trade book. Return `None` for invalid
-   or unreachable routes instead of requiring the whole `World`.
-5. **Make migration explicit.** Remove old namespaces without compatibility aliases.
-   Update imports and the caravan constructor contract; preserve economic arithmetic
-   and movement behavior as part of this reorganization.
-
-## Still to decide
-
-None recorded for this decision.
+4. **Prepare routes at dispatch.** World queries a route between explicit points.
+   Dispatch constructs a caravan from the checked route and funded cargo, then
+   adds it to the trade module's `CaravanFleet`. An unreachable endpoint returns
+   the cargo through the normal return flow.
+5. **Make migration explicit.** Import each functional module directly from
+   `simulation_core`. See the migration table in the structure guide.
+6. **Keep shared values with their rules.** Economy defines `ProjectCost` and
+   buildings defines `StatType`. Settlement consumes both in its project
+   lifecycle. Building definitions can describe costs and effects independently
+   of settlement state.
+7. **Expose map reads and route queries.** The graphical adapter obtains map
+   dimensions, terrain and province IDs through shared queries on `Map`. It
+   calls `World::path_between` and `World::reachable_from` for overlays.
+   Building productivity receives directed route costs from the map-backed
+   implementation of `TravelCostSource`.
 
 ## Details
 

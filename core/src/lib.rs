@@ -1,7 +1,16 @@
-//! Game domain and application use cases, independent of rendering.
+//! Simulation rules organized by functional area, independent of rendering.
 pub mod application;
+pub mod buildings;
 pub mod configuration;
-pub mod domain;
+pub mod economy;
+pub mod ids;
+pub mod intelligence;
+pub mod military;
+pub mod nation;
+pub mod settlement;
+pub mod spatial;
+pub mod trade;
+pub mod world;
 
 #[cfg(test)]
 extern crate self as simulation_core;
@@ -9,14 +18,3 @@ extern crate self as simulation_core;
 mod test_support;
 
 pub use application::simulation;
-pub use domain::{buildings, economy, ids, military, nation, spatial, trade};
-
-pub mod settlement {
-    pub use crate::application::commands::settlement::contract as decision;
-    pub use crate::application::queries::observation;
-    pub use crate::domain::settlement::*;
-}
-
-pub mod world {
-    pub use crate::domain::world::*;
-}

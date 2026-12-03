@@ -1,6 +1,8 @@
 # Trading and Caravans
 
-Trading runs inside `Simulation::step()`. World owns registered settlements and active caravans; each settlement owns its treasury, published market templates, funded market book and order/departure/return queues.
+Trading runs inside `Simulation::step()`. World owns the settlement registry
+and holds the fleet. Each settlement owns its treasury, published market
+templates, funded market book and order, departure and return queues.
 
 See the [implementation reference](../implementation/trading.md) for file and method
 responsibilities, and [global lifecycle](../overview/turn_lifecycle.md) for phase order.
@@ -12,7 +14,8 @@ classDiagram
     Simulation *-- World
     World *-- SettlementRegistry
     SettlementRegistry *-- Settlement
-    World *-- Caravan
+    World *-- CaravanFleet
+    CaravanFleet *-- Caravan
     Settlement *-- GoldInventory
     Settlement *-- TradeBook : funded market
     Settlement *-- TradeManager
@@ -23,7 +26,8 @@ classDiagram
     Caravan *-- TradeBook : cargo and funds
     Caravan *-- TradeExecution : journey log
     TradeBook *-- TradeOffer : one per resource
-    Caravan ..> AStar : route creation
+    Caravan *-- CaravanRoute : prepared path
+    World ..> AStar : route query
     Settlement ..> ConstructionSpace : construction capability
     Settlement ..> TravelCostSource : productivity capability
 ```
@@ -39,10 +43,11 @@ participants by `SettlementId` and supplies visitors and temporary map adapters.
 
 Published market offers persist until replaced or cleared. Preparation rebuilds
 and funds a fresh book from those templates each turn; previous purchases do not
-reduce the next turn's published quantity. Caravan orders are one-shot requests:
-preparation drains them after funding the market, in submission order. Funding
-may be partial; orders with neither materials nor gold are consumed and reported
-as unfunded. Trade reserves stock before local population/building/project allocation.
+reduce the next turn's published quantity. A caravan order reserves its stock
+and gold when accepted. Unfundable orders are rejected before either balance
+changes. Funded orders depart in submission order, after the settlement's
+production phase. Market reservations occur before allocation to population,
+buildings, and projects.
 
 ## Global execution
 
@@ -63,7 +68,6 @@ sequenceDiagram
         Sim->>W: prepare_settlement_turn(id, finder)
         W->>S: prepare_turn(environment, arrived visitors)
         S->>M: reserve published offers
-        S->>S: fund queued caravan orders
         S->>M: trade_with_visitors(visitor books)
         S->>C: record mirrored executions
         S->>C: start return state
@@ -86,8 +90,9 @@ requests earlier in the same turn.
 
 ## Matching and deterministic order
 
-Opposing offers match when seller minimum <= buyer maximum. The integer midpoint
-is the unit price.
+Opposing offers match when seller minimum <= buyer maximum. Each price is
+whole gold per inventory unit. The execution price is the midpoint rounded
+down, and the total is the execution price multiplied by the traded count.
 
 With several visitors, the market splits contested offers and its gold into
 near-equal shares, redistributes unused shares over at most 64 sharing rounds,
@@ -109,37 +114,36 @@ stateDiagram-v2
     Back --> [*]: World removes caravan and queues return
 ```
 
-`Caravan::from_cargo` returns the original cargo on route failure; the coordinator
-uses it to preserve committed goods/funds.
-
-Simulation routes caravans between the recorded capitals of the sender and
-receiver. An unreachable capital produces `NoRoute` and the cargo is returned.
+World prepares an A* route between the recorded capitals of the sender and
+receiver. The caravan receives its validated route and funded cargo together.
+An unreachable capital produces `NoRoute` and the cargo is returned.
 
 Movement advances up to 10 stored path indices per turn. A* terrain costs influence
 route selection, not a movement budget.
 
 ## Reports and conservation
 
-`TurnReport.trade` records market reservations/executions, funded departures,
-unfunded orders, unloaded returns, received materials and gold.
+`TurnReport.trade` records market reservations and executions, funded
+departures, unloaded returns, received materials, and credited gold.
+Returns with an unreachable route unload on the following turn. Materials
+enter the same admission pipeline as production. The warehouse reports stock
+that did not fit. Trade gold above the liquid balance capacity is recorded
+as overflow. `TurnReport::is_gold_balanced()` reconciles the credited gold
+against reservations, regular income, and the closing balance.
 
 For each material, `InventoryTurnReport::is_balanced()` checks:
 
 ```text
 opening stock + produced + trade received
     = closing stock + population consumed + project consumed
-      + production inputs consumed + trade reserved + losses
+      + production inputs consumed + trade reserved + taxed + losses
 ```
 
-Stock snapshots include warehouse and buffer, not cargo in transit. This is local material accounting, not a world-wide cargo/currency ledger.
+Stock snapshots cover the warehouse, production buffer, and funded orders
+awaiting departure. Active caravans carry their own cargo and funds between turns.
 
 ## Entry points and current limits
 
-`Simulation::step()` advances trading as part of the global turn. Isolated
-trade tests use a private runner with explicit endpoints.
-
-Other limits: fixed routes/speed, no capacity, multi-stop trade, discovery, world
-observations, diplomacy or settlement removal API. Some price/quantity and gold
-operations still use unchecked `u32` arithmetic. World caravans remain a public
-collection. Externally injected returns with unknown senders are removed without
-unloading their cargo.
+`Simulation::step()` advances trading as part of the global turn. The world
+routes active caravans and exposes them through the read-only `World::caravans()`
+view. Each caravan visits one receiver and returns along its route.

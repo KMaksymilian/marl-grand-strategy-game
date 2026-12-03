@@ -6,9 +6,12 @@ journey can cost more than the reverse journey.
 
 | Query | Result | Current caller |
 | --- | --- | --- |
-| `AStar::a_star` | Optional point path | Map overlay and caravan construction |
+| `AStar::a_star` | Optional point path | World path query and caravan routing |
 | `AStar::travel_cost` | Optional minimum route cost | Building productivity |
-| `DijkstraFlood::dijkstra_flood` | Points reachable within a budget | Reachable-area overlay |
+| `DijkstraFlood::dijkstra_flood` | Points reachable within a budget | World reachable-area query |
+
+The graphical adapter calls `World::path_between` and `World::reachable_from`.
+Both queries borrow a reusable `PathFinder` and take grid points.
 
 ## Route query sequence
 

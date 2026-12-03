@@ -3,7 +3,7 @@
 use super::commands::settlement::contract::ActionKind;
 use super::queries::observation::SettlementObservation;
 use super::simulation::{DecisionOutcome, SettlementDecision, Simulation, SimulationError};
-use crate::domain::ids::SettlementId;
+use crate::ids::SettlementId;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

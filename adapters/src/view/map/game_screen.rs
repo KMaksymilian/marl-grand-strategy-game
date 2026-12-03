@@ -1,7 +1,4 @@
-use simulation_core::{
-    world::pathfinding::{a_star::AStar, dijkstra_flood::DijkstraFlood, path_finder::PathFinder},
-    world::{Point, Position, World},
-};
+use simulation_core::world::{Point, Position, World, pathfinding::path_finder::PathFinder};
 
 use crate::view::map::{
     deposit_palette::DepositPalette, map_camera::MapCamera, map_texture::MapTextureData,
@@ -74,6 +71,11 @@ impl GameScreen {
             self.camera_type = camera_type;
         };
 
+        self.update_navigation(world, path_finder);
+        self.draw(world);
+    }
+
+    fn update_navigation(&mut self, world: &World, path_finder: &mut PathFinder) {
         let active_texture: &Texture2D = &self.map_texture_data.textures[0];
         let width: u32 = active_texture.width() as u32;
         let height: u32 = active_texture.height() as u32;
@@ -88,17 +90,10 @@ impl GameScreen {
             }
 
             if self.a_star_clicked_provinces.len() == 2 {
-                if let Some(points) = AStar::a_star(
-                    world.map(),
+                if let Some(points) = world.path_between(
                     path_finder,
-                    (
-                        self.a_star_clicked_provinces[0].0,
-                        self.a_star_clicked_provinces[0].1,
-                    ),
-                    (
-                        self.a_star_clicked_provinces[1].0,
-                        self.a_star_clicked_provinces[1].1,
-                    ),
+                    self.a_star_clicked_provinces[0],
+                    self.a_star_clicked_provinces[1],
                 ) {
                     self.a_star_path = points;
                 } else {
@@ -117,18 +112,17 @@ impl GameScreen {
             }
 
             if self.dijkstra_flood_clicked_provinces.len() == 1 {
-                self.dijkstra_flood_path = DijkstraFlood::dijkstra_flood(
-                    world.map(),
+                self.dijkstra_flood_path = world.reachable_from(
                     path_finder,
-                    (
-                        self.dijkstra_flood_clicked_provinces[0].0,
-                        self.dijkstra_flood_clicked_provinces[0].1,
-                    ),
+                    self.dijkstra_flood_clicked_provinces[0],
                     1000,
                 );
             }
         }
+    }
 
+    fn draw(&self, world: &World) {
+        let (width, height) = world.map().dimensions();
         let legend = if self.deposits_visible {
             self.deposit_palette.legend(world)
         } else {
@@ -200,7 +194,7 @@ impl GameScreen {
             draw_rectangle(x, y, 10.0, 10.0, entry.color);
             draw_text(entry.name, x + 16.0, y + 11.0, 18.0, WHITE);
         }
-        if let Some(point) = self.cursor_tile(width, height) {
+        if let Some(point) = self.cursor_tile(width as u32, height as u32) {
             let position = Position {
                 x: point.0 as i32,
                 y: point.1 as i32,

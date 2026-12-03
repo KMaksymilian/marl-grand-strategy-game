@@ -280,6 +280,28 @@ impl World {
         capital: Option<Position>,
         start: &crate::settlement::start::SettlementStart,
     ) -> Result<SettlementId, WorldError> {
+        self.found_settlement_for(None, province_id, capital, start)
+    }
+
+    /// Like `found_settlement`, but the settlement joins an existing nation
+    /// instead of founding one (scenario setup).
+    pub fn found_settlement_in_nation(
+        &mut self,
+        nation_id: NationId,
+        province_id: usize,
+        capital: Option<Position>,
+        start: &crate::settlement::start::SettlementStart,
+    ) -> Result<SettlementId, WorldError> {
+        self.found_settlement_for(Some(nation_id), province_id, capital, start)
+    }
+
+    fn found_settlement_for(
+        &mut self,
+        owner: Option<NationId>,
+        province_id: usize,
+        capital: Option<Position>,
+        start: &crate::settlement::start::SettlementStart,
+    ) -> Result<SettlementId, WorldError> {
         let id = self
             .settlements
             .next_id()
@@ -296,7 +318,7 @@ impl World {
                 return Err(WorldError::InvalidStartingMaterial(resource.clone()));
             }
         }
-        self.register_settlement(province_id, capital, settlement, None)?;
+        self.register_settlement(province_id, capital, settlement, owner)?;
         Ok(id)
     }
 

@@ -11,7 +11,20 @@ This document describes the implemented local resource economy of one settlement
 The [resource catalog](resource_catalog.md) defines materials and food classes.
 Recipes, population needs and projects specify how much of each material they use.
 
-Content, scenario APIs and simulation calculations share one whole material unit. Stock, recipe inputs and outputs, project costs, per-capita needs and trade limits use `u32` quantities. A trade price is in whole gold per material unit, and population counts people. Target load and satisfaction are dimensionless `f32` coefficients. Allocation uses `u128` for intermediate sums and products. Production combines repeated inputs using `u64` and computes its scale as a fraction using `u128`.
+The engine uses integer inventory units. **100 inventory units equal one
+displayed material unit.** Loaders multiply whole displayed quantities by 100
+with checked arithmetic. This applies to starting stock and capacity, building
+costs and recipes, and military equipment and food upkeep. Settlement need
+tiers use the explicit `inventory_units_per_resident_per_turn` field directly.
+For example, `wood = 20` in a need tier requests 0.20 displayed wood per
+resident each turn.
+
+Gold is a separate whole currency. A trade price is whole gold per inventory
+unit, so trading 250 inventory units at a price of 3 transfers 750 gold. People,
+workers and gold costs in configuration use their own whole units. Target load
+and satisfaction are dimensionless `f32` coefficients. Allocation uses `u128`
+intermediates. Production combines repeated amounts with `u64` and computes
+its scale as a fraction using `u128`.
 
 ## 2. Warehouse and Production Buffer
 
@@ -54,9 +67,28 @@ For every material, `report.inventory.is_balanced()` checks:
 ```text
 opening stock + produced + trade received
     = closing stock + population consumed + project consumed
-      + production inputs consumed + trade reserved + losses
+      + production inputs consumed + trade reserved + taxed + losses
 ```
 
+Opening material and gold snapshots are taken after commands and include
+escrow for caravan orders awaiting departure. Cargo already travelling is
+accounted for in its own trade book. An unloading caravan contributes receipts
+in the turn it is collected. `TurnReport::is_gold_balanced()` checks the
+settlement's gold across the same economic phases.
+
+```text
+opening gold + credited trade receipts + credited regular income
+    = closing gold + market and caravan reservations
+```
+
+The liquid gold balance has capacity `u64::MAX`. Regular income reports both
+what was earned and what fit. Trade reports distinguish credits from overflow.
+A subsidy checks that the request is funded and debits only the amount admitted
+by the receiving settlement. A treasury deposit reports the amount it credited.
+Army upkeep records paid gold and the materials withdrawn from national stock.
+Production tax and the army gold upkeep multiplier normalize rates to six
+decimal places before multiplying. The tax floors the product for each
+material. Gold upkeep rounds up to the next whole coin when needed.
 
 
 ## 3. Demand Recipients
@@ -161,10 +193,10 @@ satisfaction_percent = sum(min(granted_resource, required_resource))
 
 | Area | Code |
 | --- | --- |
-| Resources and capacity | [inventory.rs](../../../core/src/domain/economy/inventory.rs) |
-| Recipients and remainders | [allocation.rs](../../../core/src/domain/economy/allocation.rs) |
-| Production | [domain/buildings/building.rs](../../../core/src/domain/buildings/building.rs) |
-| Definitions and validation | [definition.rs](../../../core/src/domain/buildings/definition.rs) |
-| Shared blueprint registry | [catalog.rs](../../../core/src/domain/buildings/catalog.rs) |
-| Population needs | [population.rs](../../../core/src/domain/settlement/model/economy/population.rs) |
-| Warehouse and buffer | [inventory_manager.rs](../../../core/src/domain/settlement/model/economy/inventory.rs) |
+| Resources and capacity | [inventory.rs](../../../core/src/economy/inventory.rs) |
+| Recipients and remainders | [allocation.rs](../../../core/src/economy/allocation.rs) |
+| Production | [buildings/building.rs](../../../core/src/buildings/building.rs) |
+| Definitions and validation | [definition.rs](../../../core/src/buildings/definition.rs) |
+| Shared blueprint registry | [catalog.rs](../../../core/src/buildings/catalog.rs) |
+| Population needs | [population.rs](../../../core/src/settlement/model/economy/population.rs) |
+| Warehouse and buffer | [inventory_manager.rs](../../../core/src/settlement/model/economy/inventory.rs) |

@@ -31,7 +31,12 @@ flowchart TD
     Core --> Sim
 ```
 
-The module view highlights runtime cooperation; it is not a complete import graph.
+The arrows show selected runtime calls and source dependencies. The crate root
+exports the functional modules directly. Application commands and queries use
+the domain types under `world`, `settlement`, `nation` and the other functional
+modules. Settlement consumes project costs from `economy` and modifier targets
+from `buildings`. These shared types have no dependency on the settlement
+project lifecycle.
 
 
 ## Responsibilities

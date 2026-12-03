@@ -10,9 +10,9 @@ use simulation_core::nation::decree_catalog::DecreeCatalog;
 use simulation_core::nation::diplomacy::DiplomacyRules;
 use simulation_core::settlement::happiness::HappinessRules;
 use simulation_core::settlement::{NeedRegistry, start::SettlementStart};
-use simulation_core::world::World;
 use simulation_core::world::generation::world_builder::WorldBuilder;
 use simulation_core::world::pathfinding::path_finder::PathFinder;
+use simulation_core::world::{Point, World, terrain::biome::Biome};
 use std::sync::Arc;
 
 #[macroquad::main("Grand Strategy v1.0")]
@@ -63,16 +63,16 @@ async fn main() {
     if let Some(capacity) = configuration.economy.national_stock_capacity_per_settlement {
         world.set_national_stock_capacity_per_settlement(capacity);
     }
-    let initial_province = world
-        .map()
-        .terrain
-        .iter()
-        .zip(&world.map().territory)
-        .find(|(area, province)| {
-            area.determine_biome() != simulation_core::world::terrain::biome::Biome::Ocean
-                && world.province(**province).is_ok()
+    let map = world.map();
+    let (width, height) = map.dimensions();
+    let initial_province = (0..height)
+        .flat_map(|y| (0..width).map(move |x| Point(x, y)))
+        .find_map(|point| {
+            let area = map.terrain_at(point)?;
+            let province = map.province_id_at(point)?;
+            (area.determine_biome() != Biome::Ocean && world.province(province).is_ok())
+                .then_some(province)
         })
-        .map(|(_, &province)| province)
         .expect("generated world has a land province");
     let founder = world
         .found_settlement(initial_province, None, &start)
@@ -90,7 +90,7 @@ async fn main() {
     let deposit_palette = DepositPalette::load("deposit_colors.toml")
         .unwrap_or_else(|error| panic!("deposit_colors.toml: {error}"));
     let mut game_screen: GameScreen = ViewGenerator::generate(&world, deposit_palette);
-    let mut path_finder: PathFinder = PathFinder::new(world.map().width, world.map().height);
+    let mut path_finder: PathFinder = PathFinder::new(width, height);
 
     loop {
         clear_background(LIGHTGRAY);

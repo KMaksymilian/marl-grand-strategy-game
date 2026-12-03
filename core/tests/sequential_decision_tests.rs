@@ -268,7 +268,7 @@ fn earlier_caravan_orders_keep_their_reservations_across_decisions() {
         assert_eq!(report.inventory.trade_reserved[&material("wood")], 7);
         assert_eq!(report.inventory.closing_stock[&material("wood")], 3);
         assert!(report.inventory.is_balanced());
-        assert_eq!(sim.world().caravans[0].receiver_id, EAST);
+        assert_eq!(sim.world().caravans()[0].receiver_id, EAST);
     }
 }
 
@@ -317,6 +317,40 @@ fn market_priority_and_failed_gold_funding_leave_a_valid_later_order_intact() {
     assert_eq!(trade.caravans_dispatched[0].cargo[&material("wood")], 7);
     assert_eq!(sim.settlement(SENDER).unwrap().gold(), 20);
     assert!(report.settlements[&SENDER].inventory.is_balanced());
+    assert!(report.settlements[&SENDER].is_gold_balanced());
+}
+
+#[test]
+fn a_caravan_budget_above_treasury_capacity_is_rejected_without_reservation() {
+    let mut simulation = Simulation::new(setup(false, false)).unwrap();
+    queue(
+        &mut simulation,
+        vec![
+            SettlementAction::OrderCaravan {
+                receiver_id: EAST,
+                offers: vec![
+                    offer(OfferSide::Buy, material("stone"), u32::MAX, u32::MAX),
+                    offer(OfferSide::Buy, material("grain"), u32::MAX, u32::MAX),
+                ],
+            },
+            caravan(WEST, 2),
+        ],
+    );
+
+    let report = simulation.step().unwrap();
+
+    assert_eq!(
+        report.decisions[0].results[0].outcome,
+        ActionOutcome::Rejected {
+            error: ActionError::GoldBudgetTooLarge
+        }
+    );
+    assert!(report.decisions[0].results[1].is_applied());
+    let local = &report.settlements[&SENDER];
+    assert_eq!(local.trade.caravans_dispatched.len(), 1);
+    assert_eq!(local.trade.gold_reserved(), 0);
+    assert_eq!(simulation.settlement(SENDER).unwrap().gold(), 20);
+    assert!(local.is_gold_balanced());
 }
 
 #[test]
@@ -361,7 +395,7 @@ fn reservations_are_realized_in_fifo_order_and_consumed_once() {
     assert_eq!(
         simulation
             .world()
-            .caravans
+            .caravans()
             .iter()
             .map(|x| x.receiver_id)
             .collect::<Vec<_>>(),
@@ -405,8 +439,8 @@ fn routing_keeps_each_cargo_and_returns_an_unroutable_order_without_another_char
     let first = simulation.step().unwrap();
     assert!(first.decisions[0].results[0].is_applied());
     assert!(first.decisions[0].results[1].is_applied());
-    assert_eq!(simulation.world().caravans.len(), 1);
-    assert_eq!(simulation.world().caravans[0].receiver_id, WEST);
+    assert_eq!(simulation.world().caravans().len(), 1);
+    assert_eq!(simulation.world().caravans()[0].receiver_id, WEST);
     let departures = &first.settlements[&SENDER].trade.caravans_dispatched;
     assert_eq!(departures.len(), 2);
     assert_eq!(departures[0].receiver_id, EAST);
@@ -423,6 +457,7 @@ fn routing_keeps_each_cargo_and_returns_an_unroutable_order_without_another_char
         9
     );
     assert_eq!(first.settlements[&SENDER].trade.gold_reserved(), 10);
+    assert!(first.settlements[&SENDER].is_gold_balanced());
     let second = simulation.step().unwrap();
     let report = &second.settlements[&SENDER];
     assert_eq!(
@@ -432,6 +467,8 @@ fn routing_keeps_each_cargo_and_returns_an_unroutable_order_without_another_char
     assert_eq!(report.inventory.closing_stock[&material("wood")], 8);
     assert_eq!(simulation.settlement(SENDER).unwrap().gold(), 20);
     assert!(report.inventory.is_balanced());
+    assert_eq!(report.trade.gold_received, 10);
+    assert!(report.is_gold_balanced());
 }
 
 #[test]

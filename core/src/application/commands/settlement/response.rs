@@ -1,8 +1,8 @@
 //! Serializable results returned for commands after execution.
 use super::contract::ActionKind;
-use crate::domain::economy::{ResourceType, storage_order::StorageOrderError};
-use crate::domain::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
-use crate::domain::spatial::Position;
+use crate::economy::{ResourceType, storage_order::StorageOrderError};
+use crate::ids::{BuildingId, BuildingTypeId, NationId, ProjectId, SettlementId};
+use crate::spatial::Position;
 use serde::{Deserialize, Serialize};
 
 /// Why one action of a decision was rejected. A rejected action changes nothing.
@@ -12,7 +12,7 @@ pub enum ActionError {
     MarketCapacityExceeded,
     CaravanCapacityExceeded,
     BuildingRule {
-        rule: crate::domain::buildings::passive::BuildingRuleError,
+        rule: crate::buildings::passive::BuildingRuleError,
     },
     UnknownBuildingType {
         building_type: BuildingTypeId,
@@ -113,6 +113,11 @@ pub enum ActionError {
         receiver_id: SettlementId,
         nation_id: NationId,
     },
+    /// This settlement or the receiver is under attack: an enemy army stands
+    /// in its province (§11.2).
+    SettlementUnderAttack {
+        settlement_id: SettlementId,
+    },
     /// Not enough stock for this action at funding time: `available` is what is
     /// left after the market (funded first) and earlier caravan orders.
     InsufficientStock {
@@ -120,6 +125,8 @@ pub enum ActionError {
         requested: u64,
         available: u32,
     },
+    /// The full budget is larger than a settlement treasury can hold.
+    GoldBudgetTooLarge,
     /// Not enough gold for this action at funding time: `available` is what is
     /// left after the market (funded first) and earlier caravan orders.
     InsufficientGold {

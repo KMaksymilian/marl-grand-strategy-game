@@ -6,7 +6,8 @@ edition = "2024"
 [dependencies]
 simulation_core = { path = "../core" }
 macroquad = "0.4.15"
-egui-macroquad = "0.17.3"
+# Without its default `audio` feature, which links ALSA on Linux (missing on CI).
+egui-macroquad = { version = "0.17.3", default-features = false }
 serde_json = "1"
 rand = "0.10.2"
 serde = { version = "1", features = ["derive"] }

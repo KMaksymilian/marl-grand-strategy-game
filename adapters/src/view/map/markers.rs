@@ -160,33 +160,6 @@ pub fn draw(
         }
     }
 
-    if layers.caravans {
-        for caravan in &snapshot.caravans {
-            let at = screen(
-                caravan.position.0 as f32 + 0.5,
-                caravan.position.1 as f32 + 0.5,
-            );
-            if !on_screen(at) {
-                continue;
-            }
-            let colour = solid(nation_of_settlement(caravan.sender));
-            let size = 4.5;
-            let points = [
-                at + vec2(0.0, -size),
-                at + vec2(size, 0.0),
-                at + vec2(0.0, size),
-                at + vec2(-size, 0.0),
-            ];
-            draw_triangle(points[0], points[1], points[2], colour);
-            draw_triangle(points[0], points[2], points[3], colour);
-            let outline = if caravan.returning { WHITE } else { BLACK };
-            for index in 0..4 {
-                let (a, b) = (points[index], points[(index + 1) % 4]);
-                draw_line(a.x, a.y, b.x, b.y, 1.0, outline);
-            }
-        }
-    }
-
     if layers.settlements {
         // A nation of one settlement has nothing to single out.
         let capitals: Vec<_> = snapshot
@@ -216,6 +189,56 @@ pub fn draw(
             draw_circle_lines(at.x, at.y, 5.5, 1.5, BLACK);
             if capitals.contains(&settlement.id) {
                 draw_circle_lines(at.x, at.y, 7.5, 1.5, GOLD);
+            }
+        }
+    }
+
+    // After the settlements: a caravan often stands on a settlement's centre
+    // (it sets out from and trades at one), where it would be hidden.
+    if layers.caravans {
+        let capital_of = |id| {
+            snapshot.settlements.get(&id).map(|settlement| {
+                screen(
+                    settlement.capital.x as f32 + 0.5,
+                    settlement.capital.y as f32 + 0.5,
+                )
+            })
+        };
+        for caravan in &snapshot.caravans {
+            let tile_at = screen(
+                caravan.position.0 as f32 + 0.5,
+                caravan.position.1 as f32 + 0.5,
+            );
+            // Beside the settlement circle rather than under it.
+            let at = tile_at + vec2(8.0, 8.0);
+            let colour = solid(nation_of_settlement(caravan.sender));
+            // A thin line to where it is heading: the buyer, or home.
+            let heading = if caravan.returning {
+                caravan.sender
+            } else {
+                caravan.receiver
+            };
+            if let Some(target) = capital_of(heading)
+                && target.distance(tile_at) > 1.0
+            {
+                draw_line(at.x, at.y, target.x, target.y, 1.0, colour);
+            }
+            if !on_screen(at) {
+                continue;
+            }
+            let size = 5.5;
+            let points = [
+                at + vec2(0.0, -size),
+                at + vec2(size, 0.0),
+                at + vec2(0.0, size),
+                at + vec2(-size, 0.0),
+            ];
+            draw_triangle(points[0], points[1], points[2], colour);
+            draw_triangle(points[0], points[2], points[3], colour);
+            let outline = if caravan.returning { WHITE } else { BLACK };
+            for index in 0..4 {
+                let (a, b) = (points[index], points[(index + 1) % 4]);
+                draw_line(a.x, a.y, b.x, b.y, 1.5, outline);
             }
         }
     }

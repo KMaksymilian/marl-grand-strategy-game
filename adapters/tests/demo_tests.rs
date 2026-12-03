@@ -46,11 +46,15 @@ fn the_demo_shows_alliances_trade_embargo_war_conquest_and_truce() {
     )));
     assert!(seen(|relation| matches!(relation, Relation::War { .. })));
     assert!(seen(|relation| matches!(relation, Relation::Truce { .. })));
-    assert!(
-        snapshots
-            .iter()
-            .any(|snapshot| !snapshot.caravans.is_empty())
-    );
+    // A caravan is seen on the road, away from every settlement's centre.
+    assert!(snapshots.iter().any(|snapshot| {
+        snapshot.caravans.iter().any(|caravan| {
+            snapshot.settlements.values().all(|settlement| {
+                let capital = settlement.capital;
+                (capital.x as usize, capital.y as usize) != (caravan.position.0, caravan.position.1)
+            })
+        })
+    }));
     assert!(snapshots.iter().any(|snapshot| snapshot.battles == vec![4]));
     // Nation 3 conquers settlement 4: one nation of two settlements.
     let end = snapshots.last().unwrap();

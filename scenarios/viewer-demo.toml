@@ -165,7 +165,8 @@ blueprint = "brewery"
 position = { x = 21, y = 10 }
 workers = 0
 
-# Settlement 0 sells grain; settlement 1 sends a caravan to buy it.
+# Settlement 0 sells grain; settlements 1 (next door) and 5 (across the map)
+# send caravans to buy it.
 [[opening_decisions]]
 settlement_id = 0
 actions = [
@@ -174,6 +175,12 @@ actions = [
 
 [[opening_decisions]]
 settlement_id = 1
+actions = [
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+]
+
+[[opening_decisions]]
+settlement_id = 5
 actions = [
     { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
 ]

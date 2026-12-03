@@ -51,6 +51,14 @@ impl World {
         Ok(())
     }
 
+    pub(crate) fn deposit_settlement_gold(
+        &mut self,
+        id: SettlementId,
+        amount: u32,
+    ) -> Result<u32, WorldError> {
+        Ok(self.settlement_mut(id)?.deposit_gold(amount))
+    }
+
     #[cfg(test)]
     pub(crate) fn deposit_settlement_material_for_test(
         &mut self,

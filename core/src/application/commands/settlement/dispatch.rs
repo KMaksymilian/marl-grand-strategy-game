@@ -1,10 +1,10 @@
 //! Maps decision values to live domain operations and their reported outcomes.
 use super::{ActionEffect, ActionError, SettlementAction, input_validation::resolve_offers};
-use crate::domain::buildings::definition::BuildingDefinition;
-use crate::domain::ids::{BuildingTypeId, ProjectId, SettlementId};
-use crate::domain::settlement::{BuildingCommandError, TradeCommandError, projects::ProjectError};
-use crate::domain::spatial::{Position, TerritoryError};
-use crate::domain::world::{World, WorldError};
+use crate::buildings::definition::BuildingDefinition;
+use crate::ids::{BuildingTypeId, ProjectId, SettlementId};
+use crate::settlement::{BuildingCommandError, TradeCommandError, projects::ProjectError};
+use crate::spatial::{Position, TerritoryError};
+use crate::world::{World, WorldError};
 use std::sync::Arc;
 
 pub(crate) struct CommandDispatch<'a> {
@@ -32,10 +32,7 @@ impl<'a> CommandDispatch<'a> {
             SettlementAction::Demolish { building_id } => {
                 self.world
                     .demolish_building(id, *building_id)
-                    .map_err(|error| match error {
-                        WorldError::Building(error) => building_error(error),
-                        _ => ActionError::ExecutionFailed,
-                    })?;
+                    .map_err(world_building_error)?;
                 Ok(ActionEffect::BuildingDemolished {
                     building_id: *building_id,
                 })
@@ -97,10 +94,8 @@ impl<'a> CommandDispatch<'a> {
                 workers,
             } => {
                 self.world
-                    .settlement_mut(id)
-                    .expect("settlement checked")
-                    .set_building_worker_count(*building_id, *workers)
-                    .map_err(building_error)?;
+                    .set_building_workers(id, *building_id, *workers)
+                    .map_err(world_building_error)?;
                 Ok(ActionEffect::WorkersSet {
                     building_id: *building_id,
                     workers: *workers,
@@ -111,10 +106,8 @@ impl<'a> CommandDispatch<'a> {
                 recipe_id,
             } => {
                 self.world
-                    .settlement_mut(id)
-                    .expect("settlement checked")
-                    .set_building_recipe(*building_id, recipe_id)
-                    .map_err(building_error)?;
+                    .set_building_recipe(id, *building_id, recipe_id)
+                    .map_err(world_building_error)?;
                 Ok(ActionEffect::BuildingRecipeSet {
                     building_id: *building_id,
                     recipe_id: recipe_id.clone(),
@@ -122,10 +115,13 @@ impl<'a> CommandDispatch<'a> {
             }
             SettlementAction::SetStorageOrder { order } => {
                 self.world
-                    .settlement_mut(id)
-                    .expect("settlement checked")
-                    .set_storage_order(order)
-                    .map_err(|error| ActionError::InvalidStorageOrder { error })?;
+                    .set_storage_order(id, order)
+                    .map_err(|error| match error {
+                        WorldError::StorageOrder(error) => {
+                            ActionError::InvalidStorageOrder { error }
+                        }
+                        _ => ActionError::ExecutionFailed,
+                    })?;
                 Ok(ActionEffect::StorageOrderSet)
             }
             SettlementAction::PublishMarketOffers { offers } => {
@@ -134,17 +130,17 @@ impl<'a> CommandDispatch<'a> {
                     .map(|offer| (offer.resource.clone(), offer.to_offer()))
                     .collect();
                 self.world
-                    .settlement_mut(id)
-                    .expect("settlement checked")
-                    .publish_trade_offers(offers)
-                    .map_err(trade_error)?;
+                    .publish_trade_offers(id, offers)
+                    .map_err(|error| match error {
+                        WorldError::Trade(error) => trade_error(error),
+                        _ => ActionError::ExecutionFailed,
+                    })?;
                 Ok(ActionEffect::MarketOffersPublished)
             }
             SettlementAction::ClearMarketOffers => {
                 self.world
-                    .settlement_mut(id)
-                    .expect("settlement checked")
-                    .clear_trade_offers();
+                    .clear_trade_offers(id)
+                    .map_err(|_| ActionError::ExecutionFailed)?;
                 Ok(ActionEffect::MarketOffersCleared)
             }
             SettlementAction::OrderCaravan {
@@ -272,6 +268,13 @@ fn building_error(error: BuildingCommandError) -> ActionError {
     }
 }
 
+fn world_building_error(error: WorldError) -> ActionError {
+    match error {
+        WorldError::Building(error) => building_error(error),
+        _ => ActionError::ExecutionFailed,
+    }
+}
+
 pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
     match error {
         TradeCommandError::MarketCapacityExceeded => ActionError::MarketCapacityExceeded,
@@ -290,6 +293,9 @@ pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
             receiver_id,
             nation_id,
         },
+        TradeCommandError::SettlementUnderAttack(settlement_id) => {
+            ActionError::SettlementUnderAttack { settlement_id }
+        }
         TradeCommandError::UnknownSender(settlement_id)
         | TradeCommandError::UnknownReceiver(settlement_id) => {
             ActionError::UnknownSettlement { settlement_id }
@@ -303,6 +309,7 @@ pub(super) fn trade_error(error: TradeCommandError) -> ActionError {
             requested,
             available,
         },
+        TradeCommandError::GoldBudgetTooLarge => ActionError::GoldBudgetTooLarge,
         TradeCommandError::InsufficientGold {
             requested,
             available,

@@ -9,8 +9,8 @@ pub struct ViewGenerator;
 impl ViewGenerator {
     pub fn generate(world: &World, deposit_palette: DepositPalette) -> GameScreen {
         let map_texture: MapTextureData = MapTextureData::generate_from_world(world);
-        let map_camera: MapCamera =
-            MapCamera::new(0.5, world.map().width as f32, world.map().height as f32);
+        let (width, height) = world.map().dimensions();
+        let map_camera = MapCamera::new(0.5, width as f32, height as f32);
         GameScreen::new(map_texture, map_camera, deposit_palette)
     }
 }

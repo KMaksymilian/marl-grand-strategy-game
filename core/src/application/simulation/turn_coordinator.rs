@@ -7,10 +7,11 @@ use super::{
 };
 use crate::application::commands::nation::handler::handle_nation_decision;
 use crate::application::commands::settlement::{CommandDispatch, handler::handle_decision};
-use crate::domain::ids::{NationId, SettlementId};
-use crate::domain::nation::report::NationTurnReport;
-use crate::domain::nation::taxation::{MaterialTotals, NationTaxReport};
-use crate::domain::world::{World, pathfinding::path_finder::PathFinder};
+use crate::ids::{NationId, SettlementId};
+use crate::military::MilitaryTurnReport;
+use crate::nation::report::NationTurnReport;
+use crate::nation::taxation::{MaterialTotals, NationTaxReport};
+use crate::world::{World, pathfinding::path_finder::PathFinder};
 
 /// Completes each phase for every settlement in ascending ID order.
 /// Preflight errors preserve the world and the decision queue.
@@ -56,6 +57,12 @@ pub(super) fn run_turn(
     // above pays nothing). A decree that cannot be paid is revoked (cooldown)
     // and has no effect this turn.
     let mut upkeep = world.pay_decree_upkeep();
+    // Armies are fed and paid next, from what the decisions and the decrees
+    // left in the national stock and treasury (§10.3).
+    let mut army_upkeep = world.pay_army_upkeep();
+    // War (§11): withdrawals, marches, battles and conquests, then the sieges,
+    // so settlements under attack pay no tax and do not trade this turn.
+    let mut war = world.resolve_war();
 
     let mut execution = Vec::new();
     let mut decisions = Vec::new();
@@ -95,8 +102,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Allocation,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        allocated.push((id, settlement.allocate_turn(state)));
+        allocated.push((id, world.allocate_settlement_turn(id, state)));
     }
 
     let mut consumed = Vec::with_capacity(allocated.len());
@@ -105,8 +111,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Consumption,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        consumed.push((id, settlement.consume_turn(state)));
+        consumed.push((id, world.consume_settlement_turn(id, state)));
     }
 
     for (id, state) in &consumed {
@@ -115,8 +120,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Construction,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        settlement.progress_construction(state);
+        world.progress_settlement_construction(id, state);
     }
 
     let mut produced = Vec::with_capacity(consumed.len());
@@ -125,8 +129,7 @@ pub(super) fn run_turn(
             phase: TurnPhase::Production,
             settlement_id: id,
         });
-        let settlement = world.settlement_mut(id).expect("registered settlement");
-        produced.push((id, settlement.produce_turn(state)));
+        produced.push((id, world.produce_settlement_turn(id, state)));
     }
 
     // Taxation: the owner's rate × this turn's gross output of every
@@ -155,14 +158,9 @@ pub(super) fn run_turn(
             phase: TurnPhase::EconomicUpdates,
             settlement_id: id,
         });
-        let happiness = world
-            .settlement_happiness(id)
+        let mut report = world
+            .finish_settlement_turn(id, state, finder)
             .expect("registered settlement");
-        let (settlement, mut environment) = world
-            .settlement_turn_parts(id, finder)
-            .expect("registered settlement");
-        let mut report = settlement.finish_turn(state, &mut environment);
-        world.finish_settlement_happiness(id, happiness, &mut report);
         report.taxation = taxes
             .values()
             .find_map(|nation| nation.settlements.get(&id))
@@ -179,6 +177,12 @@ pub(super) fn run_turn(
     }
     // National timers count completed turns, so they tick once, after every
     // phase; the nation reports show the state at the end of the turn.
+    // Recruitments count down; finished units join their armies, ready to
+    // act from the next turn.
+    let mut recruits = world.finish_recruitments();
+    world.refill_garrisons();
+    // Troop observations (MGS-45) at the final positions of the turn.
+    world.observe_troops();
     world.advance_nations_turn();
     // Diplomatic events of this turn: from decisions and from the end of the
     // turn (expired proposals, ended truces), per recipient.
@@ -195,9 +199,16 @@ pub(super) fn run_turn(
             let taxes = taxes.remove(&id).unwrap_or_default();
             let upkeep = upkeep.remove(&id).unwrap_or_default();
             let events = events.remove(&id).unwrap_or_default();
+            let military = MilitaryTurnReport {
+                upkeep: army_upkeep.remove(&id).unwrap_or_default(),
+                withdrawals: war.withdrawals.remove(&id).unwrap_or_default(),
+                marches: war.marches.remove(&id).unwrap_or_default(),
+                battles: war.battles.remove(&id).unwrap_or_default(),
+                recruits_joined: recruits.remove(&id).unwrap_or_default(),
+            };
             (
                 id,
-                NationTurnReport::closing(nation, settlements, taxes, upkeep, events),
+                NationTurnReport::closing(nation, settlements, taxes, upkeep, events, military),
             )
         })
         .collect();
@@ -221,7 +232,7 @@ fn add_totals(totals: &mut MaterialTotals, added: &MaterialTotals) {
 mod tests {
     use super::super::Simulation;
     use super::*;
-    use crate::domain::world::{Map, Province, World, terrain::area::Area};
+    use crate::world::{Map, Province, World, terrain::area::Area};
 
     #[test]
     fn all_settlements_are_validated_before_decisions_or_economic_mutations() {
@@ -229,10 +240,10 @@ mod tests {
         use crate::application::turn_contract::{
             TURN_CONTRACT_VERSION, TurnContractError, TurnRequestV1, step,
         };
-        use crate::domain::buildings::definition::BuildingDefinition;
-        use crate::domain::ids::ProjectId;
-        use crate::domain::settlement::{Settlement, projects::ProjectCost};
-        use crate::domain::world::{Position, WorldError};
+        use crate::buildings::definition::BuildingDefinition;
+        use crate::ids::ProjectId;
+        use crate::settlement::{Settlement, projects::ProjectCost};
+        use crate::world::{Position, WorldError};
         use std::collections::HashMap;
         use std::sync::Arc;
 
@@ -347,7 +358,7 @@ mod tests {
         simulation
             .add_settlement(
                 0,
-                crate::domain::settlement::Settlement::new(
+                crate::settlement::Settlement::new(
                     SettlementId(1),
                     100,
                     0,
@@ -359,7 +370,7 @@ mod tests {
             .queue_decision(super::super::SettlementDecision::new(
                 SettlementId(1),
                 vec![super::super::SettlementAction::CancelProject {
-                    project_id: crate::domain::ids::ProjectId(7),
+                    project_id: crate::ids::ProjectId(7),
                 }],
             ))
             .unwrap();

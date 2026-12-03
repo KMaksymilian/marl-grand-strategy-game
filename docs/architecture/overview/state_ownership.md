@@ -1,8 +1,8 @@
 # State Ownership and Aggregate Boundaries
 
-`Simulation` is the global turn coordinator. It owns a `World`; that world owns
-one `SettlementRegistry`, the map and the occupancy registry. Each registered
-`Settlement` is the command boundary for its own economic state.
+`Simulation` runs the global turn. Its `World` resolves typed IDs and
+coordinates operations across registered settlements, nations, armies, and the map.
+Each aggregate applies changes to its own state.
 
 ## Aggregate and ownership view
 
@@ -12,12 +12,12 @@ This diagram documents implemented ownership and consistency responsibilities.
 classDiagram
     class Simulation {
         <<coordinator>>
-        -u64 current_turn
         -pending_decisions
         +step()
     }
     class World {
-        <<spatialCoordinator>>
+        <<domainCoordinator>>
+        -u64 completed_turn
         -province_settlements
         +add_settlement()
         +queue_construction()
@@ -34,14 +34,31 @@ classDiagram
         +queue_construction()
         +cancel_project()
     }
+    class Nation {
+        <<aggregateRoot>>
+        -NationId id
+    }
+    class Army {
+        <<aggregateRoot>>
+        -ArmyId id
+    }
     Simulation "1" *-- "1" World
     Simulation "1" *-- "1" PathFinder : reusable scratch state
     World "1" *-- "1" SettlementRegistry
+    World "1" *-- "1" NationRegistry
+    World "1" *-- "1" ArmyRegistry
+    World "1" *-- "1" Diplomacy
     World "1" *-- "1" Map
     World "1" *-- "1" TerritoryManager
     World "1" *-- "0..*" Province
-    World "1" *-- "0..*" Caravan
+    World "1" *-- "1" CaravanFleet
+    CaravanFleet "1" *-- "0..*" Caravan
     SettlementRegistry "1" *-- "0..*" Settlement
+    NationRegistry "1" *-- "0..*" Nation
+    ArmyRegistry "1" *-- "0..*" Army
+    Nation *-- DecreeBook
+    Nation *-- GoldInventory : treasury
+    Army *-- Unit
     Settlement *-- SettlementInventoryManager
     Settlement *-- BuildingManager
     Settlement *-- PopulationManager
@@ -68,20 +85,24 @@ classDiagram
     MapSettlementEnvironment ..> Map : borrowed
 ```
 
-The planned nation/army aggregates are intentionally absent. They are shown only
-in the [target model](../../planning/aggregates.md).
+The [target model](../../planning/aggregates.md) describes the long-term
+division of responsibilities. The implementation uses one world-level
+`Diplomacy` registry for relations between nations.
 
 ## Consistency boundaries
 
 | Boundary | Invariant and mutation path |
 | --- | --- |
-| World layers | Map/province collections are private; checked tile edits preserve layer shape and update province tile lists. World also owns the active caravan collection, which remains public. |
+| World layers | Checked tile edits preserve layer shape and update province tile lists. Queries read active caravans through a shared slice. |
 | Registration | `World` validates settlement uniqueness, province existence/availability and an empty structural state before updating registry and province index. |
 | Local economy | `Settlement` changes private inventories, managers and projects through commands and shared turn phases. |
+| Commands | The settlement dispatcher maps command values and domain errors. It calls `World` by `SettlementId`, and `Settlement` validates workers, recipes, storage order and market offers. |
 | Spatial construction | `World` checks province membership; `Settlement` requests reservation/finalization through `ConstructionSpace`; the world adapter validates land and global occupancy. |
 | Cancellation | `Settlement` checks the exact project/settlement reservation before removal; an upgrade retains its building. |
-| Global turn | `Simulation` preflights all existing project memberships before consuming decisions, moving caravans or advancing any settlement. |
-| Trading | Settlement funds and matches books; World resolves visitors, routes departures and queues returns against the same registry. |
+| Global turn | `Simulation` preflights all existing project memberships before consuming decisions. It schedules each phase by ID. `World` supplies the spatial adapter and happiness inputs when finishing the settlement turn. |
+| Trading | `World::order_caravan` checks the destination, diplomacy, siege status and active caravan usage. `Settlement` validates local limits, reserves funds and matches books. `World` routes departures and queues returns. |
+| Nation policy | `World` supplies decree rules, owned settlement counts and slots derived from happiness. `Nation` validates decree transitions and handles treasury payments or cooldown. |
+| Armies | `World` resolves owners and provinces. `Army` applies battle losses. `ArmyRegistry` coordinates splits, merges, and morale and desertion updates. The unit roster stays private. |
 
 These are synchronous in-memory operations using exclusive Rust borrows. There is no global rollback for panics, process failures or already completed turns.
 

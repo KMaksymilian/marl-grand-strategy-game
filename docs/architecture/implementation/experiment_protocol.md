@@ -45,7 +45,8 @@ The writer publishes a run after recording its complete horizon. The validator
 raises a failing CLI exit status for missing runs, incomplete output or a
 mismatch with the current protocol. Do not mix artifacts from different
 configurations when producing comparison tables.
-# Reporting
+
+## Reporting
 
 Install the optional plotting dependency from `ml_brain/src/requirements-report.txt`.
 With `ml_brain/src` on `PYTHONPATH`, regenerate the report with:

@@ -1,18 +1,18 @@
 //! Validated, renderer-independent startup for repeatable scenarios.
 use crate::application::commands::settlement::contract::SettlementDecision;
 use crate::application::simulation::Simulation;
+use crate::buildings::{Building, catalog::BuildingCatalog};
 use crate::configuration::Configuration;
-use crate::domain::buildings::{Building, catalog::BuildingCatalog};
-use crate::domain::economy::ResourceCatalog;
-use crate::domain::ids::BuildingId;
-use crate::domain::military::UnitCatalog;
-use crate::domain::nation::{decree_catalog::DecreeCatalog, diplomacy::DiplomacyRules};
-use crate::domain::settlement::{
+use crate::economy::ResourceCatalog;
+use crate::ids::BuildingId;
+use crate::military::UnitCatalog;
+use crate::nation::{decree_catalog::DecreeCatalog, diplomacy::DiplomacyRules};
+use crate::settlement::{
     NeedRegistry,
     happiness::HappinessRules,
     start::{RawStart, SettlementStart},
 };
-use crate::domain::world::{
+use crate::world::{
     Map, Position, Province, World,
     coordinates::Point,
     generation::{
@@ -174,7 +174,8 @@ impl ScenarioConfig {
             .set_happiness_rules(happiness)
             .map_err(|error| ScenarioError(format!("settlement_happiness.toml: {error:?}")))?;
 
-        let mut finder = PathFinder::new(world.map().width, world.map().height);
+        let (width, height) = world.map().dimensions();
+        let mut finder = PathFinder::new(width, height);
         for (index, settlement) in self.settlements.into_iter().enumerate() {
             let number = index + 1;
             let start =
@@ -184,9 +185,8 @@ impl ScenarioConfig {
                 .found_settlement(settlement.province, Some(settlement.capital), &start)
                 .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             world
-                .settlement_mut(id)
-                .expect("just-founded settlement")
-                .deposit_gold(settlement.gold);
+                .deposit_settlement_gold(id, settlement.gold)
+                .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             world
                 .configure_building_productivity(
                     id,

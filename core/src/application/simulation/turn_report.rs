@@ -1,10 +1,10 @@
-use crate::domain::ids::{NationId, SettlementId};
-use crate::domain::nation::report::NationTurnReport;
+use crate::ids::{NationId, SettlementId};
+use crate::nation::report::NationTurnReport;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
 use super::{DecisionOutcome, NationDecisionOutcome};
-use crate::domain::settlement::turn_report::TurnReport;
+use crate::settlement::turn_report::TurnReport;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]

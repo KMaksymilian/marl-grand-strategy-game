@@ -1,0 +1,33 @@
+version = 1
+policy_seed = 17
+baseline_id = "with-subsidy"
+
+[seeds]
+validation = [2026]
+test = [2027, 2028]
+
+[[scenarios]]
+id = "smoke"
+path = "../ml-brains-smoke.toml"
+expected_turn_limit = 1
+
+[[scenarios]]
+id = "control"
+path = "../ml-brains-evaluation.toml"
+expected_turn_limit = 6
+
+[assignment.nation]
+"0" = "subsidy"
+
+[assignment.settlement]
+"0" = "caravan"
+
+[assignment.defaults]
+nation = "abstain"
+settlement = "abstain"
+
+[alternative]
+id = "no-subsidy"
+role = "nation"
+actor_id = 0
+agent = "abstain"

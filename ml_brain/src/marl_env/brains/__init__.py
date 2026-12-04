@@ -13,12 +13,15 @@ from .contracts import (
     TurnResponseV2,
     TurnStateV2,
 )
-from .environment import DualRoleEnvironment, StepOutcomeUnknown, StepRejected, serialize_step_request
+from .environment import (
+    BridgeStartupError, DualRoleEnvironment, StepOutcomeUnknown, StepRejected, serialize_step_request,
+)
 from .orchestrator import EpisodeOrchestrator, EpisodeSummary
 
 __all__ = [
     "AssignmentPolicy",
     "BackendIdentity",
+    "BridgeStartupError",
     "DecisionContext",
     "DualRoleEnvironment",
     "EpisodeOrchestrator",

@@ -46,6 +46,10 @@ class StepOutcomeUnknown(BridgeError):
     """The bridge did not confirm the step. The session has been closed."""
 
 
+class BridgeStartupError(BridgeError):
+    """The Rust process could not be started."""
+
+
 def _json_line(value: JsonObject) -> bytes:
     return json.dumps(
         value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"),
@@ -164,11 +168,14 @@ class DualRoleEnvironment:
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
         self._source_paths = (Path(binary_path).resolve(), Path(scenario_path).resolve())
-        self._process = subprocess.Popen(
-            [str(path) for path in self._source_paths],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
+        try:
+            self._process = subprocess.Popen(
+                [str(path) for path in self._source_paths],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+            )
+        except OSError as error:
+            raise BridgeStartupError("could not start the Rust bridge") from error
         self._timeout_s = timeout_s
         self._lock = Lock()
         self._state: _OpeningState | None = None

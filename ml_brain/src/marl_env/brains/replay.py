@@ -8,7 +8,7 @@ from typing import Literal
 
 from ..environment import BridgeError
 from .contracts import JsonObject, _object, _uint
-from .environment import DualRoleEnvironment, _decode_request, _json_line, _load_json
+from .environment import BridgeStartupError, DualRoleEnvironment, _decode_request, _json_line, _load_json
 from .journal import _ARTIFACT_FILES, _FORMAT_VERSIONS, _file_sha256, _scenario_inputs, _sha256
 
 ReplayMode = Literal["full", "confirmed-prefix"]
@@ -155,7 +155,7 @@ class EpisodeReplay:
         try:
             with DualRoleEnvironment(self._binary, scenario, timeout_s=self._timeout_s) as bridge:
                 report = self._replay(bridge, manifest, mode, complete)
-        except OSError as error:
+        except (BridgeStartupError, OSError) as error:
             raise ReplayMismatch(f"cannot read the episode or start Rust: {error}") from error
         if complete:
             self._verify_checksums(manifest)

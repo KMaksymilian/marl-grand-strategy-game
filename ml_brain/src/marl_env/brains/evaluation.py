@@ -9,10 +9,14 @@ from statistics import mean
 import tomllib
 from typing import Literal
 
+from ..environment import BridgeError
 from .assignment import AssignmentPolicy
 from .contracts import JsonObject, Role, TurnStateV2
-from .metrics import METRIC_VERSION, Scope
+from .environment import BridgeStartupError
+from .metrics import MATERIAL_SERIES_PREFIX, METRIC_VERSION, Scope
 from .orchestrator import EpisodeSummary
+
+MetricValues = Mapping[tuple[Scope, int | None, str, str | None], float | int | None]
 
 
 @dataclass(frozen=True)
@@ -146,8 +150,9 @@ class PairedExperimentRunner:
     ) -> JsonObject:
         """Return baseline minus alternative per full pair, with denominators.
 
-        Metrics with a null or absent value on either side are excluded from
-        just that metric's mean. A missing or interrupted run excludes the pair.
+        For a known sparse material series, a missing key means zero. Metrics
+        that are unknown on either side are excluded from that metric's mean.
+        A missing or interrupted run excludes the pair.
         """
         if not metrics or len({metric.key for metric in metrics}) != len(metrics):
             raise ValueError("select at least one metric with unique row keys")
@@ -179,7 +184,8 @@ class PairedExperimentRunner:
                 left_rows = _final_values(left_summary)
                 right_rows = _final_values(right_summary)
                 for metric in metrics:
-                    left_value, right_value = left_rows.get(metric.key), right_rows.get(metric.key)
+                    left_value = _metric_value(left_rows, metric)
+                    right_value = _metric_value(right_rows, metric)
                     delta = left_value - right_value if left_value is not None and right_value is not None else None
                     if delta is not None:
                         differences[scenario_id][metric].append(delta)
@@ -237,7 +243,13 @@ def _run_entry(
 ) -> tuple[EpisodeSummary | None, JsonObject]:
     if sha256(spec.scenario.path.read_bytes()).hexdigest() != spec.scenario.sha256:
         raise ValueError(f"{spec.scenario.scenario_id} changed since planning")
-    summary = run(spec)
+    try:
+        summary = run(spec)
+    except BridgeError as error:
+        return None, {
+            "variant": spec.variant, "complete": False, "last_turn": None, "bridge_failures": 1,
+            "reason": "bridge_startup" if isinstance(error, BridgeStartupError) else "bridge_error",
+        }
     if summary is None:
         return None, {"variant": spec.variant, "complete": False, "reason": "missing_run", "last_turn": None}
     initial = _initial_state(summary)
@@ -267,7 +279,16 @@ def _run_entry(
     }
 
 
-def _final_values(summary: EpisodeSummary) -> Mapping[tuple[Scope, int | None, str, str | None], float | int | None]:
+def _metric_value(rows: MetricValues, metric: MetricSelection) -> float | int | None:
+    if metric.key in rows:
+        return rows[metric.key]
+    series = (metric.scope, metric.actor_id, MATERIAL_SERIES_PREFIX + metric.metric, None)
+    if metric.material is not None and rows.get(series) == 1:
+        return 0
+    return None
+
+
+def _final_values(summary: EpisodeSummary) -> MetricValues:
     rows = {}
     for row in summary.turns[-1].metrics:
         key = (row["scope"], row["actor_id"], row["metric"], row["material"])

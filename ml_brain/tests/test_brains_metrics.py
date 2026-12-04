@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 import json
 import unittest
+from unittest.mock import patch
 
 from marl_env.brains import DualRoleEnvironment, EpisodeOrchestrator, StepOutcomeUnknown, TurnRequestV2
 from marl_env.brains.contracts import (
@@ -11,7 +12,7 @@ from marl_env.brains.contracts import (
 )
 from marl_env.brains.evaluation import MetricSelection, PairedExperimentRunner
 from marl_env.brains.metrics import METRIC_COLUMNS, TurnEvaluator
-from marl_env.brains.orchestrator import ActorChoice, TurnIntent
+from marl_env.brains.orchestrator import ActorChoice, EpisodeSummary, TurnIntent, TurnRecord
 
 import test_brains_smoke as smoke
 
@@ -209,15 +210,81 @@ class PairedComparisonTest(unittest.TestCase):
         report = run_example(smoke.SharedOpeningSmokeTest.bridge)
         self.assertEqual((report["expected_pairs"], report["complete_pairs"], report["excluded_pairs"]), (4, 3, 1))
         complete, incomplete, control_a, control_b = report["pairs"]
-        self.assertEqual([row["delta"] for row in complete["metrics"]], [-1, 3, None])
+        self.assertEqual([row["delta"] for row in complete["metrics"]], [-1, 3, 0])
         self.assertEqual(incomplete["runs"][1]["reason"], "step_unknown")
         self.assertEqual(incomplete["metrics"], [])
         self.assertTrue(control_a["complete"] and control_b["complete"])
         smoke_report = report["scenarios"][0]
         self.assertEqual(smoke_report["complete_pair_fraction"], 0.5)
         self.assertEqual(smoke_report["metrics"][0]["mean_delta"], -1)
-        self.assertEqual(smoke_report["metrics"][2]["missing_metric_pairs"], 1)
+        self.assertEqual(smoke_report["metrics"][2]["missing_metric_pairs"], 0)
         json.dumps(report, allow_nan=False)
+
+    def test_sparse_trade_is_zero_but_absent_actors_and_explicit_nulls_stay_missing(self):
+        runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
+        runner = replace(runner, scenarios=runner.scenarios[:1])
+
+        def run(spec):
+            opening, closing, first, _, conquered, _ = manual_turn()
+            alternative = spec.variant == runner.alternative_id
+            if alternative:
+                report = closing.settlement_observations[first]["last_turn"]
+                report.update(market_trades=0, market_trade_units={})
+            intent = TurnIntent(
+                opening, spec.assignments.resolve(opening, spec.policy_seed), (), TurnRequestV2(0, (), ()), b"",
+            )
+            result = TurnResponseV2(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
+            rows = TurnEvaluator().evaluate(intent, result)
+            if alternative:
+                for row in rows:
+                    if (row["scope"], row["metric"], row["material"]) == ("scenario", "produced", "Wood"):
+                        row["value"] = None
+            return EpisodeSummary(closing, (TurnRecord(intent, result, metrics=tuple(rows)),))
+
+        comparison = runner.compare("validation", run, (
+            MetricSelection("market_trade_units", material="Wood"),
+            MetricSelection("produced", material="Wood"),
+            MetricSelection("stock", "nation", 0, "Grain"),
+        ))
+        metrics = comparison["pairs"][0]["metrics"]
+        self.assertEqual((metrics[0]["baseline"], metrics[0]["alternative"], metrics[0]["delta"]), (3, 0, 3))
+        self.assertEqual((metrics[1]["baseline"], metrics[1]["alternative"], metrics[1]["delta"]), (12, None, None))
+        self.assertIsNone(metrics[2]["baseline"])
+        self.assertEqual([row["sample_pairs"] for row in comparison["scenarios"][0]["metrics"]], [1, 0, 0])
+
+    def test_bridge_startup_and_reset_errors_exclude_only_the_affected_pair(self):
+        smoke.SharedOpeningSmokeTest.setUpClass()
+        bridge = smoke.SharedOpeningSmokeTest.bridge
+        runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
+
+        def run(spec):
+            if spec.scenario.scenario_id == "smoke":
+                if spec.variant == runner.baseline_id:
+                    DualRoleEnvironment(bridge.with_name("missing-settlement-bridge.exe"), spec.scenario.path)
+                with DualRoleEnvironment(bridge, spec.scenario.path) as env:
+                    with patch.object(env, "_exchange", side_effect=EOFError("bridge reset lost")):
+                        env.reset(spec.scenario_seed)
+                self.fail("the bridge should have raised")
+            with DualRoleEnvironment(bridge, spec.scenario.path) as env:
+                abstain = smoke.ControlledAgent({"kind": "abstain"})
+                return EpisodeOrchestrator(
+                    env, spec.assignments, policy_seed=spec.policy_seed, evaluator=TurnEvaluator(),
+                    nation_agents={"subsidy": abstain, "abstain": abstain},
+                    settlement_agents={"caravan": abstain, "abstain": abstain},
+                ).run_episode(spec.scenario_seed)
+
+        comparison = runner.compare("validation", run, (MetricSelection("population"),))
+        excluded, complete = comparison["pairs"]
+        self.assertTrue(complete["complete"])
+        self.assertEqual(comparison["excluded_pairs"], 1)
+        self.assertEqual([entry["reason"] for entry in excluded["runs"]], ["bridge_startup", "bridge_error"])
+        self.assertEqual([entry["bridge_failures"] for entry in excluded["runs"]], [1, 1])
+
+        def disk_error(_spec):
+            raise FileNotFoundError("comparison artifact")
+
+        with self.assertRaisesRegex(FileNotFoundError, "comparison artifact"):
+            runner.compare("validation", disk_error, (MetricSelection("population"),))
 
     def test_rejects_seed_leakage_and_unchanged_assignment(self):
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")

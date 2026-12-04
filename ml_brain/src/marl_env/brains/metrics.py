@@ -2,7 +2,9 @@
 
 Material quantities are Rust internal units. Fixed-basket fulfillment averages
 the capped consumed/demand ratio of each material with positive demand at reset.
-Resource maps are sparse. A missing value is JSON null and an empty CSV cell.
+Resource maps are sparse. A material_series:<metric> scalar marks quantities
+whose omitted material keys are zero. Explicitly missing values use JSON null
+and an empty CSV cell.
 Trade executions count at the host market. Returned cargo and released
 reservations stay in the separately reported Rust trade_received quantity.
 """
@@ -20,6 +22,7 @@ from .orchestrator import TurnIntent
 
 METRIC_VERSION = 1
 METRIC_COLUMNS = ("turn", "scope", "actor_id", "metric", "material", "value")
+MATERIAL_SERIES_PREFIX = "material_series:"
 Scope = Literal["nation", "settlement", "scenario", "operations"]
 MetricValue = int | float | None
 _CHOICE_STATUSES = ("unassigned", "abstain", "submitted", "timeout", "backend_error", "invalid_output")
@@ -51,7 +54,9 @@ class _Rows:
         for metric, value in entries.items():
             self.add(metric, value)
 
-    def materials(self, metric: str, values: Mapping[str, MetricValue]) -> None:
+    def materials(self, metric: str, values: Mapping[str, MetricValue], *, known: bool = True) -> None:
+        if known:
+            self.add(MATERIAL_SERIES_PREFIX + metric, 1)
         for material, value in sorted(values.items()):
             self.add(metric, value, material)
 
@@ -151,7 +156,9 @@ class TurnEvaluator:
             })
             if after is None:
                 actor.scalars({"fulfillment": None, "fixed_basket_fulfillment": None, "market_trades": None})
-                actor.materials("stock", dict.fromkeys(self._settlements[actor_id]["inventory"]["stored"]))
+                actor.materials(
+                    "stock", dict.fromkeys(self._settlements[actor_id]["inventory"]["stored"]), known=False,
+                )
                 continue
 
             prior = self._settlements.get(actor_id)
@@ -214,8 +221,8 @@ class TurnEvaluator:
             for effect in effects:
                 delivered.update(effect["delivered"])
             actor.add("subsidy_gold", sum(effect["gold"] for effect in effects))
-            actor.materials("subsidy_material", delivered)
-            actor.materials("production_tax", tax_paid[actor_id])
+            actor.materials("subsidy_material", delivered, known=after is not None)
+            actor.materials("production_tax", tax_paid[actor_id], known=after is not None)
             actor.scalars({
                 "present": int(after is not None),
                 "extinct": int(actor_id in extinct),
@@ -228,7 +235,7 @@ class TurnEvaluator:
             materials = self._nation_materials.setdefault(actor_id, set())
             if after is None:
                 actor.scalars({"decree_upkeep_gold": None, "army_upkeep_gold": None, "army_upkeep_food": None})
-                actor.materials("stock", dict.fromkeys(materials))
+                actor.materials("stock", dict.fromkeys(materials), known=False)
                 continue
 
             stock = after["stock"]

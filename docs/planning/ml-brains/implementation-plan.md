@@ -74,23 +74,21 @@ karawany. Faktyczne zawarcie transakcji zależy od dalszego przebiegu handlu.
   testowy. ML-05 i ML-06 dostarczają ich implementacje. ML-10 jest pierwszym
   miejscem na seryjne spięcie w CLI, po zakończeniu równoległych zmian.
 
-Bazowe komendy w PowerShell, uruchamiane z przyszłymi testami wskazanymi
-w kartach:
+Komendy weryfikacji ML-04 w PowerShell:
 
 ```powershell
-cargo test -p simulation_core --test turn_contract_tests
-cargo test -p simulation_core --test nation_tests nation_decisions_run_before_settlement_decisions_in_the_same_turn
-cargo test -p simulation_core --bin settlement_bridge
+cargo test -p simulation_core --lib --bins --test turn_contract_tests --test turn_contract_v2_tests --test nation_tests --test scenario_tests
 cargo build -p simulation_core --bin settlement_bridge
-$env:PYTHONPATH = 'ml_brain/src'
-$env:SETTLEMENT_BRIDGE = 'target/debug/settlement_bridge.exe'
-python -m unittest discover -s ml_brain/tests -p 'test_environment.py' -v
-python -m unittest discover -s ml_brain/tests -p 'test_brains_*.py' -v
+$env:PYTHONPATH = (Resolve-Path ml_brain/src).Path
+$env:SETTLEMENT_BRIDGE = (Resolve-Path target/debug/settlement_bridge.exe).Path
+python -m unittest discover -s ml_brain/tests -v
 ```
 
+Jeżeli ustawiono `CARGO_TARGET_DIR`, wskaż binarkę z tego katalogu.
 Na POSIX ustaw ścieżkę bez `.exe` i użyj zmiennych eksportowanych.
-Kontrole integracyjne muszą wykonać testy z binarką z bieżącej rewizji,
-z wynikiem zero pominięć. Testy backendów na odpowiedziach atrap i testy
+Pełna suita Pythona obejmuje IPPO i wymaga PyTorch z
+[`requirements.txt`](../../../ml_brain/src/requirements.txt). Kontrole
+integracyjne używają binarki z bieżącej rewizji i wymagają zera pominięć. Testy backendów na odpowiedziach atrap i testy
 na rzeczywistych dostawcach mają osobne wyniki.
 
 ## Otwarte decyzje

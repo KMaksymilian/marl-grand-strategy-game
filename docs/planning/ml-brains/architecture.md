@@ -20,6 +20,33 @@ które nie zwróciło węzłów dla badanego wejścia mostu.
 | Python | [SettlementEnvironment / TurnResult](../../../ml_brain/src/marl_env/environment.py) wystawiają v1, kodowanie cech oraz blokujące JSONL. `agent_ids` jest ustalane przy resecie. [run_episode](../../../ml_brain/src/marl_env/reference_run.py) używa tej samej polityki wszystkich osad. [record_episode](../../../ml_brain/src/marl_env/experiment.py) przyjmuje callback dla lokalnych obserwacji w v1. [Polityki referencyjne](../../../ml_brain/src/marl_env/policies.py) zawierają `FixedRulePolicy` i `ShortageAwarePolicy`. |
 | Ewaluacja | [summarize_turn](../../../ml_brain/src/marl_env/metrics.py) zakłada stały, niepusty zbiór osad. [ExperimentProtocol](../../../ml_brain/src/marl_env/experiment_protocol.py) planuje macierz przebiegów. [RunArtifactWriter / validate_artifacts](../../../ml_brain/src/marl_env/experiment_artifacts.py) publikują i sprawdzają kompletne `metrics.csv` oraz `metadata.json` z pochodzeniem i sumami kontrolnymi. Brakuje dziennika wejść mostu umożliwiającego odtworzenie całego epizodu. |
 
+## Wejście Pythona po ML-04
+
+Pakiet `marl_env.brains` eksportuje `DualRoleEnvironment`,
+`AssignmentPolicy` i `EpisodeOrchestrator`. Uruchomienie zaczyna się od
+`EpisodeOrchestrator(...).run_episode(seed=2026)`. Konfiguracja wskazuje
+osobne mapy agentów i przypisań dla nacji i osad. `EpisodeSummary` zawiera
+potwierdzony stan końcowy, intencje wysłanych tur oraz ich wyniki lub błąd.
+Przykład z trzema niezależnymi przypisaniami jest w [teście integracyjnym
+ML-04](../../../ml_brain/tests/test_brains_smoke.py).
+
+`contracts.py` przechowuje role i DTO, a `environment.py` odpowiada za
+JSONL, korelację odpowiedzi i zamknięcie procesu przy niepewnym wyniku.
+Odpowiedzialność za zbieranie decyzji w ścieżce dwóch ról ma
+`orchestrator.py`. Przydział według roli i ID należy do `assignment.py`.
+Istniejące wejścia `reference_run`, `experiment`, `benchmark` i `ippo`
+nadal korzystają z `marl_env.SettlementEnvironment`, łącznie z kodowaniem
+cech i rozliczeniem v1.
+
+Adaptery dostawców zaczynają od publicznego portu `ModelBackend` i jego
+typów `ModelRequest`, `ModelReply` oraz `BackendIdentity`. Jeden obiekt
+backendu można przekazać do `NationModelAgent` i `SettlementModelAgent`.
+Fasady przekazują obserwację własnej roli i absolutny deadline zegara
+monotonicznego. `DecisionCodec` sprawdza kształt wyboru i parametry
+transportowe. Rust rozstrzyga legalność, koszty i skutki. Po upływie
+deadline'u orkiestrator pomija spóźniony wybór. Dopóki to wywołanie trwa,
+orkiestrator pomija kolejne wywołania tego samego agenta lub backendu.
+
 ## Semantyka tury
 
 [Koordynator Rust](../../../core/src/application/simulation/turn_coordinator.rs)

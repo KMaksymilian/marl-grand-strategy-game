@@ -1,5 +1,8 @@
 # ML Brains — indeks kart
 
+Historyczne karty wdrożenia. Bieżący interfejs opisuje
+[środowisko Rust–Python](../../../architecture/implementation/rust_python_environment.md).
+
 [Architektura](../architecture.md) · [Plan wdrożenia](../implementation-plan.md)
 
 Karty opisują planowaną pracę. Każdy worker oddaje status, zmienione ścieżki,

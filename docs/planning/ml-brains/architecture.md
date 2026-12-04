@@ -1,4 +1,8 @@
-# ML Brains — architektura
+# ML Brains — pierwotny projekt architektury
+
+Ten dokument opisuje plan dla rewizji bazowej. Aktualny interfejs opisują
+[kontrakt tury](../../architecture/implementation/turn_contract.md) i
+[środowisko Rust–Python](../../architecture/implementation/rust_python_environment.md).
 
 [Plan wdrożenia](implementation-plan.md) · [Karty zadań](tasks/README.md)
 
@@ -13,12 +17,12 @@ które nie zwróciło węzłów dla badanego wejścia mostu.
 
 | Obszar | Istniejące wejścia i granice |
 | --- | --- |
-| Rust, most i v1 | [settlement_bridge.rs](../../../core/src/bin/settlement_bridge.rs) obsługuje trwały proces JSONL, `reset` i `step`, z odpowiedzią `ok/result` albo `ok/error`. [TurnRequestV1 / observe / step](../../../core/src/application/turn_contract.rs) wystawiają wyłącznie stan i wyniki osad. Błędna koperta i nieudany preflight nie przesuwają tury. |
+| Rust, most i v1 | `core/src/bin/settlement_bridge.rs` obsługuje trwały proces JSONL, `reset` i `step`, z odpowiedzią `ok/result` albo `ok/error`. `TurnRequestV1`, `observe` i `step` wystawiają wyłącznie stan i wyniki osad. Błędna koperta i nieudany preflight nie przesuwają tury. |
 | Rust, decyzje | [NationDecision / NationAction](../../../core/src/application/commands/nation/contract.rs) obejmują podatki, subsydia, dekrety, dyplomację i armie. [SettlementDecision / SettlementAction](../../../core/src/application/commands/settlement/contract.rs) obejmują m.in. budowę, pracowników, receptury, rynek i zlecenia karawan. Osobne wyniki i powody odrzuceń znajdują się w [odpowiedziach nacji](../../../core/src/application/commands/nation/response.rs) i [odpowiedziach osad](../../../core/src/application/commands/settlement/response.rs). |
 | Rust, obserwacje | [NationObservation](../../../core/src/application/queries/nation_observation.rs) zawiera m.in. skarbiec, zapasy, własne osady, dyplomację, dekrety i wojsko. [SettlementObservation](../../../core/src/application/queries/observation.rs) udostępnia lokalne dane o potrzebach, produkcji, zapasach, rynku i właścicielu (`nation.nation_id`). [Simulation](../../../core/src/application/simulation/mod.rs) udostępnia `observe_all_nations`, `observe_all` i osobne kolejkowanie decyzji nacji. [SimulationTurnReport](../../../core/src/application/simulation/turn_report.rs) ma wyniki decyzji obu ról oraz raporty końcowe. |
 | Scenariusze | [ScenarioConfig](../../../core/src/application/scenario.rs) zakłada osady przez `World::found_settlement`. Każda założona w taki sposób osada dostaje własną nację. Scenariusz 1N/2S wymaga rozszerzenia konfiguracji startowej. |
-| Python | [SettlementEnvironment / TurnResult](../../../ml_brain/src/marl_env/environment.py) wystawiają v1, kodowanie cech oraz blokujące JSONL. `agent_ids` jest ustalane przy resecie. [run_episode](../../../ml_brain/src/marl_env/reference_run.py) używa tej samej polityki wszystkich osad. [record_episode](../../../ml_brain/src/marl_env/experiment.py) przyjmuje callback dla lokalnych obserwacji w v1. [Polityki referencyjne](../../../ml_brain/src/marl_env/policies.py) zawierają `FixedRulePolicy` i `ShortageAwarePolicy`. |
-| Ewaluacja | [summarize_turn](../../../ml_brain/src/marl_env/metrics.py) zakłada stały, niepusty zbiór osad. [ExperimentProtocol](../../../ml_brain/src/marl_env/experiment_protocol.py) planuje macierz przebiegów. [RunArtifactWriter / validate_artifacts](../../../ml_brain/src/marl_env/experiment_artifacts.py) publikują i sprawdzają kompletne `metrics.csv` oraz `metadata.json` z pochodzeniem i sumami kontrolnymi. Brakuje dziennika wejść mostu umożliwiającego odtworzenie całego epizodu. |
+| Python | `SettlementEnvironment` i `TurnResult` wystawiają v1, kodowanie cech oraz blokujące JSONL. `agent_ids` jest ustalane przy resecie. `run_episode` używa tej samej polityki wszystkich osad. `record_episode` przyjmuje callback dla lokalnych obserwacji w v1. Polityki referencyjne to `FixedRulePolicy` i `ShortageAwarePolicy`. |
+| Ewaluacja | `summarize_turn` zakłada stały, niepusty zbiór osad. `ExperimentProtocol` planuje macierz przebiegów. `RunArtifactWriter` i `validate_artifacts` publikują i sprawdzają kompletne `metrics.csv` oraz `metadata.json` z pochodzeniem i sumami kontrolnymi. Brakuje dziennika wejść mostu umożliwiającego odtworzenie całego epizodu. |
 
 ## Wejście Pythona po ML-04
 

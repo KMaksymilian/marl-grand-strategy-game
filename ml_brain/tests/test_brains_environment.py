@@ -7,16 +7,16 @@ from time import monotonic
 import unittest
 from unittest.mock import patch
 
-from marl_env import BridgeError
-from marl_env.brains.contracts import NationDecision, SettlementDecision, TurnRequestV2
-from marl_env.brains.environment import (
+from ml_brain.contracts import NationDecision, SettlementDecision, TurnRequest
+from ml_brain.environment import (
+    BridgeError,
     DualRoleEnvironment,
     StepOutcomeUnknown,
     StepRejected,
     serialize_step_request,
 )
 
-FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "v2.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "turn_contract.json"
 PROCESS = r"""
 import json
 from pathlib import Path
@@ -62,6 +62,8 @@ if mode == "error_turn":
 reply = step["response"]
 if mode == "wrong_turn":
     reply["result"]["state"]["turn"] = 3
+if mode == "versioned_state":
+    reply["result"]["state"]["version"] = 2
 if mode == "wrong_index":
     reply["result"]["settlement_decisions"][0]["results"][0]["index"] = 1
 if mode == "wrong_kind":
@@ -74,9 +76,9 @@ send(reply)
 """
 
 
-def _request() -> TurnRequestV2:
+def _request() -> TurnRequest:
     batch = json.loads(FIXTURE.read_text(encoding="utf-8"))[-1]["request"]["request"]
-    return TurnRequestV2(
+    return TurnRequest(
         batch["turn"],
         [NationDecision(**row) for row in batch["nation_decisions"]],
         [SettlementDecision(**row) for row in batch["settlement_decisions"]],
@@ -100,7 +102,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             )
             return self.process
 
-        with patch("marl_env.brains.environment.subprocess.Popen", side_effect=launch):
+        with patch("ml_brain.environment.subprocess.Popen", side_effect=launch):
             environment = DualRoleEnvironment(sys.executable, FIXTURE, timeout_s=timeout_s)
         self.addCleanup(environment.close)
         return environment
@@ -141,7 +143,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
 
     def test_confirmed_error_preserves_opening_and_does_not_retry(self):
         request = _request()
-        stale = TurnRequestV2(1, request.nation_decisions, request.settlement_decisions)
+        stale = TurnRequest(1, request.nation_decisions, request.settlement_decisions)
         with self._environment("stale") as env:
             env.reset()
             with self.assertRaises(StepRejected) as context:
@@ -155,7 +157,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
     def test_uncertain_reply_closes_process_and_never_resubmits(self):
         for mode in (
             "eof", "invalid_json", "wrong_turn", "wrong_index", "wrong_kind",
-            "wrong_actor", "wrong_lifecycle", "error_turn", "timeout",
+            "wrong_actor", "wrong_lifecycle", "versioned_state", "error_turn", "timeout",
         ):
             with self.subTest(mode=mode), self._environment(mode, timeout_s=0.5) as env:
                 self.trace.unlink(missing_ok=True)
@@ -171,7 +173,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
     def test_deadline_also_bounds_a_blocked_pipe_write(self):
         with self._environment("blocked_write", timeout_s=0.5) as env:
             env.reset()
-            request = TurnRequestV2(0, [NationDecision(0, [{"type": "x" * 1_000_000}])], [])
+            request = TurnRequest(0, [NationDecision(0, [{"type": "x" * 1_000_000}])], [])
             started = monotonic()
             with self.assertRaisesRegex(StepOutcomeUnknown, "deadline"):
                 env.step(request)

@@ -1,84 +1,52 @@
-# Rust–Python settlement environment
+# Rust–Python environment for ML Brains
 
-The bridge is a persistent Rust subprocess. Each JSON Lines request from Python
-gets one response. It uses the
-[settlement turn contract v1](settlement_turn_contract.md) and the existing
-[headless scenario loader](headless_scenarios.md).
+The [simulation bridge](../../../core/src/bin/simulation_bridge.rs) is a
+persistent Rust subprocess. It loads a headless scenario and exposes the
+[turn contract](turn_contract.md) to Python over standard input and output.
+The name `simulation_bridge` reflects its scope across nations and
+settlements. Rust owns game state, turn order and action validation.
 
-## Run and test
+## JSON Lines
 
-Build the binary and expose the Python package from the repository root.
-The adapter and benchmark use the Python standard library (3.11 or later).
+The subprocess takes the scenario path as its only argument. Each request
+is one JSON object on one line. `reset` loads a fresh episode and returns the
+opening state. The optional seed overrides the scenario seed for a generated
+map. Authored maps retain their layout. The [standalone headless runner](headless_scenarios.md)
+can use scripted `opening_decisions`. Bridge clients supply the first batch.
+
+```jsonl
+{"op":"reset","seed":2026}
+{"op":"step","request":{"turn":0,"nation_decisions":[],"settlement_decisions":[]}}
+```
+
+`step` advances the live episode by one turn and returns the next state and
+both roles' results. Response envelopes are `{"ok":true,"result":...}` or
+`{"ok":false,"error":...}`, with `code`, `message` and `turn` in the error.
+
+## Python entry points
+
+The Python implementation is in the top-level
+[`ml_brain`](../../../ml_brain) package.
+
+| File | Responsibility |
+| --- | --- |
+| [`__init__.py`](../../../ml_brain/__init__.py) | Public Python imports |
+| [`__main__.py`](../../../ml_brain/__main__.py) | `python -m ml_brain` commands `run`, `compare` and `replay` |
+| [`orchestrator.py`](../../../ml_brain/orchestrator.py) | Episode lifecycle and collection of both roles' decisions before each step |
+| [`environment.py`](../../../ml_brain/environment.py) and [`contracts.py`](../../../ml_brain/contracts.py) | Subprocess exchange and Python types for observations, decisions and results |
+| [`policies/`](../../../ml_brain/policies) | Agent interfaces, assignment, decision codec and reference agents for both roles |
+| [`backends/`](../../../ml_brain/backends) | Model inference through Falcon or OpenAI Responses |
+| [`episodes/`](../../../ml_brain/episodes) | Comparison, metrics, journal and replay |
+
+Build the binary and run the reference smoke test from the repository root.
 
 ```powershell
-cargo build --release -p simulation_core --bin settlement_bridge
-$env:PYTHONPATH = "ml_brain/src"
-$env:SETTLEMENT_BRIDGE = "target/release/settlement_bridge.exe"
-python -m unittest discover -s ml_brain/tests -v
-python -m marl_env.benchmark --bridge $env:SETTLEMENT_BRIDGE
+cargo build -p simulation_core --bin simulation_bridge
+$env:SIMULATION_BRIDGE = (Resolve-Path target/debug/simulation_bridge.exe).Path
+python -m unittest discover -s ml_brain/tests -p test_brains_smoke.py
 ```
 
-In a POSIX shell, export the same variables and use
-`target/release/settlement_bridge` as the executable path.
-
-## Policy interface
-
-```python
-from marl_env import SettlementEnvironment
-
-with SettlementEnvironment("target/release/settlement_bridge.exe",
-                           "scenarios/reference-trade.toml") as env:
-    observations = env.reset(seed=2026)
-    settlement_id = env.agent_ids[0]
-    features = env.encode_observation(observations[settlement_id])
-    result = env.step({settlement_id: [{"type": "clear_market_offers"}]})
-    print(result.turn, result.outcomes, result.rejection_rate)
-```
-
-- `reset(seed)` reloads the scenario in the same process, clears episode
-  counters, and returns turn-zero observations keyed by integer settlement ID.
-  A seed override changes generated maps. Authored maps retain their fixed
-  layout. Opening decisions in TOML are scripts for the standalone CLI.
-  Bridge users supply their own first batch.
-- `step(actions)` takes a mapping of settlement IDs to ordered sequences of
-  Rust action objects. An omitted agent takes no new action. Each call advances
-  one turn, with the turn limit reported as `episode_ended`. Further steps
-  require a reset.
-- `action_types` exposes the full contract. Rust validates submitted actions
-  and returns each applied or rejected outcome. `TurnResult` reports per-turn
-  attempts, rejections and the rejection rate (zero for a no-op batch).
-  The environment exposes cumulative attempt and rejection counts.
-  Invalid request syntax or an invalid batch raises `BridgeError` without
-  advancing the turn.
-- The caller distributes each policy's own observation and outcomes. Raw
-  observations preserve IDs, known markets and the turn each market was observed.
-  The optional flat feature vector describes one observation, with its order
-  named in `feature_names`. Material columns follow a sorted scenario catalog
-  and stay fixed for the episode. Material quantities retain inventory units.
-  Policies can use the raw records for targets, offers and construction sites.
-- The [cooperative objective](marl_objective.md) defines the shared reward and
-  metrics. In particular, execution volume is counted once at the host market,
-  separately from cargo returned to the buyer.
-
-## Bridge benchmark
-
-The benchmark reuses the process across an episode and sends one market command
-per settlement per turn. It excludes process startup, reset, and warmup. It
-includes simulation, observation construction, JSON serialization, pipe
-transfer, and decoding in Python. The larger scenario is synthetic, with
-20 settlements and the same catalogs as the reference. It does not represent
-the B1 engine benchmark or a training workload with model inference.
-
-Single release run on Windows with Ryzen 9 7950X, Rust 1.96.1, and Python 3.13.5.
-Each scenario used 25 warmup turns and 300 timed turns.
-
-| Settlements | Turns/s | Median request | Median response |
-| ---: | ---: | ---: | ---: |
-| 2 | 1,932.4 | 189 B | 26,958 B |
-| 20 | 111.7 | 1,333 B | 303,650 B |
-
-Use the persistent subprocess for initial training. It needs one Cargo binary
-and works without Python native extensions. Responses grow with the number of
-agents and include repeated catalog and territory data. Measure the actual
-training workload before deciding whether a compact observation payload or an
-in-process adapter is warranted.
+In POSIX shells, export `SIMULATION_BRIDGE` and omit the `.exe` suffix.
+The smoke test uses a fixed seed and both reference policies with the real
+Rust process. See the [CLI guide](../../planning/ml-brains/cli.md) for running,
+comparing and replaying episodes.

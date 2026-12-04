@@ -1,23 +1,24 @@
 # CLI ML Brains
 
 Polecenia uruchamiaj w głównym katalogu checkoutu. CLI wymaga Pythona 3.11
-lub nowszego i binarki `settlement_bridge`. Referencje i replay działają
+lub nowszego i binarki `simulation_bridge`. Referencje i replay działają
 bez kluczy API oraz bibliotek backendów modelowych.
 
 ```powershell
-cargo build -p simulation_core --bin settlement_bridge
-$env:PYTHONPATH = (Resolve-Path ml_brain/src).Path
-$env:SETTLEMENT_BRIDGE = (Resolve-Path target/debug/settlement_bridge.exe).Path
+cargo build -p simulation_core --bin simulation_bridge
+$env:SIMULATION_BRIDGE = (Resolve-Path target/debug/simulation_bridge.exe).Path
 $revision = git rev-parse HEAD
 
-python -m marl_env.brains run scenarios/experiments/ml-brains-reference-run.toml --bridge $env:SETTLEMENT_BRIDGE --output target/ml-brains/reference-run --revision $revision
-python -m marl_env.brains compare scenarios/experiments/ml-brains-reference-compare.toml --split validation --bridge $env:SETTLEMENT_BRIDGE --output target/ml-brains/reference-compare --revision $revision
-python -m marl_env.brains replay target/ml-brains/reference-compare/smoke/2026/reference --bridge $env:SETTLEMENT_BRIDGE --mode full
-python -m marl_env.brains replay target/ml-brains/reference-compare/smoke/2026/idle-nation --bridge $env:SETTLEMENT_BRIDGE --mode full
+python -m ml_brain run scenarios/experiments/ml-brains-reference-run.toml --bridge $env:SIMULATION_BRIDGE --output target/ml-brains/reference-run --revision $revision
+python -m ml_brain compare scenarios/experiments/ml-brains-reference-compare.toml --split validation --bridge $env:SIMULATION_BRIDGE --output target/ml-brains/reference-compare --revision $revision
+python -m ml_brain replay target/ml-brains/reference-compare/smoke/2026/reference --bridge $env:SIMULATION_BRIDGE --mode full
+python -m ml_brain replay target/ml-brains/reference-compare/smoke/2026/idle-nation --bridge $env:SIMULATION_BRIDGE --mode full
 ```
 
 Wybierz nowe katalogi wyjściowe przy każdym uruchomieniu. `--revision`
 podaje rewizję kodu zapisywaną w manifeście i raporcie porównania.
+Test integracyjny z politykami referencyjnymi obu ról uruchamia polecenie
+`python -m unittest discover -s ml_brain/tests -p test_brains_smoke.py`.
 
 ## Konfiguracja TOML
 
@@ -81,8 +82,9 @@ local_files_only = true
 Falcon używa przypiętej rewizji `tiiuae/falcon-7b-instruct`. Powyższe
 wartości są domyślne. Dozwolone urządzenia to `cpu` i `cuda`, a typy
 danych to `bfloat16`, `float16` i `float32`. Przy `local_files_only = true`
-wagi muszą już znajdować się w cache. Ustawienia runtime’u i rewizja wag
-są opisane w [przekazaniu ML-05–ML-09](ml-05-09-handoff.md#ml-08--falcon).
+wagi muszą już znajdować się w cache. Zależności backendu zawiera
+[`ml_brain/requirements-falcon.txt`](../../../ml_brain/requirements-falcon.txt).
+Rewizja wag jest przypięta w [kodzie backendu](../../../ml_brain/backends/falcon.py).
 
 ```toml
 [agents.model_settlement]
@@ -104,6 +106,10 @@ Porównanie sprawdza ustawienia aktywnych backendów obu wariantów oraz
 wymagane poświadczenia przed rozpoczęciem przebiegów. Walidacja ich
 konstruktorów nie wykonuje inferencji. Nieużywane backendy nie są
 uruchamiane.
+
+[Diagnostyka dostawcy](../../../ml_brain/scripts/ml_brains_provider_probe.py)
+sprawdza po jednej decyzji modelowej dla każdej roli na obserwacji z Rust.
+Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
 
 ## Artefakty i kody wyjścia
 
@@ -127,11 +133,14 @@ Jeśli przeniesiono scenariusz, podaj `--scenario` ze ścieżką do kopii o
 zgodnych haszach. `--bridge-timeout-s` nadpisuje limit replay równy
 domyślnie 30 sekund.
 
+Do odtworzenia artefaktów sprzed ujednolicenia kontraktu użyj rewizji
+runnera i binarki bridge’a zapisanych dla tamtego przebiegu.
+
 Ustaw `$stagingArtifact` na `artifact_path` przerwanego przebiegu z raportu
 `run` lub z wpisu w `pairs[].runs[]` w raporcie `compare`.
 
 ```powershell
-python -m marl_env.brains replay $stagingArtifact --bridge $env:SETTLEMENT_BRIDGE --mode confirmed-prefix
+python -m ml_brain replay $stagingArtifact --bridge $env:SIMULATION_BRIDGE --mode confirmed-prefix
 ```
 
 Raport JSON trafia na standardowe wyjście, a błędy wejścia i weryfikacji

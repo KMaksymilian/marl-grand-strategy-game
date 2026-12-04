@@ -10,10 +10,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from marl_env.brains import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
-from marl_env.brains.environment import _decode_step
-from marl_env.brains.journal import EpisodeJournal
-from marl_env.brains.replay import EpisodeReplay, ReplayMismatch
+from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
+from ml_brain.environment import _decode_step
+from ml_brain.episodes.journal import EpisodeJournal
+from ml_brain.episodes.replay import EpisodeReplay, ReplayMismatch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,15 +47,15 @@ def records(directory):
 class EpisodeReplayTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        configured = os.environ.get("SETTLEMENT_BRIDGE")
+        configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             cls.bridge = Path(configured).resolve(strict=True)
         else:
-            executable = "settlement_bridge.exe" if os.name == "nt" else "settlement_bridge"
+            executable = "simulation_bridge.exe" if os.name == "nt" else "simulation_bridge"
             target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
             cls.bridge = (target / "debug" / executable).resolve()
             if not cls.bridge.is_file():
-                raise unittest.SkipTest("Build settlement_bridge or set SETTLEMENT_BRIDGE.")
+                raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -136,7 +136,7 @@ class EpisodeReplayTest(unittest.TestCase):
                 trace.append("intent synced")
 
             def send(payload):
-                if json.loads(payload)["op"] == "step_v2":
+                if json.loads(payload)["op"] == "step":
                     self.assertFalse(self.destination.exists())
                     reset, intent = records(self.journal.artifact_path)
                     self.assertEqual(reset["turn"], 0)
@@ -152,8 +152,8 @@ class EpisodeReplayTest(unittest.TestCase):
                 trace.append("result synced")
 
             with (
-                patch("marl_env.brains.journal.os.fsync", side_effect=sync),
-                patch("marl_env.brains.environment._decode_step", side_effect=decode),
+                patch("ml_brain.episodes.journal.os.fsync", side_effect=sync),
+                patch("ml_brain.environment._decode_step", side_effect=decode),
                 patch.object(environment, "_exchange", side_effect=send),
                 patch.object(self.journal, "append_intent", side_effect=write_intent),
                 patch.object(self.journal, "append_result", side_effect=write_result),
@@ -196,7 +196,7 @@ class EpisodeReplayTest(unittest.TestCase):
             def lose_second_reply(payload):
                 response = exchange(payload)
                 command = json.loads(payload)
-                if command["op"] == "step_v2":
+                if command["op"] == "step":
                     dispatched.append(command["request"]["turn"])
                     if command["request"]["turn"] == 1:
                         self.assertEqual(response["result"]["state"]["turn"], 2)
@@ -232,7 +232,7 @@ class EpisodeReplayTest(unittest.TestCase):
 
             def die_after_submit(payload):
                 response = exchange(payload)
-                if json.loads(payload)["op"] == "step_v2":
+                if json.loads(payload)["op"] == "step":
                     self.assertTrue(response["ok"])
                     raise KeyboardInterrupt
                 return response
@@ -248,7 +248,7 @@ class EpisodeReplayTest(unittest.TestCase):
         self.assertEqual(report.pending_turn, 0)
         self.assertIsNone(report.failure)
 
-    def test_checks_scenario_and_protocol_version_before_starting_rust(self):
+    def test_checks_scenario_and_journal_version_before_starting_rust(self):
         self.assertTrue(self.run_episode().completed)
         replay = EpisodeReplay(self.destination, binary_path=self.bridge)
         self.scenario.write_text(self.source + "\n# changed\n", encoding="utf-8")
@@ -257,9 +257,9 @@ class EpisodeReplayTest(unittest.TestCase):
         self.scenario.write_text(self.source, encoding="utf-8")
         manifest_path = self.destination / "manifest.json"
         manifest = json.loads(manifest_path.read_bytes())
-        manifest["protocol_version"] = 3
+        manifest["journal_version"] = 3
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        with self.assertRaisesRegex(ReplayMismatch, r"manifest\.protocol_version"):
+        with self.assertRaisesRegex(ReplayMismatch, r"manifest\.journal_version"):
             replay.run()
 
     def test_checks_requested_bytes_by_turn(self):

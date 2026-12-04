@@ -1,5 +1,8 @@
 # Przekazanie ML-05–ML-09
 
+Historyczny zapis wdrożenia i weryfikacji. Bieżące polecenia są w
+[przewodniku CLI](cli.md).
+
 ## Weryfikacja wspólnej binarki
 
 Uruchom w katalogu głównym checkoutu.
@@ -29,7 +32,7 @@ zamknięcie. JSON `null` i pusta komórka CSV oznaczają brak wartości.
 Wiersz `material_series:<metryka>` oznacza, że pominięty materiał ma ilość 0.
 
 `PairedExperimentRunner.from_toml(..., revision=...)` generuje plany z
-[konfiguracji porównania](../../../scenarios/experiments/ml-brains-smoke.toml).
+[konfiguracji porównania](../../../ml_brain/tests/fixtures/brains/paired-evaluation.toml).
 Wywołanie `compare(split, run, metrics)` oddaje różnice wariant bazowy minus
 alternatywa na zamknięciu pełnych par wraz z licznością dla każdej metryki.
 Fixture z jedną podmianą przypisania nacji obejmuje trzy pełne pary spośród

@@ -1,5 +1,8 @@
 # Experiment protocol and artifacts
 
+Historical notes for the retired settlement-only pilot. See the
+[ML Brains CLI guide](../../planning/ml-brains/cli.md) for active experiments.
+
 `scenarios/experiments/reference.toml` describes the evaluation matrix for the
 fixed-rule and shortage-aware policies, IPPO, and MAPPO. A protocol defines the
 scenario paths, episode horizon, training budget, independent model training

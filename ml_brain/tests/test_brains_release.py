@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from marl_env.brains import BackendIdentity, ModelReply
-from marl_env.brains import __main__ as cli
+from ml_brain import BackendIdentity, ModelReply
+from ml_brain import __main__ as cli
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,7 +55,7 @@ DROP_ALTERNATIVE_REPLY = """
 import json
 import runpy
 
-from marl_env.brains import DualRoleEnvironment
+from ml_brain import DualRoleEnvironment
 
 
 exchange = DualRoleEnvironment._exchange
@@ -66,7 +66,7 @@ def lose_alternative_reply(self, payload):
     global second_turn_replies
     reply = exchange(self, payload)
     command = json.loads(payload)
-    if command["op"] == "step_v2" and command["request"]["turn"] == 1:
+    if command["op"] == "step" and command["request"]["turn"] == 1:
         second_turn_replies += 1
         if second_turn_replies == 2:
             assert reply["result"]["state"]["turn"] == 2
@@ -75,22 +75,22 @@ def lose_alternative_reply(self, payload):
 
 
 DualRoleEnvironment._exchange = lose_alternative_reply
-runpy.run_module("marl_env.brains", run_name="__main__", alter_sys=True)
+runpy.run_module("ml_brain", run_name="__main__", alter_sys=True)
 """
 
 
 class BrainsReleaseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        configured = os.environ.get("SETTLEMENT_BRIDGE")
+        configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             cls.bridge = Path(configured).resolve(strict=True)
         else:
-            executable = "settlement_bridge.exe" if os.name == "nt" else "settlement_bridge"
+            executable = "simulation_bridge.exe" if os.name == "nt" else "simulation_bridge"
             target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
             cls.bridge = (target / "debug" / executable).resolve()
             if not cls.bridge.is_file():
-                raise unittest.SkipTest("Build settlement_bridge or set SETTLEMENT_BRIDGE.")
+                raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
         cls.binary_sha256 = sha256(cls.bridge.read_bytes()).hexdigest()
 
     def setUp(self):
@@ -100,10 +100,10 @@ class BrainsReleaseTest(unittest.TestCase):
         (self.directory / "sitecustomize.py").write_text(BLOCK_MODEL_IMPORTS, encoding="utf-8")
         self.environ = os.environ.copy()
         self.environ.pop("OPENAI_API_KEY", None)
-        self.environ["PYTHONPATH"] = os.pathsep.join(map(str, (self.directory, ROOT / "ml_brain/src")))
+        self.environ["PYTHONPATH"] = str(self.directory)
 
     def cli(self, *args, expected=0, script=None):
-        entry = ["-m", "marl_env.brains"] if script is None else [str(script)]
+        entry = ["-m", "ml_brain"] if script is None else ["-c", script]
         result = subprocess.run(
             [sys.executable, *entry, *map(str, args)], cwd=ROOT, env=self.environ,
             capture_output=True, encoding="utf-8", timeout=60, check=False,
@@ -293,13 +293,11 @@ backend = "selected"
         self.assertFalse(output.exists())
 
     def test_lost_reply_keeps_only_the_confirmed_prefix_and_excludes_pair(self):
-        script = self.directory / "drop_reply.py"
-        script.write_text(DROP_ALTERNATIVE_REPLY, encoding="utf-8")
         output = self.directory / "interrupted"
         self.cli(
             "compare", self.matrix(MULTI_TURN_SCENARIO, 6), "--split", "validation",
             "--bridge", self.bridge, "--output", output, "--revision", "release-test",
-            script=script, expected=1,
+            script=DROP_ALTERNATIVE_REPLY, expected=1,
         )
         report = self.read_report(output / "comparison.json")
         self.assertEqual((report["expected_pairs"], report["complete_pairs"], report["excluded_pairs"]), (1, 0, 1))

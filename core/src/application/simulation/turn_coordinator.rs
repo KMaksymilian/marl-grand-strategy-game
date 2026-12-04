@@ -244,9 +244,7 @@ mod tests {
     #[test]
     fn all_settlements_are_validated_before_decisions_or_economic_mutations() {
         use super::super::{SettlementAction, SettlementDecision};
-        use crate::application::turn_contract::{
-            TURN_CONTRACT_VERSION, TurnContractError, TurnRequestV1, step,
-        };
+        use crate::application::turn_contract::{TurnErrorCode, TurnRequest, step};
         use crate::buildings::definition::BuildingDefinition;
         use crate::ids::ProjectId;
         use crate::settlement::{Settlement, projects::ProjectCost};
@@ -315,33 +313,20 @@ mod tests {
         let error = step(
             &mut simulation,
             1,
-            TurnRequestV1 {
-                version: TURN_CONTRACT_VERSION,
+            TurnRequest {
                 turn: 0,
-                decisions: vec![SettlementDecision::new(
+                nation_decisions: vec![crate::simulation::NationDecision::new(
+                    crate::ids::NationId(0),
+                    vec![crate::simulation::NationAction::SetTaxRate { rate: 0.1 }],
+                )],
+                settlement_decisions: vec![SettlementDecision::new(
                     SettlementId(1),
                     vec![SettlementAction::ClearMarketOffers],
                 )],
             },
         )
         .unwrap_err();
-        assert!(matches!(error, TurnContractError::Simulation(_)));
-        use crate::application::turn_contract_v2::{TurnErrorCodeV2, TurnRequestV2, step_v2};
-        let error = step_v2(
-            &mut simulation,
-            1,
-            TurnRequestV2 {
-                version: 2,
-                turn: 0,
-                nation_decisions: vec![crate::simulation::NationDecision::new(
-                    crate::ids::NationId(0),
-                    vec![crate::simulation::NationAction::SetTaxRate { rate: 0.1 }],
-                )],
-                settlement_decisions: vec![],
-            },
-        )
-        .unwrap_err();
-        assert_eq!(error.code, TurnErrorCodeV2::PreflightFailed);
+        assert_eq!(error.code, TurnErrorCode::PreflightFailed);
         assert_eq!(error.turn, Some(0));
 
         assert_eq!(simulation.pending_decisions[&SettlementId(1)].len(), 1);

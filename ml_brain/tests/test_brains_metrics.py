@@ -6,20 +6,19 @@ import json
 import unittest
 from unittest.mock import patch
 
-from marl_env.brains import DualRoleEnvironment, EpisodeOrchestrator, StepOutcomeUnknown, TurnRequestV2
-from marl_env.brains.contracts import (
-    NationDecisionResult, SettlementDecisionResult, TurnResponseV2, _decode_state,
+from ml_brain import DualRoleEnvironment, EpisodeOrchestrator, StepOutcomeUnknown, TurnRequest
+from ml_brain.contracts import (
+    NationDecisionResult, SettlementDecisionResult, TurnResponse, _decode_state,
 )
-from marl_env.brains.evaluation import MetricSelection, PairedExperimentRunner
-from marl_env.brains.metrics import METRIC_COLUMNS, TurnEvaluator
-from marl_env.brains.orchestrator import ActorChoice, EpisodeSummary, TurnIntent, TurnRecord
+from ml_brain.episodes.evaluation import MetricSelection, PairedExperimentRunner
+from ml_brain.episodes.metrics import METRIC_COLUMNS, TurnEvaluator
+from ml_brain.orchestrator import ActorChoice, EpisodeSummary, TurnIntent, TurnRecord
 
-import test_brains_smoke as smoke
+import test_brains_shared_opening as shared_opening
 
 
-ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "v2.json"
-CONFIG = ROOT / "scenarios" / "experiments" / "ml-brains-smoke.toml"
+FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "turn_contract.json"
+CONFIG = FIXTURE.with_name("paired-evaluation.toml")
 
 
 def manual_turn():
@@ -69,14 +68,14 @@ def manual_turn():
 class TurnMetricsTest(unittest.TestCase):
     def test_owner_conquest_tax_commands_and_trade_use_their_own_sources(self):
         opening, closing, first, second, conquered, winner = manual_turn()
-        request = TurnRequestV2(0, (), ())
+        request = TurnRequest(0, (), ())
         intent = TurnIntent(opening, (), (
             ActorChoice("nation", conquered, "submitted", elapsed_s=0.4, input_tokens=12, output_tokens=2),
             ActorChoice("nation", winner, "timeout", elapsed_s=0.8),
             ActorChoice("settlement", first, "submitted", elapsed_s=0.2),
             ActorChoice("settlement", second, "abstain", elapsed_s=0.1),
         ), request, b"", elapsed_s=1.6)
-        result = TurnResponseV2(
+        result = TurnResponse(
             closing,
             (NationDecisionResult(conquered, ({
                 "index": 0, "kind": "subsidize",
@@ -144,11 +143,11 @@ class TurnMetricsTest(unittest.TestCase):
     def test_fixed_cohort_counts_disappearing_settlement_and_keeps_empty_demand_missing(self):
         opening, closing, first, second, conquered, winner = manual_turn()
         closing.settlement_observations.pop(second)
-        result = TurnResponseV2(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
+        result = TurnResponse(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
         for demand, score in (({"Wood": 4}, 0.25), ({}, None)):
             for observation in opening.settlement_observations.values():
                 observation["needs_per_turn"] = demand
-            intent = TurnIntent(opening, (), (), TurnRequestV2(0, (), ()), b"")
+            intent = TurnIntent(opening, (), (), TurnRequest(0, (), ()), b"")
             rows = TurnEvaluator().evaluate(intent, result)
             values = {(r["scope"], r["actor_id"], r["metric"]): r["value"] for r in rows if r["material"] is None}
             self.assertEqual(values["scenario", None, "fixed_basket_fulfillment"], score)
@@ -172,17 +171,17 @@ def run_example(bridge):
             return EpisodeOrchestrator(
                 env, spec.assignments, policy_seed=spec.policy_seed, evaluator=TurnEvaluator(),
                 nation_agents={
-                    "subsidy": smoke.ControlledAgent(smoke.choose({
+                    "subsidy": shared_opening.ControlledAgent(shared_opening.choose({
                         "type": "subsidize", "settlement_id": 0, "gold": 3, "resources": {},
                     })),
-                    "abstain": smoke.ControlledAgent(abstain),
+                    "abstain": shared_opening.ControlledAgent(abstain),
                 },
                 settlement_agents={
-                    "caravan": smoke.ControlledAgent(smoke.choose({
+                    "caravan": shared_opening.ControlledAgent(shared_opening.choose({
                         "type": "order_caravan", "receiver_id": 1,
                         "offers": [{"resource": "Wood", "side": "buy", "units": 1, "price_per_unit": 3}],
                     })),
-                    "abstain": smoke.ControlledAgent(abstain),
+                    "abstain": shared_opening.ControlledAgent(abstain),
                 },
             ).run_episode(seed=spec.scenario_seed)
 
@@ -206,8 +205,8 @@ class PairedComparisonTest(unittest.TestCase):
                 {actor for actor in a.assignments.nation if a.assignments.nation[actor] != b.assignments.nation[actor]},
                 {0},
             )
-        smoke.SharedOpeningSmokeTest.setUpClass()
-        report = run_example(smoke.SharedOpeningSmokeTest.bridge)
+        shared_opening.SharedOpeningIntegrationTest.setUpClass()
+        report = run_example(shared_opening.SharedOpeningIntegrationTest.bridge)
         self.assertEqual((report["expected_pairs"], report["complete_pairs"], report["excluded_pairs"]), (4, 3, 1))
         complete, incomplete, control_a, control_b = report["pairs"]
         self.assertEqual([row["delta"] for row in complete["metrics"]], [-1, 3, 0])
@@ -231,9 +230,9 @@ class PairedComparisonTest(unittest.TestCase):
                 report = closing.settlement_observations[first]["last_turn"]
                 report.update(market_trades=0, market_trade_units={})
             intent = TurnIntent(
-                opening, spec.assignments.resolve(opening, spec.policy_seed), (), TurnRequestV2(0, (), ()), b"",
+                opening, spec.assignments.resolve(opening, spec.policy_seed), (), TurnRequest(0, (), ()), b"",
             )
-            result = TurnResponseV2(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
+            result = TurnResponse(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
             rows = TurnEvaluator().evaluate(intent, result)
             if alternative:
                 for row in rows:
@@ -253,20 +252,20 @@ class PairedComparisonTest(unittest.TestCase):
         self.assertEqual([row["sample_pairs"] for row in comparison["scenarios"][0]["metrics"]], [1, 0, 0])
 
     def test_bridge_startup_and_reset_errors_exclude_only_the_affected_pair(self):
-        smoke.SharedOpeningSmokeTest.setUpClass()
-        bridge = smoke.SharedOpeningSmokeTest.bridge
+        shared_opening.SharedOpeningIntegrationTest.setUpClass()
+        bridge = shared_opening.SharedOpeningIntegrationTest.bridge
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
 
         def run(spec):
             if spec.scenario.scenario_id == "smoke":
                 if spec.variant == runner.baseline_id:
-                    DualRoleEnvironment(bridge.with_name("missing-settlement-bridge.exe"), spec.scenario.path)
+                    DualRoleEnvironment(bridge.with_name("missing-simulation-bridge.exe"), spec.scenario.path)
                 with DualRoleEnvironment(bridge, spec.scenario.path) as env:
                     with patch.object(env, "_exchange", side_effect=EOFError("bridge reset lost")):
                         env.reset(spec.scenario_seed)
                 self.fail("the bridge should have raised")
             with DualRoleEnvironment(bridge, spec.scenario.path) as env:
-                abstain = smoke.ControlledAgent({"kind": "abstain"})
+                abstain = shared_opening.ControlledAgent({"kind": "abstain"})
                 return EpisodeOrchestrator(
                     env, spec.assignments, policy_seed=spec.policy_seed, evaluator=TurnEvaluator(),
                     nation_agents={"subsidy": abstain, "abstain": abstain},

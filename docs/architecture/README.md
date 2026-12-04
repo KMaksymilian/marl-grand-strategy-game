@@ -38,6 +38,8 @@ and [decisions](../decisions/0001-economy.md), respectively.
 | [Simulation commands](implementation/simulation_commands.md) | Coordinator API, decisions, reports and failures |
 | [Settlement commands](implementation/settlement_commands.md) | Local commands, project costs and turn outcomes |
 | [Settlement decisions](implementation/settlement_decisions.md) | Serializable agent action contract and its JSON format |
+| [Turn contract](implementation/turn_contract.md) | One batch, snapshot and response covering nations and settlements |
+| [Rust–Python environment](implementation/rust_python_environment.md) | JSONL bridge, ML Brains entry points and reference smoke test |
 | [Settlement observations](implementation/settlement_observations.md) | What an agent may see and the information boundaries |
 | [Economy rules](implementation/economy_rules.md) | Integer formulas, rounding, capacity and satisfaction |
 | [Resource catalog](implementation/resource_catalog.md) | Material identifiers, food classes, storage order and units |

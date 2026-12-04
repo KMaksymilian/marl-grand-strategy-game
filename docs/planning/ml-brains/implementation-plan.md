@@ -1,5 +1,7 @@
 # ML Brains — plan wdrożenia
 
+Historyczny plan wdrożenia. Bieżące polecenia są w [przewodniku CLI](cli.md).
+
 [Architektura i protokół](architecture.md) · [Indeks kart](tasks/README.md)
 
 Bazą jest lokalna `feature/ml-brains` od `develop`
@@ -87,7 +89,7 @@ python -m unittest discover -s ml_brain/tests -v
 Jeżeli ustawiono `CARGO_TARGET_DIR`, wskaż binarkę z tego katalogu.
 Na POSIX ustaw ścieżkę bez `.exe` i użyj zmiennych eksportowanych.
 Pełna suita Pythona obejmuje IPPO i wymaga PyTorch z
-[`requirements.txt`](../../../ml_brain/src/requirements.txt). Kontrole
+`ml_brain/src/requirements.txt`. Kontrole
 integracyjne używają binarki z bieżącej rewizji i wymagają zera pominięć. Testy backendów na odpowiedziach atrap i testy
 na rzeczywistych dostawcach mają osobne wyniki.
 

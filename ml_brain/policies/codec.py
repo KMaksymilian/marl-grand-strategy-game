@@ -1,0 +1,221 @@
+"""Validate the shape of role choices at the Python-to-Rust boundary."""
+
+import json
+import re
+from collections.abc import Mapping
+from copy import deepcopy
+from typing import Any, cast
+
+from ..backends.base import ModelRequest
+from ..contracts import (
+    DecisionContext, NationChoice, NationObservation, Role, SettlementChoice, SettlementObservation,
+)
+
+PROMPT_VERSION = 1
+MAX_ACTIONS = 4
+MAX_REPLY_BYTES = 16 * 1024
+
+
+class InvalidChoiceError(ValueError):
+    """The entire choice is unusable as a role decision."""
+
+
+def _object(properties: dict[str, Any], *, optional: tuple[str, ...] = ()) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": [key for key in properties if key not in optional],
+        "additionalProperties": False,
+    }
+
+
+_U32 = {"type": "integer", "minimum": 0, "maximum": 2**32 - 1}
+_USIZE = {"type": "integer", "minimum": 0, "maximum": 2**64 - 1}
+_I32 = {"type": "integer", "minimum": -(2**31), "maximum": 2**31 - 1}
+_FLOAT = {"type": "number", "minimum": -3.4028235e38, "maximum": 3.4028235e38}
+_STRING = {"type": "string"}
+_CATALOG_ID = {"type": "string", "pattern": r"^[a-z][a-z0-9]*(?:_[a-z][a-z0-9]*)*$"}
+_RESOURCE = {"type": "string", "pattern": r"^(?!Gold$)[A-Z][A-Za-z0-9]*$"}
+_TREATY = {"type": "string", "enum": ["trade_agreement", "alliance", "peace"]}
+_OFFERS = {
+    "type": "array",
+    "items": _object({
+        "resource": _RESOURCE,
+        "side": {"type": "string", "enum": ["buy", "sell"]},
+        "units": _U32,
+        "price_per_unit": _U32,
+    }),
+}
+_NATION_FIELDS = {
+    "set_tax_rate": {"rate": _FLOAT},
+    "subsidize": {
+        "settlement_id": _U32,
+        "gold": _U32,
+        "resources": {
+            "type": "object",
+            "propertyNames": _RESOURCE,
+            "additionalProperties": _U32,
+        },
+    },
+    "enact_decree": {"decree": _CATALOG_ID},
+    "revoke_decree": {"decree": _CATALOG_ID},
+    "declare_war": {"target": _U32},
+    "declare_embargo": {"target": _U32},
+    "lift_embargo": {"target": _U32},
+    "break_trade_agreement": {"target": _U32},
+    "break_alliance": {"target": _U32},
+    "propose_treaty": {"target": _U32, "treaty": _TREATY},
+    "respond_to_proposal": {"proposer": _U32, "treaty": _TREATY, "accept": {"type": "boolean"}},
+    "recruit_units": {"settlement_id": _U32, "unit": _CATALOG_ID, "units": _U32},
+    "disband_army": {"army_id": _U32},
+    "merge_armies": {"army_id": _U32, "into": _U32},
+    "split_army": {"army_id": _U32, "units": {"type": "array", "items": _USIZE}},
+    "move_army": {"army_id": _U32, "province_id": _USIZE},
+}
+_SETTLEMENT_FIELDS = {
+    "construct": {"building_type": _STRING, "position": _object({"x": _I32, "y": _I32})},
+    "upgrade": {"building_id": _U32, "building_type": _STRING},
+    "cancel_project": {"project_id": _U32},
+    "set_building_workers": {"building_id": _U32, "workers": _U32},
+    "set_storage_order": {"order": {"type": "array", "items": _RESOURCE}},
+    "set_building_recipe": {"building_id": _U32, "recipe_id": _STRING},
+    "publish_market_offers": {"offers": _OFFERS},
+    "clear_market_offers": {},
+    "order_caravan": {"receiver_id": _U32, "offers": _OFFERS},
+    "demolish": {"building_id": _U32},
+}
+
+
+def _action_schemas(role: Role) -> dict[str, dict[str, Any]]:
+    fields_by_action = _NATION_FIELDS if role == "nation" else _SETTLEMENT_FIELDS
+    return {
+        kind: _object(
+            {"type": {"type": "string", "const": kind}, **fields},
+            optional=("gold", "resources") if kind == "subsidize" else (),
+        )
+        for kind, fields in fields_by_action.items()
+    }
+
+
+_ACTION_SCHEMAS = {role: _action_schemas(role) for role in ("nation", "settlement")}
+_ABSTAIN = _object({"kind": {"type": "string", "const": "abstain"}})
+
+
+def _matches(schema: Mapping[str, Any], value: object) -> bool:
+    """Check the JSON Schema subset used by the wire shape above."""
+    kind = schema["type"]
+    if kind == "object":
+        if type(value) is not dict:
+            return False
+        if "propertyNames" in schema:
+            return all(
+                _matches(schema["propertyNames"], key)
+                and _matches(schema["additionalProperties"], field)
+                for key, field in value.items()
+            )
+        properties = schema["properties"]
+        return value.keys() <= properties.keys() and set(schema["required"]) <= value.keys() and all(
+            _matches(properties[key], field) for key, field in value.items()
+        )
+    if kind == "array":
+        return type(value) is list and all(_matches(schema["items"], item) for item in value)
+    if kind == "integer":
+        return type(value) is int and schema["minimum"] <= value <= schema["maximum"]
+    if kind == "number":
+        return type(value) in (float, int) and schema["minimum"] <= value <= schema["maximum"]
+    if kind == "boolean":
+        return type(value) is bool
+    return (
+        type(value) is str
+        and ("const" not in schema or value == schema["const"])
+        and ("enum" not in schema or value in schema["enum"])
+        and ("pattern" not in schema or re.fullmatch(schema["pattern"], value) is not None)
+    )
+
+
+def _choice_json(choice: object) -> str:
+    try:
+        text = json.dumps(choice, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        if len(text.encode("utf-8")) <= MAX_REPLY_BYTES:
+            return text
+    except (TypeError, ValueError, RecursionError) as error:
+        raise InvalidChoiceError("choice must be UTF-8 JSON") from error
+    raise InvalidChoiceError("choice exceeds the byte limit")
+
+
+def _unique_keys(items: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(items)
+    if len(result) != len(items):
+        raise InvalidChoiceError("duplicate choice object key")
+    return result
+
+
+class DecisionCodec:
+    """Serialize a role-specific prompt and normalize the model's JSON choice."""
+
+    def build_prompt(
+        self, observation: NationObservation | SettlementObservation, context: DecisionContext
+    ) -> ModelRequest:
+        role = context.role
+        schemas = _ACTION_SCHEMAS[role]
+        allowed = [schemas[key] for key in context.allowed_action_types if key in schemas]
+        choices = [_ABSTAIN]
+        if allowed:
+            choices.append(_object({
+                "kind": {"type": "string", "const": "actions"},
+                "actions": {"type": "array", "minItems": 1, "maxItems": MAX_ACTIONS, "items": {"oneOf": allowed}},
+            }))
+        schema = {"oneOf": choices}
+        prompt = (
+            f"You choose {role} actions for turn {context.turn}. "
+            "Return exactly one JSON object matching the schema below. "
+            "Use abstain if you choose no action. The runner supplies the submitting actor ID. "
+            "Listed actions can be rejected by the simulation.\n"
+            f"Schema: {json.dumps(schema, separators=(',', ':'))}\n"
+            f"Observation: {json.dumps(observation, separators=(',', ':'), sort_keys=True)}"
+        )
+        return ModelRequest(prompt, deepcopy(schema), PROMPT_VERSION, role, context.policy_seed)
+
+    def decode_nation(self, reply: str, action_types: tuple[str, ...]) -> NationChoice:
+        return cast(NationChoice, self._decode(reply, "nation", action_types))
+
+    def decode_settlement(self, reply: str, action_types: tuple[str, ...]) -> SettlementChoice:
+        return cast(SettlementChoice, self._decode(reply, "settlement", action_types))
+
+    def _decode(self, reply: str, role: Role, action_types: tuple[str, ...]) -> dict[str, Any]:
+        try:
+            if (
+                type(reply) is not str
+                or len(reply) > MAX_REPLY_BYTES
+                or len(reply.encode("utf-8")) > MAX_REPLY_BYTES
+            ):
+                raise InvalidChoiceError("model reply must be text within the byte limit")
+            choice = json.loads(reply, object_pairs_hook=_unique_keys)
+        except InvalidChoiceError:
+            raise
+        except (ValueError, RecursionError) as error:
+            raise InvalidChoiceError("model reply must be a single UTF-8 JSON object") from error
+        return self.validate(choice, role, action_types)
+
+    def validate(
+        self, choice: object, role: Role, action_types: tuple[str, ...]
+    ) -> dict[str, Any]:
+        if _matches(_ABSTAIN, choice):
+            return {"kind": "abstain"}
+        if (
+            type(choice) is not dict
+            or choice.keys() != {"kind", "actions"}
+            or choice["kind"] != "actions"
+            or type(choice["actions"]) is not list
+            or not 1 <= len(choice["actions"]) <= MAX_ACTIONS
+        ):
+            raise InvalidChoiceError("expected abstain or a nonempty role action list")
+        # Validate before JSON normalization so Python key coercion cannot hide invalid fields.
+        schemas = _ACTION_SCHEMAS[role]
+        for action in choice["actions"]:
+            kind = action.get("type") if type(action) is dict else None
+            if type(kind) is not str or kind not in action_types or kind not in schemas:
+                raise InvalidChoiceError("action type is unavailable for this role")
+            if not _matches(schemas[kind], action):
+                raise InvalidChoiceError(f"invalid fields for {kind}")
+        return json.loads(_choice_json(choice))

@@ -5,18 +5,18 @@ from pathlib import Path
 from threading import Event
 import unittest
 
-from marl_env.brains.agents import NationModelAgent, SettlementModelAgent
-from marl_env.brains.assignment import AssignmentPolicy
-from marl_env.brains.backends.base import BackendIdentity, ModelReply
-from marl_env.brains.codec import DecisionCodec, InvalidChoiceError
-from marl_env.brains.contracts import (
-    NationDecisionResult, SettlementDecisionResult, TurnResponseV2, _decode_state,
+from ml_brain.policies.agents import NationModelAgent, SettlementModelAgent
+from ml_brain.policies.assignment import AssignmentPolicy
+from ml_brain.backends.base import BackendIdentity, ModelReply
+from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
+from ml_brain.contracts import (
+    NationDecisionResult, SettlementDecisionResult, TurnResponse, _decode_state,
 )
-from marl_env.brains.environment import StepOutcomeUnknown, StepRejected
-from marl_env.brains.orchestrator import EpisodeOrchestrator
+from ml_brain.environment import StepOutcomeUnknown, StepRejected
+from ml_brain.orchestrator import EpisodeOrchestrator
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "v2.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "turn_contract.json"
 ABSTAIN = {"kind": "abstain"}
 
 
@@ -94,7 +94,7 @@ class StubEnvironment:
                 ),
             } for index, action in enumerate(action_list))
 
-        return TurnResponseV2(
+        return TurnResponse(
             self.state,
             tuple(NationDecisionResult(row.nation_id, outcomes(row.actions)) for row in request.nation_decisions),
             tuple(SettlementDecisionResult(row.settlement_id, outcomes(row.actions)) for row in request.settlement_decisions),
@@ -183,7 +183,7 @@ class OrchestratorTest(unittest.TestCase):
         turn, = summary.turns
         self.assertEqual(turn.result.state.turn, 1)
         request = json.loads(turn.intent.request_bytes)
-        self.assertEqual((request["op"], request["request"]["turn"]), ("step_v2", 0))
+        self.assertEqual((request["op"], request["request"]["turn"]), ("step", 0))
         self.assertEqual([binding.agent_key for binding in turn.intent.bindings], ["tax", "trade", "market"])
         key = b'[17,"nation",0,0]'
         expected_seed = int.from_bytes(hashlib.sha256(key).digest()[:8], "big")

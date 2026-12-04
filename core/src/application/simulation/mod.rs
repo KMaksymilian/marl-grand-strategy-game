@@ -157,15 +157,7 @@ impl Simulation {
 
     /// Advances one global turn and returns the outcomes of submitted decisions.
     pub fn step(&mut self) -> Result<SimulationTurnReport, SimulationError> {
-        self.step_with_decisions(Vec::new())
-    }
-
-    /// Advances a turn with an additional batch whose settlement IDs were checked by the caller.
-    pub(crate) fn step_with_decisions(
-        &mut self,
-        decisions: Vec<SettlementDecision>,
-    ) -> Result<SimulationTurnReport, SimulationError> {
-        self.step_with_role_decisions(Vec::new(), decisions)
+        self.step_with_role_decisions(Vec::new(), Vec::new())
     }
 
     /// Advances a turn with ephemeral decisions whose actor IDs were checked by the caller.

@@ -4,9 +4,9 @@ import sys
 from time import monotonic
 import unittest
 
-from marl_env.brains import DecisionContext, ModelBackend, ModelRequest, NationModelAgent, SettlementModelAgent
-from marl_env.brains.backends.falcon import FALCON_MODEL, FALCON_REVISION, FalconBackend, FalconMeasurement
-from marl_env.brains.codec import InvalidChoiceError
+from ml_brain import DecisionContext, ModelBackend, ModelRequest, NationModelAgent, SettlementModelAgent
+from ml_brain.backends.falcon import FALCON_MODEL, FALCON_REVISION, FalconBackend, FalconMeasurement
+from ml_brain.policies.codec import InvalidChoiceError
 
 
 FAKE_WORKER = r'''

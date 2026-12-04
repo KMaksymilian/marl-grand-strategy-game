@@ -34,6 +34,7 @@ system overview to functional areas and implementation references.
 - [Military: unit catalogue and province graph](architecture/implementation/military.md)
 - [Configuration](architecture/implementation/configuration.md)
 - [Building productivity](architecture/implementation/building_productivity.md)
+- [ML Brains turn contract](architecture/implementation/turn_contract.md) · [Rust–Python environment](architecture/implementation/rust_python_environment.md) · [CLI](planning/ml-brains/cli.md)
 
 ## Architectural decisions
 
@@ -43,11 +44,11 @@ system overview to functional areas and implementation references.
 - [Map-independent settlement](decisions/0004-settlement-spatial-boundary.md)
 - [World and blueprint encapsulation](decisions/0005-world-blueprint-encapsulation.md)
 - [Information scope for the thesis](decisions/0006-thesis-information-scope.md)
+- [Shared turn contract for policy runners](decisions/0007-shared-turn-contract.md)
 
 ## Plans and proposals
 
 - [Target simulation aggregates](planning/aggregates.md)
-- [ML Brains architecture](planning/ml-brains/architecture.md) · [implementation plan](planning/ml-brains/implementation-plan.md) · [task index](planning/ml-brains/tasks/README.md)
 
 ## Thesis requirements
 
@@ -60,5 +61,6 @@ Historical documents describe their original revision. Source paths and findings
 may differ from the current implementation.
 
 - [Historical review: 2026-10-13](analysis/2026-10-13.md)
+- [Original ML Brains architecture](planning/ml-brains/architecture.md) · [implementation plan](planning/ml-brains/implementation-plan.md) · [task index](planning/ml-brains/tasks/README.md)
 
 - [Trading file and method reference](architecture/implementation/trading.md)

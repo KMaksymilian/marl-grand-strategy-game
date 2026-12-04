@@ -9,17 +9,17 @@ from time import monotonic
 import unittest
 from unittest.mock import Mock, patch
 
-from marl_env.brains import DecisionContext, NationModelAgent, SettlementModelAgent
-from marl_env.brains.agents import BackendError
-from marl_env.brains.backends.openai import OpenAIBackend
-from marl_env.brains.codec import DecisionCodec, InvalidChoiceError
+from ml_brain import DecisionContext, NationModelAgent, SettlementModelAgent
+from ml_brain.policies.agents import BackendError
+from ml_brain.backends.openai import OpenAIBackend
+from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
 
 
 _KEY = "sk-test-authorization-sentinel"
 _PROMPT_VALUE = "private-observation-sentinel"
 _REQUEST_MODEL = "gpt-5.4-mini"
 _EFFECTIVE_MODEL = "gpt-5.4-mini-2026-03-17"
-_TRANSPORT = "marl_env.brains.backends.openai.HTTPSConnection"
+_TRANSPORT = "ml_brain.backends.openai.HTTPSConnection"
 
 
 class ResponseBody(BytesIO):

@@ -1,17 +1,12 @@
-"""Verify role-local reference policies and their results on the Rust bridge."""
+"""Verify role-local reference policies."""
 
 from copy import deepcopy
-import os
-from pathlib import Path
 import unittest
 
-from marl_env.brains import AssignmentPolicy, DecisionContext, DualRoleEnvironment, EpisodeOrchestrator
-from marl_env.brains.reference import ReferenceNationAgent, ReferenceSettlementAgent
-from marl_env.policies import ShortageAwarePolicy
+from ml_brain import DecisionContext
+from ml_brain.policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 
 
-ROOT = Path(__file__).resolve().parents[2]
-SCENARIO = ROOT / "scenarios" / "ml-brains-smoke.toml"
 NATION_CONTEXT = DecisionContext(0, 7, "nation", ("subsidize",), 2026, 0)
 SETTLEMENT_CONTEXT = DecisionContext(0, 4, "settlement", ("publish_market_offers",), 2026, 0)
 
@@ -44,7 +39,7 @@ class ReferenceAgentTest(unittest.TestCase):
                 result = agent.decide({"treasury": treasury, "settlements": settlements}, NATION_CONTEXT)
                 self.assertEqual(result, {"kind": "abstain"})
 
-    def test_settlement_adapts_shortage_aware_actions_and_abstains_when_idle(self):
+    def test_settlement_sells_surplus_and_abstains_when_idle(self):
         observation = {
             "needs_per_turn": {"Grain": 10}, "inventory": {"stored": {"Grain": 30}},
             "building_types": [], "buildings": [], "workforce": {"available": 0},
@@ -52,61 +47,13 @@ class ReferenceAgentTest(unittest.TestCase):
         }
         original = deepcopy(observation)
         agent = ReferenceSettlementAgent()
-        actions = ShortageAwarePolicy().actions(observation)
-        self.assertTrue(actions)
-        expected = {"kind": "actions", "actions": actions}
+        expected = {"kind": "actions", "actions": [{
+            "type": "publish_market_offers",
+            "offers": [{"resource": "Grain", "side": "sell", "units": 10, "price_per_unit": 2}],
+        }]}
         self.assertEqual(agent.decide(observation, SETTLEMENT_CONTEXT), expected)
         self.assertEqual(agent.decide(observation, SETTLEMENT_CONTEXT), expected)
         self.assertEqual(observation, original)
 
         observation["inventory"]["stored"]["Grain"] = 20
         self.assertEqual(agent.decide(observation, SETTLEMENT_CONTEXT), {"kind": "abstain"})
-
-
-class ReferenceAgentIntegrationTest(unittest.TestCase):
-    def test_both_agents_submit_through_the_real_bridge(self):
-        configured = os.environ.get("SETTLEMENT_BRIDGE")
-        if configured:
-            bridge = Path(configured).resolve(strict=True)
-        else:
-            executable = "settlement_bridge.exe" if os.name == "nt" else "settlement_bridge"
-            target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-            bridge = target / "debug" / executable
-            if not bridge.is_file():
-                self.skipTest("Build settlement_bridge or set SETTLEMENT_BRIDGE.")
-
-        assignments = AssignmentPolicy(defaults={
-            "nation": "reference_nation", "settlement": "shortage_aware",
-        })
-        with DualRoleEnvironment(bridge, SCENARIO) as environment:
-            summary = EpisodeOrchestrator(
-                environment, assignments,
-                nation_agents={"reference_nation": ReferenceNationAgent()},
-                settlement_agents={"shortage_aware": ReferenceSettlementAgent()},
-            ).run_episode(seed=2026)
-
-        self.assertTrue(summary.completed)
-        self.assertEqual(summary.final_state.turn, 1)
-        (turn,) = summary.turns
-        self.assertEqual([binding.agent_key for binding in turn.intent.bindings], [
-            "reference_nation", "shortage_aware", "shortage_aware",
-        ])
-        self.assertEqual([choice.status for choice in turn.intent.choices], ["submitted"] * 3)
-        result = turn.result
-        self.assertIsNotNone(result)
-        (nation,) = result.nation_decisions
-        (subsidy,) = nation.results
-        self.assertEqual(subsidy["kind"], "subsidize")
-        self.assertEqual(subsidy["outcome"], {
-            "status": "applied", "effect": {
-                "effect": "subsidy_delivered", "settlement_id": 0, "gold": 3,
-                "delivered": {}, "returned": {},
-            },
-        })
-
-        self.assertEqual([row.settlement_id for row in result.settlement_decisions], [0, 1])
-        for settlement in result.settlement_decisions:
-            with self.subTest(settlement_id=settlement.settlement_id):
-                (offers,) = settlement.results
-                self.assertEqual(offers["kind"], "publish_market_offers")
-                self.assertEqual(offers["outcome"]["status"], "applied")

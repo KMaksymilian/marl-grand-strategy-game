@@ -135,6 +135,9 @@ class EpisodeOrchestrator:
         self._pending: dict[int, Future[tuple[float, object | BaseException, bool]]] = {}
 
     def run_episode(self, seed: int | None = None) -> EpisodeSummary:
+        validate_run = getattr(self._journal, "validate_run", None)
+        if validate_run is not None:
+            validate_run(self._environment, self._assignments, self._policy_seed, seed)
         state = self._environment.reset(seed)
         if self._journal is not None:
             self._journal.start(deepcopy(state))

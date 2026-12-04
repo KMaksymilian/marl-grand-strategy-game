@@ -1,0 +1,307 @@
+"""Durably record a dual-role episode and publish its complete artifact."""
+
+import base64
+import csv
+import hashlib
+import math
+import os
+import tempfile
+import tomllib
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
+from pathlib import Path
+
+from .assignment import AssignmentPolicy
+from .backends.base import BackendIdentity
+from .codec import PROMPT_VERSION
+from .contracts import JsonObject, TurnResponseV2, TurnStateV2, _uint
+from .environment import DualRoleEnvironment, _json_line, _load_json, serialize_step_request
+from .metrics import METRIC_COLUMNS, METRIC_VERSION
+from .orchestrator import EpisodeEnvironment, StepFailure, TurnIntent
+
+_FORMAT_VERSIONS = {"journal_version": 1, "protocol_version": 2, "metrics_version": METRIC_VERSION}
+_ARTIFACT_FILES = ("turns.jsonl", "metrics.csv")
+# The files read by ScenarioConfig::build in core/src/application/scenario.rs.
+_RULE_FILES = (
+    "resources.toml", "settlement_needs.toml", "buildings.toml", "configuration.toml",
+    "units.toml", "decrees.toml", "diplomacy.toml", "settlement_happiness.toml",
+)
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _scenario_inputs(path: Path) -> tuple[JsonObject, JsonObject]:
+    data = path.read_bytes()
+    config = tomllib.loads(data.decode("utf-8"))
+    rules = path.parent / config["rules_directory"]
+    return config, {
+        "scenario_sha256": _sha256(data),
+        "rules_sha256": {name: _file_sha256(rules / name) for name in _RULE_FILES},
+    }
+
+
+def _sync_directory(path: Path) -> None:
+    if os.name == "nt":
+        return  # Windows does not support fsync on an opened directory.
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _write_json(path: Path, payload: JsonObject, *, append: bool = False) -> None:
+    data = _json_line(payload)
+    with path.open("ab" if append else "wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _metric_row(record: JsonObject, turn: int) -> tuple:
+    if record.keys() != set(METRIC_COLUMNS):
+        raise ValueError("unexpected metrics columns")
+    row_turn, scope, actor_id, metric, material, value = (record[key] for key in METRIC_COLUMNS)
+    if _uint(row_turn) != turn:
+        raise ValueError("metric must use the closing turn")
+    if scope not in ("nation", "settlement", "scenario", "operations"):
+        raise ValueError("invalid metric scope")
+    if actor_id is not None:
+        _uint(actor_id, 32)
+    if (scope in ("nation", "settlement") and actor_id is None) or (
+        scope == "scenario" and actor_id is not None
+    ):
+        raise ValueError("metric actor ID does not match scope")
+    if not isinstance(metric, str) or not metric:
+        raise ValueError("metric must be a nonempty string")
+    if material is not None and (not isinstance(material, str) or not material):
+        raise ValueError("metric material must be a nonempty string or None")
+    if value is not None and (
+        type(value) not in (int, float) or (type(value) is float and not math.isfinite(value))
+    ):
+        raise ValueError("metric value must be finite numeric or None")
+    return row_turn, scope, actor_id, metric, material, value
+
+
+def _backend_metadata(backends: Mapping[str, BackendIdentity]) -> JsonObject:
+    result = {}
+    for key, backend in backends.items():
+        # BackendIdentity settings are public generation configuration only.
+        result[key] = {
+            "provider": backend.provider,
+            "model": backend.model,
+            "revision": backend.revision,
+            "settings": dict(backend.settings or {}),
+        }
+    return result
+
+
+class EpisodeJournal:
+    """One-use journal for the orchestrator's validated reset, intents and results.
+
+    Use the same binary, scenario, seed and assignment configuration as the live
+    orchestrator. Pass only public identities and generation settings as backends.
+    """
+
+    def __init__(
+        self,
+        destination: Path | str,
+        *,
+        binary_path: Path | str,
+        scenario_path: Path | str,
+        revision: str,
+        scenario_seed: int | None = None,
+        policy_seed: int = 0,
+        assignments: AssignmentPolicy | None = None,
+        backends: Mapping[str, BackendIdentity] | None = None,
+        expected_turn_limit: int | None = None,
+    ) -> None:
+        self._destination = Path(destination).resolve()
+        if self._destination.name.startswith(".staging-"):
+            raise ValueError("the destination name is reserved for staging")
+        self._binary = Path(binary_path).resolve()
+        self._scenario = Path(scenario_path).resolve()
+        scenario, inputs = _scenario_inputs(self._scenario)
+        self._horizon = _uint(scenario["turn_limit"])
+        if self._horizon < 1:
+            raise ValueError("the episode horizon must be positive")
+        if expected_turn_limit is not None and _uint(expected_turn_limit) != self._horizon:
+            raise ValueError("the scenario does not have the expected turn limit")
+        if not isinstance(revision, str) or not revision.strip() or type(policy_seed) is not int:
+            raise ValueError("expected a code revision and integer policy seed")
+        seed = _uint(scenario["seed"] if scenario_seed is None else scenario_seed)
+        self._assignments = assignments if assignments is not None else AssignmentPolicy()
+        self._manifest = _load_json(_json_line({
+            **_FORMAT_VERSIONS,
+            "status": "incomplete",
+            "scenario": str(self._scenario),
+            **inputs,
+            "scenario_seed": seed,
+            "reset_seed": scenario_seed,
+            "policy_seed": policy_seed,
+            "war_seed": 0,
+            "revision": revision,
+            "binary_sha256": _file_sha256(self._binary),
+            "horizon": self._horizon,
+            "prompt_version": PROMPT_VERSION,
+            "backends": _backend_metadata(backends or {}),
+            "assignments": {
+                "nation": {str(actor): key for actor, key in self._assignments.nation.items()},
+                "settlement": {str(actor): key for actor, key in self._assignments.settlement.items()},
+                "defaults": dict(self._assignments.defaults),
+            },
+        }))
+        self._artifact: Path | None = None
+        self._confirmed_turn = 0
+        self._pending = False
+        self._ended = False
+        self._metrics_turn = 0
+
+    def validate_run(
+        self,
+        environment: EpisodeEnvironment,
+        assignments: AssignmentPolicy,
+        policy_seed: int,
+        scenario_seed: int | None,
+    ) -> None:
+        """Verify the provenance supplied by the live orchestrator before reset."""
+        if scenario_seed != self._manifest["reset_seed"]:
+            raise ValueError("the reset seed does not match the journal manifest")
+        if policy_seed != self._manifest["policy_seed"]:
+            raise ValueError("the policy seed does not match the journal manifest")
+        if assignments != self._assignments:
+            raise ValueError("the assignments do not match the journal manifest")
+        if isinstance(environment, DualRoleEnvironment) and environment.source_paths != (
+            self._binary, self._scenario,
+        ):
+            raise ValueError("the bridge binary or scenario does not match the journal manifest")
+
+    @property
+    def artifact_path(self) -> Path:
+        if self._artifact is None:
+            raise RuntimeError("the episode journal has not started")
+        return self._artifact
+
+    def _write_manifest(self, manifest: JsonObject) -> None:
+        temp = self.artifact_path / ".manifest.json.tmp"
+        _write_json(temp, manifest)
+        temp.replace(self.artifact_path / "manifest.json")
+        _sync_directory(self.artifact_path)
+
+    def start(self, opening: TurnStateV2) -> None:
+        if self._artifact is not None:
+            raise RuntimeError("an episode journal can only be started once")
+        if opening.version != _FORMAT_VERSIONS["protocol_version"] or opening.turn != 0:
+            raise ValueError("expected the initial v2 bridge state")
+        if opening.turn_limit != self._horizon or opening.episode_ended:
+            raise ValueError("bridge reset does not match the journal horizon")
+        if self._destination.exists():
+            raise FileExistsError(self._destination)
+        self._destination.parent.mkdir(parents=True, exist_ok=True)
+        self._artifact = Path(tempfile.mkdtemp(
+            prefix=f".staging-{self._destination.name}-", dir=self._destination.parent,
+        ))
+        self._write_manifest(self._manifest)
+        self._write_metrics((METRIC_COLUMNS,), append=False)
+        self._append_event({"kind": "reset", "turn": 0, "state": asdict(opening)})
+        _sync_directory(self.artifact_path)
+        _sync_directory(self._destination.parent)
+
+    def _append_event(self, payload: JsonObject) -> None:
+        _write_json(self.artifact_path / "turns.jsonl", payload, append=True)
+
+    def _write_metrics(self, rows: Sequence[tuple], *, append: bool = True) -> None:
+        mode = "a" if append else "w"
+        with (self.artifact_path / "metrics.csv").open(mode, encoding="utf-8", newline="") as stream:
+            csv.writer(stream, lineterminator="\n").writerows(rows)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    def append_intent(self, intent: TurnIntent) -> None:
+        if self._ended or self._pending or self._confirmed_turn >= self._horizon:
+            raise RuntimeError("cannot append an intent without an open turn")
+        if intent.request.turn != self._confirmed_turn or intent.opening.turn != self._confirmed_turn:
+            raise ValueError("intent does not match the open turn")
+        if intent.request_bytes != serialize_step_request(intent.request):
+            raise ValueError("intent request bytes do not match the submitted request")
+        self._append_event({
+            "kind": "intent",
+            "turn": self._confirmed_turn,
+            "bindings": [asdict(binding) for binding in intent.bindings],
+            "choices": [
+                {"role": choice.role, "entity_id": choice.entity_id, "status": choice.status,
+                 "actions": [dict(action) for action in choice.actions]}
+                for choice in intent.choices
+            ],
+            "request_b64": base64.b64encode(intent.request_bytes).decode("ascii"),
+            "request_sha256": _sha256(intent.request_bytes),
+        })
+        self._pending = True
+
+    def append_result(self, result: TurnResponseV2) -> None:
+        if self._ended or not self._pending:
+            raise RuntimeError("cannot confirm a result without a pending intent")
+        closing = result.state
+        turn = self._confirmed_turn + 1
+        if (
+            closing.turn != turn
+            or closing.turn_limit != self._horizon
+            or closing.version != _FORMAT_VERSIONS["protocol_version"]
+            or closing.episode_ended != (turn == self._horizon)
+        ):
+            raise ValueError("result does not match the expected closing state")
+        payload = asdict(result)
+        self._append_event({
+            "kind": "result", "turn": turn, "result": payload,
+            "result_sha256": _sha256(_json_line(payload)[:-1]),
+        })
+        self._confirmed_turn = turn
+        self._pending = False
+
+    def append_metrics(self, metrics: Sequence[JsonObject]) -> None:
+        if self._ended or self._pending or self._metrics_turn >= self._confirmed_turn:
+            raise RuntimeError("metrics must follow their confirmed result")
+        self._write_metrics(tuple(_metric_row(row, self._confirmed_turn) for row in metrics))
+        self._metrics_turn = self._confirmed_turn
+
+    def append_failure(self, failure: StepFailure) -> None:
+        if self._ended or not self._pending:
+            raise RuntimeError("cannot record a failure without a pending intent")
+        if failure.turn != self._confirmed_turn:
+            raise ValueError("failure does not match the pending intent")
+        # Free-form exception messages may contain paths or provider details.
+        details = {"status": failure.status, "turn": failure.turn, "code": failure.code}
+        self._append_event({"kind": "failure", **details})
+        self._write_manifest({**self._manifest, "failure": details})
+        self._ended = True
+
+    def finalize(self) -> None:
+        if self._ended or self._pending or self._confirmed_turn != self._horizon:
+            raise RuntimeError("cannot publish before the full episode is confirmed")
+        _, inputs = _scenario_inputs(self._scenario)
+        for key, actual in {**inputs, "binary_sha256": _file_sha256(self._binary)}.items():
+            if actual != self._manifest[key]:
+                raise ValueError(f"{key} changed during the episode")
+        if self._destination.exists():
+            raise FileExistsError(self._destination)
+        complete = {
+            **self._manifest,
+            "status": "complete",
+            "checksums": {name: _file_sha256(self.artifact_path / name) for name in _ARTIFACT_FILES},
+        }
+        self._write_manifest(complete)
+        try:
+            self.artifact_path.rename(self._destination)
+        except OSError:
+            self._write_manifest(self._manifest)
+            raise
+        self._artifact = self._destination
+        self._ended = True
+        _sync_directory(self._destination.parent)

@@ -163,8 +163,9 @@ class DualRoleEnvironment:
     ) -> None:
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
+        self._source_paths = (Path(binary_path).resolve(), Path(scenario_path).resolve())
         self._process = subprocess.Popen(
-            [str(Path(binary_path).resolve()), str(Path(scenario_path).resolve())],
+            [str(path) for path in self._source_paths],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -172,6 +173,11 @@ class DualRoleEnvironment:
         self._lock = Lock()
         self._state: _OpeningState | None = None
         self._closed = False
+
+    @property
+    def source_paths(self) -> tuple[Path, Path]:
+        """Absolute bridge binary and scenario paths used to start the process."""
+        return self._source_paths
 
     def __enter__(self) -> "DualRoleEnvironment":
         return self

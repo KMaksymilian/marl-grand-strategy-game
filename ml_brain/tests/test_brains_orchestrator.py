@@ -333,9 +333,11 @@ class OrchestratorTest(unittest.TestCase):
 
     def test_shared_backend_receives_role_view_and_decodes_role_schema(self):
         backend = RecordingBackend([
-            ModelReply('{"kind":"actions","actions":[{"type":"set_tax_rate","rate":0.2}]}'),
-            ModelReply('{"kind":"actions","actions":[{"type":"set_tax_rate","rate":0.2}]}'),
-            ModelReply("", status="refused"),
+            ModelReply('{"kind":"actions","actions":[{"type":"set_tax_rate","rate":0.2}]}',
+                       input_tokens=25, output_tokens=12),
+            ModelReply('{"kind":"actions","actions":[{"type":"set_tax_rate","rate":0.2}]}',
+                       input_tokens=32, output_tokens=12),
+            ModelReply("", status="refused", input_tokens=33, output_tokens=0),
         ])
         environment = StubEnvironment()
         summary = EpisodeOrchestrator(
@@ -349,9 +351,16 @@ class OrchestratorTest(unittest.TestCase):
         self.assertNotIn("set_tax_rate", json.dumps(settlement_req.response_schema))
         self.assertIn("treasury", json.loads(nation_req.prompt.split("Observation: ", 1)[1]))
         self.assertNotIn("treasury", json.loads(settlement_req.prompt.split("Observation: ", 1)[1]))
-        self.assertEqual([row.status for row in summary.turns[0].intent.choices], [
+        intent = summary.turns[0].intent
+        self.assertEqual([row.status for row in intent.choices], [
             "submitted", "invalid_output", "backend_error",
         ])
+        self.assertEqual([(row.input_tokens, row.output_tokens) for row in intent.choices], [
+            (25, 12), (32, 12), (33, 0),
+        ])
+        self.assertGreater(intent.elapsed_s, 0)
+        for choice in intent.choices:
+            self.assertGreater(choice.elapsed_s, 0)
 
     def test_validates_agent_registries_by_role_before_reset(self):
         with self.assertRaisesRegex(ValueError, "nation.*unavailable"):

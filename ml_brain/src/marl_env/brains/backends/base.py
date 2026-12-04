@@ -29,6 +29,7 @@ class ModelReply:
     elapsed_s: float | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    model: str | None = None
 
 
 class ModelBackend(Protocol):

@@ -1,9 +1,10 @@
 """Agent inputs, outputs, and model-backed implementations for each role."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from .backends.base import ModelBackend
+from .backends.base import ModelBackend, ModelReply
 from .codec import DecisionCodec
 from .contracts import DecisionContext, NationChoice, NationObservation, SettlementChoice, SettlementObservation
 
@@ -31,8 +32,11 @@ def _generate(
     codec: DecisionCodec,
     observation: NationObservation | SettlementObservation,
     context: DecisionContext,
+    on_reply: Callable[[ModelReply], None] | None,
 ) -> str:
     reply = backend.generate(codec.build_prompt(observation, context), context.deadline)
+    if on_reply is not None:
+        on_reply(reply)
     if reply.status == "timeout":
         raise TimeoutError("provider deadline elapsed")
     if reply.status != "ok":
@@ -45,8 +49,11 @@ class NationModelAgent:
     backend: ModelBackend
     codec: DecisionCodec = field(default_factory=DecisionCodec)
 
-    def decide(self, observation: NationObservation, context: DecisionContext) -> NationChoice:
-        text = _generate(self.backend, self.codec, observation, context)
+    def decide(
+        self, observation: NationObservation, context: DecisionContext, *,
+        on_reply: Callable[[ModelReply], None] | None = None,
+    ) -> NationChoice:
+        text = _generate(self.backend, self.codec, observation, context, on_reply)
         return self.codec.decode_nation(text, context.allowed_action_types)
 
 
@@ -56,7 +63,8 @@ class SettlementModelAgent:
     codec: DecisionCodec = field(default_factory=DecisionCodec)
 
     def decide(
-        self, observation: SettlementObservation, context: DecisionContext
+        self, observation: SettlementObservation, context: DecisionContext, *,
+        on_reply: Callable[[ModelReply], None] | None = None,
     ) -> SettlementChoice:
-        text = _generate(self.backend, self.codec, observation, context)
+        text = _generate(self.backend, self.codec, observation, context, on_reply)
         return self.codec.decode_settlement(text, context.allowed_action_types)

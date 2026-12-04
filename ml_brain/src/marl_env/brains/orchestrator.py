@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from math import isfinite
 from threading import Thread
 from time import monotonic
@@ -11,6 +11,7 @@ from typing import Literal, Protocol
 
 from .agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
 from .assignment import AgentBinding, AssignmentPolicy
+from .backends.base import ModelReply
 from .codec import DecisionCodec, InvalidChoiceError
 from .contracts import (
     Action, DecisionContext, JsonObject, NationDecision, Role, SettlementDecision,
@@ -33,6 +34,9 @@ class ActorChoice:
     entity_id: int
     status: ChoiceStatus
     actions: tuple[Action, ...] = ()
+    elapsed_s: float | None = field(default=None, compare=False)
+    input_tokens: int | None = field(default=None, compare=False)
+    output_tokens: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -42,6 +46,7 @@ class TurnIntent:
     choices: tuple[ActorChoice, ...]
     request: TurnRequestV2
     request_bytes: bytes
+    elapsed_s: float | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,8 @@ class EpisodeOrchestrator:
     def run_turn(self, opening: TurnStateV2) -> TurnRecord:
         if opening.episode_ended:
             raise ValueError("cannot collect choices after the episode has ended")
-        deadline = monotonic() + self._turn_decision_timeout_s
+        started = monotonic()
+        deadline = started + self._turn_decision_timeout_s
         bindings = self._assignments.resolve(opening, self._policy_seed)
         by_actor = {(binding.role, binding.entity_id): binding for binding in bindings}
         nations = tuple(
@@ -175,11 +181,11 @@ class EpisodeOrchestrator:
             self._environment.close()
             failure = StepFailure("step_unknown", opening.turn, str(error))
         else:
-            return self._confirm(intent, result, by_actor)
+            return self._confirm(replace(intent, elapsed_s=monotonic() - started), result, by_actor)
 
         if self._journal is not None:
             self._journal.append_failure(failure)
-        return TurnRecord(intent, failure=failure)
+        return TurnRecord(replace(intent, elapsed_s=monotonic() - started), failure=failure)
 
     def _collect(
         self,
@@ -191,8 +197,9 @@ class EpisodeOrchestrator:
     ) -> ActorChoice:
         if binding is None:
             return ActorChoice(role, entity_id, "unassigned")
-        deadline = min(turn_deadline, monotonic() + self._actor_timeout_s)
-        if monotonic() >= deadline:
+        started = monotonic()
+        deadline = min(turn_deadline, started + self._actor_timeout_s)
+        if started >= deadline:
             return ActorChoice(role, entity_id, "timeout")
 
         if role == "nation":
@@ -206,19 +213,38 @@ class EpisodeOrchestrator:
 
         context = DecisionContext(opening.turn, entity_id, role, action_types, binding.policy_seed, deadline)
         worker = agent.backend if isinstance(agent, (NationModelAgent, SettlementModelAgent)) else agent
+        reply: ModelReply | None = None
+
+        def capture(value: ModelReply) -> None:
+            nonlocal reply
+            reply = value
+
+        def decide() -> object:
+            if isinstance(agent, (NationModelAgent, SettlementModelAgent)):
+                return agent.decide(observation, context, on_reply=capture)
+            return agent.decide(observation, context)
+
+        actions: tuple[Action, ...] = ()
+        status: ChoiceStatus
         try:
-            choice = self._call_until(id(worker), lambda: agent.decide(observation, context), deadline)
+            choice = self._call_until(id(worker), decide, deadline)
             normalized = self._codec.validate(choice, role, action_types)
         except TimeoutError:
-            return ActorChoice(role, entity_id, "timeout")
+            return ActorChoice(role, entity_id, "timeout", elapsed_s=monotonic() - started)
         except InvalidChoiceError:
-            return ActorChoice(role, entity_id, "invalid_output")
+            status = "invalid_output"
         except Exception:
-            return ActorChoice(role, entity_id, "backend_error")
-
-        if normalized["kind"] == "abstain":
-            return ActorChoice(role, entity_id, "abstain")
-        return ActorChoice(role, entity_id, "submitted", tuple(normalized["actions"]))
+            status = "backend_error"
+        else:
+            status = "abstain"
+            if normalized["kind"] == "actions":
+                status = "submitted"
+                actions = tuple(normalized["actions"])
+        return ActorChoice(
+            role, entity_id, status, actions, monotonic() - started,
+            input_tokens=reply.input_tokens if reply is not None else None,
+            output_tokens=reply.output_tokens if reply is not None else None,
+        )
 
     def _call_until(self, worker_id: int, decide: Callable[[], object], deadline: float) -> object:
         previous = self._pending.get(worker_id)

@@ -165,6 +165,15 @@ impl Simulation {
         &mut self,
         decisions: Vec<SettlementDecision>,
     ) -> Result<SimulationTurnReport, SimulationError> {
+        self.step_with_role_decisions(Vec::new(), decisions)
+    }
+
+    /// Advances a turn with ephemeral decisions whose actor IDs were checked by the caller.
+    pub(crate) fn step_with_role_decisions(
+        &mut self,
+        nation_decisions: Vec<NationDecision>,
+        settlement_decisions: Vec<SettlementDecision>,
+    ) -> Result<SimulationTurnReport, SimulationError> {
         let current_turn = self.current_turn();
         let report = turn_coordinator::run_turn(
             &mut self.world,
@@ -172,7 +181,8 @@ impl Simulation {
             &mut self.pending_decisions,
             &mut self.pending_nation_decisions,
             current_turn,
-            decisions,
+            nation_decisions,
+            settlement_decisions,
         )?;
         self.world.set_completed_turn(report.turn);
         self.last_reports = report.settlements.clone();

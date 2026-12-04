@@ -280,6 +280,16 @@ impl World {
         capital: Option<Position>,
         start: &crate::settlement::start::SettlementStart,
     ) -> Result<SettlementId, WorldError> {
+        self.found_settlement_with_owner(province_id, capital, start, None)
+    }
+
+    pub(crate) fn found_settlement_with_owner(
+        &mut self,
+        province_id: usize,
+        capital: Option<Position>,
+        start: &crate::settlement::start::SettlementStart,
+        owner: Option<NationId>,
+    ) -> Result<SettlementId, WorldError> {
         let id = self
             .settlements
             .next_id()
@@ -296,7 +306,7 @@ impl World {
                 return Err(WorldError::InvalidStartingMaterial(resource.clone()));
             }
         }
-        self.register_settlement(province_id, capital, settlement, None)?;
+        self.register_settlement(province_id, capital, settlement, owner)?;
         Ok(id)
     }
 

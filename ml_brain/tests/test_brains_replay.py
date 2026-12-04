@@ -23,6 +23,7 @@ SEED = 2026
 
 class StaticEvaluator:
     def evaluate(self, intent, result):
+        """Return fixture metric rows with zero and missing values to exercise CSV serialization."""
         return [
             {
                 "turn": result.state.turn, "scope": "settlement", "actor_id": 0,
@@ -37,16 +38,19 @@ class StaticEvaluator:
 
 class MarketAgent:
     def decide(self, observation, context):
+        """Return the fixed market action for journal and replay tests."""
         return {"kind": "actions", "actions": [{"type": "clear_market_offers"}]}
 
 
 def records(directory):
+    """Load the recorded JSONL events from the episode artifact."""
     return [json.loads(line) for line in (directory / "turns.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 class EpisodeReplayTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Find and validate the Rust bridge used by the replay tests."""
         configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             cls.bridge = Path(configured).resolve(strict=True)
@@ -58,6 +62,7 @@ class EpisodeReplayTest(unittest.TestCase):
                 raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
 
     def setUp(self):
+        """Create the scenario, episode destination and journal in an isolated test directory."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
@@ -79,16 +84,19 @@ class EpisodeReplayTest(unittest.TestCase):
         )
 
     def orchestrator(self, environment):
+        """Connect the supplied environment to the fixture assignments, policies, journal and evaluator."""
         return EpisodeOrchestrator(
             environment, self.assignments, nation_agents={}, settlement_agents={"market": MarketAgent()},
             policy_seed=17, journal=self.journal, evaluator=StaticEvaluator(),
         )
 
     def run_episode(self):
+        """Run the fixture episode through the real bridge and return its summary."""
         with DualRoleEnvironment(self.bridge, self.scenario) as environment:
             return self.orchestrator(environment).run_episode(SEED)
 
     def test_journal_rejects_mismatched_live_provenance_before_reset(self):
+        """Verify that provenance mismatches are rejected before reset or artifact publication."""
         with DualRoleEnvironment(self.bridge, self.scenario) as environment:
             with patch.object(environment, "reset", wraps=environment.reset) as reset:
                 with self.assertRaisesRegex(ValueError, "reset seed"):
@@ -110,15 +118,18 @@ class EpisodeReplayTest(unittest.TestCase):
         self.assertFalse(self.destination.exists())
 
     def test_intent_is_durable_before_submit_and_result_follows_validation(self):
+        """Verify that intent is durable before dispatch and results are written only after validation."""
         trace = []
         sync_count = 0
 
         def sync(fd):
+            """Run the original filesystem sync and count completed calls."""
             nonlocal sync_count
             os_fsync(fd)
             sync_count += 1
 
         def decode(*args):
+            """Assert that only reset and intent are durable when the step response is validated."""
             trace.append("validated")
             self.assertEqual([row["kind"] for row in records(self.journal.artifact_path)], ["reset", "intent"])
             return _decode_step(*args)
@@ -130,12 +141,14 @@ class EpisodeReplayTest(unittest.TestCase):
             append_result = self.journal.append_result
 
             def write_intent(intent):
+                """Append the turn intent and verify that it reaches durable storage."""
                 before = sync_count
                 append_intent(intent)
                 self.assertGreater(sync_count, before)
                 trace.append("intent synced")
 
             def send(payload):
+                """Verify that the saved intent matches the submitted bytes before forwarding the step."""
                 if json.loads(payload)["op"] == "step":
                     self.assertFalse(self.destination.exists())
                     reset, intent = records(self.journal.artifact_path)
@@ -145,6 +158,7 @@ class EpisodeReplayTest(unittest.TestCase):
                 return exchange(payload)
 
             def write_result(result):
+                """Append the validated result and verify that it reaches durable storage before publication."""
                 before = sync_count
                 self.assertFalse(self.destination.exists())
                 append_result(result)
@@ -184,6 +198,7 @@ class EpisodeReplayTest(unittest.TestCase):
         self.assertIsNone(report.pending_turn)
 
     def test_lost_reply_after_rust_runs_second_step_replays_only_the_confirmed_prefix(self):
+        """Verify that replay uses only the confirmed prefix when Rust runs the second step but the reply is lost."""
         self.scenario.write_text(self.source.replace("turn_limit = 1", "turn_limit = 2"), encoding="utf-8")
         self.journal = EpisodeJournal(
             self.destination, binary_path=self.bridge, scenario_path=self.scenario,
@@ -194,6 +209,7 @@ class EpisodeReplayTest(unittest.TestCase):
             dispatched = []
 
             def lose_second_reply(payload):
+                """Discard the second step response after verifying that Rust reached its closing turn."""
                 response = exchange(payload)
                 command = json.loads(payload)
                 if command["op"] == "step":
@@ -227,10 +243,12 @@ class EpisodeReplayTest(unittest.TestCase):
         self.assertEqual(report.failure, {"status": "step_unknown", "turn": 1, "code": None})
 
     def test_torn_result_without_failure_record_is_not_confirmed(self):
+        """Verify that a torn result without a failure record cannot confirm a turn."""
         with DualRoleEnvironment(self.bridge, self.scenario) as environment:
             exchange = environment._exchange
 
             def die_after_submit(payload):
+                """Simulate a bridge failure after the step request is submitted."""
                 response = exchange(payload)
                 if json.loads(payload)["op"] == "step":
                     self.assertTrue(response["ok"])
@@ -249,6 +267,7 @@ class EpisodeReplayTest(unittest.TestCase):
         self.assertIsNone(report.failure)
 
     def test_checks_scenario_and_journal_version_before_starting_rust(self):
+        """Verify that scenario and journal versions are checked before the bridge starts."""
         self.assertTrue(self.run_episode().completed)
         replay = EpisodeReplay(self.destination, binary_path=self.bridge)
         self.scenario.write_text(self.source + "\n# changed\n", encoding="utf-8")
@@ -263,6 +282,7 @@ class EpisodeReplayTest(unittest.TestCase):
             replay.run()
 
     def test_checks_requested_bytes_by_turn(self):
+        """Verify that replay checks the serialized request bytes for each turn."""
         self.assertTrue(self.run_episode().completed)
         rows = records(self.destination)
         intent = rows[1]
@@ -275,6 +295,7 @@ class EpisodeReplayTest(unittest.TestCase):
             EpisodeReplay(self.destination, binary_path=self.bridge).run()
 
     def test_reports_first_divergent_result_field(self):
+        """Verify that replay reports the first field where a confirmed response diverges."""
         self.assertTrue(self.run_episode().completed)
         rows = records(self.destination)
         result = rows[-1]
@@ -287,6 +308,7 @@ class EpisodeReplayTest(unittest.TestCase):
             EpisodeReplay(self.destination, binary_path=self.bridge).run()
 
     def test_detects_metrics_checksum_change(self):
+        """Verify that replay detects changes to the metrics checksum."""
         self.assertTrue(self.run_episode().completed)
         with (self.destination / "metrics.csv").open("ab") as stream:
             stream.write(b"\n")

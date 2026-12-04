@@ -30,10 +30,12 @@ _INSTRUCTIONS = (
 
 
 def _closed_object(properties: JsonObject) -> JsonObject:
+    """Build a strict JSON object schema that requires exactly the supplied properties."""
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
 def _provider_schema(schema: JsonObject) -> JsonObject:
+    """Translate the decision schema into the strict subset accepted by OpenAI Responses."""
     # The Responses strict schema subset uses nested anyOf, requires all object
     # fields, and does not support free-form dictionary keys.
     if "oneOf" in schema:
@@ -65,6 +67,7 @@ def _provider_schema(schema: JsonObject) -> JsonObject:
 
 
 def _resource_map(entries: object) -> JsonObject:
+    """Convert provider resource entries to a resource map, rejecting malformed or duplicate names."""
     if type(entries) is not list:
         raise ValueError("invalid resource list")
     resources = {}
@@ -79,7 +82,7 @@ def _resource_map(entries: object) -> JsonObject:
 
 
 def _choice_text(text: str) -> str:
-    """Return original codec JSON; use empty text for malformed structured output."""
+    """Unwrap and normalize provider output into codec JSON, returning empty text for malformed output."""
     try:
         if len(text) > MAX_REPLY_BYTES:
             return ""
@@ -105,6 +108,7 @@ def _choice_text(text: str) -> str:
 
 
 def _message_content(output: object) -> JsonObject:
+    """Extract the sole content part of a completed assistant message while ignoring reasoning items."""
     if type(output) is not list or any(type(item) is not dict for item in output):
         return {}
     messages = [item for item in output if item.get("type") != "reasoning"]
@@ -124,11 +128,13 @@ def _message_content(output: object) -> JsonObject:
 
 
 def _tokens(usage: JsonObject, key: str) -> int | None:
+    """Return a provider token count only when it is a nonnegative integer."""
     value = usage.get(key)
     return value if type(value) is int and value >= 0 else None
 
 
 def _response(data: bytes, api_key: str) -> ModelReply:
+    """Parse reply status, decision text, and token counts while suppressing credential echoes."""
     payload = _load_json(data)
     model = payload.get("model")
     if not isinstance(model, str) or not _MODEL_ID.fullmatch(model) or api_key in model:
@@ -152,6 +158,7 @@ def _response(data: bytes, api_key: str) -> ModelReply:
 
 
 def _remaining(deadline: float) -> float:
+    """Return the remaining monotonic time in seconds or raise when the deadline has elapsed."""
     remaining = deadline - monotonic()
     if remaining <= 0:
         raise TimeoutError("OpenAI response deadline elapsed")
@@ -159,6 +166,7 @@ def _remaining(deadline: float) -> float:
 
 
 def _post(body: bytes, api_key: str, deadline: float) -> ModelReply:
+    """Send an HTTPS request and decode its size-limited response within the shared deadline."""
     connection = HTTPSConnection(_HOST, timeout=_remaining(deadline))
     connection.set_debuglevel(0)
     try:
@@ -193,6 +201,7 @@ class OpenAIBackend:
     """Use a configured OpenAI model without redirects, retries or request logging."""
 
     def __init__(self, *, model: str, max_output_tokens: int = 512) -> None:
+        """Validate the model and token cap, read its credential, and initialize pending-request state."""
         if not isinstance(model, str) or not _MODEL_ID.fullmatch(model):
             raise ValueError("an OpenAI model ID is required")
         if type(max_output_tokens) is not int or max_output_tokens < 1:
@@ -209,20 +218,24 @@ class OpenAIBackend:
         self._pending: Future[ModelReply] | None = None
 
     def identity(self) -> BackendIdentity:
+        """Return the configured model and the response settings recorded for an episode."""
         return BackendIdentity("openai", self._model, settings={
             "max_output_tokens": self._max_output_tokens, "response_format": _FORMAT_NAME, "store": False,
         })
 
     def close(self) -> None:
+        """Clear the API key under the lock so future calls cannot start a request."""
         with self._lock:
             self._api_key = None
 
     def generate(self, request: ModelRequest, deadline: float) -> ModelReply:
+        """Run at most one HTTP request at a time and return its reply before the deadline."""
         started = monotonic()
         if not isfinite(deadline) or deadline <= started:
             return ModelReply("", status="timeout", elapsed_s=0.0)
 
         def run(api_key: str, future: Future[ModelReply]) -> None:
+            """Post the model request and publish its result or failure with elapsed time."""
             try:
                 reply = _post(self._body(request), api_key, deadline)
             except TimeoutError:
@@ -251,6 +264,7 @@ class OpenAIBackend:
             return ModelReply("", status="timeout", elapsed_s=monotonic() - started)
 
     def _body(self, request: ModelRequest) -> bytes:
+        """Encode a Responses request that requires strict structured output and disables response storage."""
         return json.dumps({
             "model": self._model,
             "input": request.prompt,

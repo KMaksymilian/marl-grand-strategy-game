@@ -19,6 +19,7 @@ class ReferenceNationAgent:
     """Top up the poorest owned settlement, breaking ties by settlement ID."""
 
     def decide(self, observation: NationObservation, context: DecisionContext) -> NationChoice:
+        """Subsidize the poorest settlement up to the gold target when the treasury can cover it."""
         if "subsidize" not in context.allowed_action_types:
             return {"kind": "abstain"}
 
@@ -45,6 +46,7 @@ class ReferenceSettlementAgent:
     def decide(
         self, observation: SettlementObservation, context: DecisionContext,
     ) -> SettlementChoice:
+        """Choose staffing and trade actions for shortages, keeping only actions allowed this turn."""
         actions = [
             action for action in _shortage_aware_actions(observation)
             if action["type"] in context.allowed_action_types
@@ -55,6 +57,7 @@ class ReferenceSettlementAgent:
 
 
 def _offer(material: str, side: str, units: int, price: int) -> Action:
+    """Build a market offer with the specified quantity and price per unit."""
     return {
         "resource": material,
         "side": side,
@@ -64,6 +67,7 @@ def _offer(material: str, side: str, units: int, price: int) -> Action:
 
 
 def _active_buildings(observation: SettlementObservation) -> list[JsonObject]:
+    """List active buildings in ID order so planning ties are resolved deterministically."""
     return sorted(
         (building for building in observation["buildings"] if building["active"]),
         key=lambda building: building["building_id"],
@@ -71,6 +75,7 @@ def _active_buildings(observation: SettlementObservation) -> list[JsonObject]:
 
 
 def _recipes(observation: SettlementObservation) -> dict[str, Sequence[JsonObject]]:
+    """Index the recipes in the observation by building type."""
     return {
         blueprint["building_type"]: blueprint["recipes"]
         for blueprint in observation["building_types"]
@@ -80,6 +85,7 @@ def _recipes(observation: SettlementObservation) -> dict[str, Sequence[JsonObjec
 def _worker_changes(
     targets: Sequence[tuple[JsonObject, int]],
 ) -> list[Action]:
+    """Emit changed staffing targets, releasing workers before assigning them elsewhere."""
     # Free workers before assigning them to another building.
     ordered = sorted(
         targets,
@@ -97,6 +103,7 @@ def _worker_changes(
 
 
 def _recipe_change(building: JsonObject, recipe: JsonObject) -> list[Action]:
+    """Emit a recipe change only when the proposed recipe has a different, usable ID."""
     recipe_id = recipe.get("id")
     if recipe_id is None or recipe_id == building.get("selected_recipe_id"):
         return []
@@ -111,6 +118,7 @@ def _sell_surplus(
     observation: SettlementObservation,
     retain: Mapping[str, int],
 ) -> list[Action]:
+    """Offer stock above the reserve within market limits and clear outdated offers when needed."""
     trade = observation["trade"]
     limits = trade.get("limits", {})
     units_left = limits.get("open_offer_units", 2**32 - 1)
@@ -139,6 +147,7 @@ def _sell_surplus(
 
 
 def _trade_partners(observation: SettlementObservation) -> list[int]:
+    """List settlement IDs with trade permission in ascending order."""
     return sorted(
         partner["settlement_id"]
         for partner in observation["trade_partners"]
@@ -153,6 +162,7 @@ def _order_purchase(
     shortage: int,
     price: int,
 ) -> list[Action]:
+    """Create one purchase order sized by shortage, cargo capacity, free storage, and available gold."""
     trade = observation["trade"]
     limits = trade.get("limits", {})
     # Keep at most one outstanding order.
@@ -180,19 +190,44 @@ def _order_purchase(
 
 
 def _shortage_aware_actions(observation: SettlementObservation) -> list[Action]:
+    """Plan staffing for scarce outputs, then sell surplus stock and buy materials below target."""
     needs = observation["needs_per_turn"]
     stock = observation["inventory"]["stored"]
     reserve = {material: 2 * quantity for material, quantity in needs.items()}
-    target_stock = dict(reserve)
     recipes = _recipes(observation)
     buildings = _active_buildings(observation)
+    target_stock = _stock_targets(reserve, recipes, buildings)
+    plan, passive = _production_plan(buildings, recipes, target_stock, stock)
+    actions = _staff_buildings(observation, plan, passive, reserve)
+    actions.extend(_sell_surplus(observation, reserve))
+    actions.extend(_purchase(observation, target_stock))
+    return actions
+
+
+def _stock_targets(
+    reserve: Mapping[str, int],
+    recipes: Mapping[str, Sequence[JsonObject]],
+    buildings: Sequence[JsonObject],
+) -> dict[str, int]:
+    """Set each stock target to the greater of its needs reserve and any single recipe's input demand."""
+    target_stock = dict(reserve)
     for building in buildings:
         for recipe in recipes.get(building["building_type"], ()):
             for material, units in recipe["inputs"].items():
                 target_stock[material] = max(units, target_stock.get(material, 0))
+    return target_stock
+
+
+def _production_plan(
+    buildings: Sequence[JsonObject],
+    recipes: Mapping[str, Sequence[JsonObject]],
+    target_stock: Mapping[str, int],
+    stock: Mapping[str, int],
+) -> tuple[list[tuple[JsonObject, JsonObject]], list[JsonObject]]:
+    """Choose recipes by output shortage fraction, then rank buildings by that fraction and ID."""
 
     def pressure(recipe: JsonObject) -> Fraction:
-        # One means a target material is entirely absent.
+        """Return the largest fraction of any target output missing from stock, where one means absent."""
         return max(
             (
                 Fraction(
@@ -216,6 +251,18 @@ def _shortage_aware_actions(observation: SettlementObservation) -> list[Action]:
         else:
             passive.append(building)
     plan.sort(key=lambda pair: (-pressure(pair[1]), pair[0]["building_id"]))
+    return plan, passive
+
+
+def _staff_buildings(
+    observation: SettlementObservation,
+    plan: Sequence[tuple[JsonObject, JsonObject]],
+    passive: Sequence[JsonObject],
+    reserve: dict[str, int],
+) -> list[Action]:
+    """Assign available workers within recipe input limits and add their planned inputs to the reserve."""
+    needs = observation["needs_per_turn"]
+    stock = observation["inventory"]["stored"]
     workers_left = observation["workforce"]["available"]
     inputs_remaining = {
         material: max(0, amount - needs.get(material, 0))
@@ -243,11 +290,11 @@ def _shortage_aware_actions(observation: SettlementObservation) -> list[Action]:
         workers = min(workers_left, building["requested_workers"])
         targets.append((building, workers))
         workers_left -= workers
-    actions = _worker_changes(targets) + changes + _sell_surplus(observation, reserve)
-    actions.extend(_purchase(observation, target_stock))
-    return actions
+    return _worker_changes(targets) + changes
+
 
 def _purchase(observation: SettlementObservation, target_stock: Mapping[str, int]) -> list[Action]:
+    """Buy the most urgent affordable shortage from fresh offers or explore stale partners on schedule."""
     stock = observation["inventory"]["stored"]
     partners = _trade_partners(observation)
     markets = {market["market"]: market for market in observation["trade"]["known_markets"]}
@@ -273,6 +320,19 @@ def _purchase(observation: SettlementObservation, target_stock: Mapping[str, int
         for partner in partners
         if partner in markets and turn - markets[partner]["observed_turn"] <= _MAX_MARKET_AGE
     ]
+    order = _purchase_from_offers(observation, fresh, urgent, shortages)
+    if order:
+        return order
+    return _explore_market(observation, partners, fresh, urgent[0], shortages[urgent[0]])
+
+
+def _purchase_from_offers(
+    observation: SettlementObservation,
+    fresh: Sequence[JsonObject],
+    urgent: Sequence[str],
+    shortages: Mapping[str, int],
+) -> list[Action]:
+    """Try shortages in urgency order and prefer cheaper, newer offers before breaking ties by market ID."""
     for material in urgent:
         candidates = []
         for market in fresh:
@@ -290,14 +350,23 @@ def _purchase(observation: SettlementObservation, target_stock: Mapping[str, int
             )
             if order:
                 return order
+    return []
 
-    # Retry unobserved or stale partners on a fixed cadence.
+
+def _explore_market(
+    observation: SettlementObservation,
+    partners: Sequence[int],
+    fresh: Sequence[JsonObject],
+    material: str,
+    shortage: int,
+) -> list[Action]:
+    """On exploration turns, rotate through partners whose offers are stale or unknown and try a fixed-price order."""
+    turn = observation["turn"]
     if turn % _EXPLORATION_PERIOD != 0:
         return []
     fresh_partners = {market["market"] for market in fresh}
     exploration = [partner for partner in partners if partner not in fresh_partners]
     if not exploration:
         return []
-    material = urgent[0]
     partner = exploration[turn // _EXPLORATION_PERIOD % len(exploration)]
-    return _order_purchase(observation, partner, material, shortages[material], _FIXED_PRICE)
+    return _order_purchase(observation, partner, material, shortage, _FIXED_PRICE)

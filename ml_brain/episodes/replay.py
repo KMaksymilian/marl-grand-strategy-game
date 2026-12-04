@@ -28,6 +28,7 @@ class ReplayReport:
 
 
 def _compare(expected: object, actual: object, location: str) -> None:
+    """Compare nested JSON values recursively and report the first differing field or array entry."""
     if type(expected) is type(actual):
         if isinstance(expected, dict):
             for key in sorted(expected.keys() | actual.keys()):
@@ -47,6 +48,7 @@ def _compare(expected: object, actual: object, location: str) -> None:
 
 
 def _records(path: Path, *, partial: bool) -> Iterator[JsonObject]:
+    """Yield parsed event lines and tolerate a final unfinished write only in a partial artifact."""
     with path.open("rb") as stream:
         for index, line in enumerate(stream, start=1):
             if not line.endswith(b"\n"):
@@ -60,6 +62,7 @@ def _records(path: Path, *, partial: bool) -> Iterator[JsonObject]:
 
 
 def _record_data(record: JsonObject, key: str, turn: int) -> JsonObject:
+    """Read an object field and pinpoint the replay turn if the field is missing or invalid."""
     try:
         return _object(record[key])
     except (ValueError, KeyError) as error:
@@ -67,11 +70,13 @@ def _record_data(record: JsonObject, key: str, turn: int) -> JsonObject:
 
 
 def _require_turn(record: JsonObject, turn: int) -> None:
+    """Reject records whose integer turn number differs from the expected replay turn."""
     if type(record.get("turn")) is not int or record["turn"] != turn:
         raise ReplayMismatch(f"turn {turn}: out-of-order {record.get('kind')} record")
 
 
 def _request_bytes(record: JsonObject, turn: int) -> bytes:
+    """Recover the original request bytes and verify their checksum and opening turn."""
     try:
         payload = base64.b64decode(record["request_b64"], validate=True)
         request = _decode_request(payload)
@@ -95,12 +100,14 @@ class EpisodeReplay:
         scenario_path: Path | str | None = None,
         timeout_s: float = 30,
     ) -> None:
+        """Resolve the replay paths and store the timeout for Rust bridge calls."""
         self._artifact = Path(artifact_path).resolve()
         self._binary = Path(binary_path).resolve()
         self._scenario = None if scenario_path is None else Path(scenario_path).resolve()
         self._timeout_s = timeout_s
 
     def _manifest(self) -> JsonObject:
+        """Load the artifact manifest and verify the supported format versions, war seed and status."""
         try:
             manifest = _load_json((self._artifact / "manifest.json").read_bytes())
         except (OSError, ValueError) as error:
@@ -113,6 +120,7 @@ class EpisodeReplay:
         return manifest
 
     def _verify_inputs(self, manifest: JsonObject, scenario: Path) -> None:
+        """Verify the binary and rule fingerprints, effective seed and scenario horizon against the manifest."""
         try:
             _compare(manifest.get("binary_sha256"), _file_sha256(self._binary), "manifest.binary_sha256")
             config, inputs = _scenario_inputs(scenario)
@@ -128,6 +136,7 @@ class EpisodeReplay:
             raise ReplayMismatch(f"manifest inputs: {error}") from error
 
     def _verify_checksums(self, manifest: JsonObject) -> None:
+        """Check the published JSON Lines and CSV files against their manifest checksums."""
         try:
             for name in _ARTIFACT_FILES:
                 expected = _object(manifest.get("checksums")).get(name)
@@ -138,6 +147,7 @@ class EpisodeReplay:
             raise ReplayMismatch(f"manifest.checksums: {error}") from error
 
     def run(self, mode: ReplayMode = "full") -> ReplayReport:
+        """Validate the artifact and replay the recorded requests on a fresh Rust bridge."""
         if mode not in ("full", "confirmed-prefix"):
             raise ValueError("use full or confirmed-prefix replay")
         manifest = self._manifest()
@@ -161,17 +171,10 @@ class EpisodeReplay:
     def _replay(
         self, bridge: DualRoleEnvironment, manifest: JsonObject, mode: ReplayMode, complete: bool,
     ) -> ReplayReport:
+        """Verify the reset and sequentially replay confirmed turns until the recorded episode ends."""
         horizon = manifest["horizon"]
         records = _records(self._artifact / "turns.jsonl", partial=not complete)
-        reset = next(records, None)
-        if reset is None or reset.get("kind") != "reset":
-            raise ReplayMismatch("turn 0: missing reset record")
-        _require_turn(reset, 0)
-        try:
-            state = bridge.reset(seed=manifest["reset_seed"])
-        except (BridgeError, TimeoutError) as error:
-            raise ReplayMismatch(f"turn 0.reset: {error}") from error
-        _compare(_record_data(reset, "state", 0), _load_json(_json_line(asdict(state))), "turn 0.state")
+        self._reset(bridge, next(records, None), manifest)
 
         confirmed = 0
         pending = None
@@ -204,9 +207,22 @@ class EpisodeReplay:
         )
 
     @staticmethod
+    def _reset(bridge: DualRoleEnvironment, reset: JsonObject | None, manifest: JsonObject) -> None:
+        """Reset the bridge with the recorded seed and compare its opening state with the reset event."""
+        if reset is None or reset.get("kind") != "reset":
+            raise ReplayMismatch("turn 0: missing reset record")
+        _require_turn(reset, 0)
+        try:
+            state = bridge.reset(seed=manifest["reset_seed"])
+        except (BridgeError, TimeoutError) as error:
+            raise ReplayMismatch(f"turn 0.reset: {error}") from error
+        _compare(_record_data(reset, "state", 0), _load_json(_json_line(asdict(state))), "turn 0.state")
+
+    @staticmethod
     def _confirm(
         bridge: DualRoleEnvironment, record: JsonObject, payload: bytes, turn: int,
     ) -> None:
+        """Verify the result checksum, execute the recorded request and compare the reproduced result."""
         _require_turn(record, turn)
         expected = _record_data(record, "result", turn)
         if _sha256(_json_line(expected)[:-1]) != record.get("result_sha256"):

@@ -2,6 +2,7 @@
 
 from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
 from .policies.assignment import AssignmentPolicy
+from .policies.rl import NumericActionSpace, RLAgent
 from .backends.base import BackendIdentity, ModelBackend, ModelReply, ModelRequest
 from .contracts import (
     DecisionContext,
@@ -34,6 +35,8 @@ __all__ = [
     "NationChoice",
     "NationModelAgent",
     "NationObservation",
+    "NumericActionSpace",
+    "RLAgent",
     "SettlementAgent",
     "SettlementChoice",
     "SettlementModelAgent",

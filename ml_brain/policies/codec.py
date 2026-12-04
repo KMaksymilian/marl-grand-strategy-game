@@ -21,6 +21,7 @@ class InvalidChoiceError(ValueError):
 
 
 def _object(properties: dict[str, Any], *, optional: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Build a closed JSON object schema that requires every property except those marked optional."""
     return {
         "type": "object",
         "properties": properties,
@@ -87,6 +88,7 @@ _SETTLEMENT_FIELDS = {
 
 
 def _action_schemas(role: Role) -> dict[str, dict[str, Any]]:
+    """Build typed action schemas for the role, including optional subsidy fields."""
     fields_by_action = _NATION_FIELDS if role == "nation" else _SETTLEMENT_FIELDS
     return {
         kind: _object(
@@ -134,6 +136,7 @@ def _matches(schema: Mapping[str, Any], value: object) -> bool:
 
 
 def _choice_json(choice: object) -> str:
+    """Serialize a choice as compact UTF-8 JSON within the reply size limit."""
     try:
         text = json.dumps(choice, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         if len(text.encode("utf-8")) <= MAX_REPLY_BYTES:
@@ -144,6 +147,7 @@ def _choice_json(choice: object) -> str:
 
 
 def _unique_keys(items: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object from key-value pairs and reject duplicate keys."""
     result = dict(items)
     if len(result) != len(items):
         raise InvalidChoiceError("duplicate choice object key")
@@ -156,6 +160,7 @@ class DecisionCodec:
     def build_prompt(
         self, observation: NationObservation | SettlementObservation, context: DecisionContext
     ) -> ModelRequest:
+        """Encode the observation and permitted choices into a versioned model request."""
         role = context.role
         schemas = _ACTION_SCHEMAS[role]
         allowed = [schemas[key] for key in context.allowed_action_types if key in schemas]
@@ -177,12 +182,15 @@ class DecisionCodec:
         return ModelRequest(prompt, deepcopy(schema), PROMPT_VERSION, role, context.policy_seed)
 
     def decode_nation(self, reply: str, action_types: tuple[str, ...]) -> NationChoice:
+        """Parse the model reply as a nation choice restricted to the permitted action types."""
         return cast(NationChoice, self._decode(reply, "nation", action_types))
 
     def decode_settlement(self, reply: str, action_types: tuple[str, ...]) -> SettlementChoice:
+        """Parse the model reply as a settlement choice restricted to the permitted action types."""
         return cast(SettlementChoice, self._decode(reply, "settlement", action_types))
 
     def _decode(self, reply: str, role: Role, action_types: tuple[str, ...]) -> dict[str, Any]:
+        """Parse a size-limited JSON reply with unique keys and validate it for the role."""
         try:
             if (
                 type(reply) is not str
@@ -200,6 +208,7 @@ class DecisionCodec:
     def validate(
         self, choice: object, role: Role, action_types: tuple[str, ...]
     ) -> dict[str, Any]:
+        """Accept abstention or a bounded action list whose entries match the permitted role schemas."""
         if _matches(_ABSTAIN, choice):
             return {"kind": "abstain"}
         if (

@@ -11,11 +11,12 @@ from typing import Literal, Protocol
 
 from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
 from .policies.assignment import AgentBinding, AssignmentPolicy
+from .policies.rl import RLAgent
 from .backends.base import ModelReply
 from .policies.codec import DecisionCodec, InvalidChoiceError
 from .contracts import (
-    Action, DecisionContext, JsonObject, NationDecision, Role, SettlementDecision,
-    TurnRequest, TurnResponse, TurnState,
+    Action, DecisionContext, JsonObject, NationDecision, NationObservation, Role,
+    SettlementDecision, SettlementObservation, TurnRequest, TurnResponse, TurnState,
 )
 from .environment import StepOutcomeUnknown, StepRejected, serialize_step_request
 
@@ -23,9 +24,17 @@ ChoiceStatus = Literal["unassigned", "abstain", "submitted", "timeout", "backend
 
 
 class EpisodeEnvironment(Protocol):
-    def reset(self, seed: int | None = None) -> TurnState: ...
-    def step(self, request: TurnRequest) -> TurnResponse: ...
-    def close(self) -> None: ...
+    def reset(self, seed: int | None = None) -> TurnState:
+        """Reset the episode with the optional seed and return its initial state."""
+        ...
+
+    def step(self, request: TurnRequest) -> TurnResponse:
+        """Apply one batch of decisions and return the resulting state and outcomes."""
+        ...
+
+    def close(self) -> None:
+        """Release the resources held by the episode environment."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -80,22 +89,42 @@ class EpisodeSummary:
 
     @property
     def completed(self) -> bool:
+        """Indicate whether the episode reached its terminal state without a step failure."""
         return self.failure is None and self.final_state.episode_ended
 
 
 class EpisodeJournal(Protocol):
-    def start(self, opening: TurnState) -> None: ...
-    def append_intent(self, intent: TurnIntent) -> None: ...
-    def append_result(self, result: TurnResponse) -> None: ...
-    def append_metrics(self, metrics: Sequence[JsonObject]) -> None: ...
-    def append_failure(self, failure: StepFailure) -> None: ...
-    def finalize(self) -> None: ...
+    def start(self, opening: TurnState) -> None:
+        """Record the initial episode state before turn collection begins."""
+        ...
+
+    def append_intent(self, intent: TurnIntent) -> None:
+        """Persist the intended turn request before submitting it to the environment."""
+        ...
+
+    def append_result(self, result: TurnResponse) -> None:
+        """Record the confirmed outcome of the submitted turn request."""
+        ...
+
+    def append_metrics(self, metrics: Sequence[JsonObject]) -> None:
+        """Record the metric rows calculated for the confirmed turn."""
+        ...
+
+    def append_failure(self, failure: StepFailure) -> None:
+        """Record why the submitted turn could not be confirmed."""
+        ...
+
+    def finalize(self) -> None:
+        """Finalize the journal after the episode reaches its terminal state."""
+        ...
 
 
 class TurnEvaluator(Protocol):
     def evaluate(
         self, intent: TurnIntent, result: TurnResponse
-    ) -> Sequence[JsonObject]: ...
+    ) -> Sequence[JsonObject]:
+        """Calculate metric rows from the submitted intent and the confirmed result."""
+        ...
 
 
 class EpisodeOrchestrator:
@@ -112,6 +141,7 @@ class EpisodeOrchestrator:
         journal: EpisodeJournal | None = None,
         evaluator: TurnEvaluator | None = None,
     ):
+        """Validate the assignments and timeouts and initialize the episode runner and its optional hooks."""
         for timeout in (actor_timeout_s, turn_decision_timeout_s):
             if not isfinite(timeout) or timeout <= 0:
                 raise ValueError("decision timeouts must be positive finite seconds")
@@ -135,6 +165,7 @@ class EpisodeOrchestrator:
         self._pending: dict[int, Future[tuple[float, object | BaseException, bool]]] = {}
 
     def run_episode(self, seed: int | None = None) -> EpisodeSummary:
+        """Reset the environment and run turns until the episode ends or a step fails."""
         validate_run = getattr(self._journal, "validate_run", None)
         if validate_run is not None:
             validate_run(self._environment, self._assignments, self._policy_seed, seed)
@@ -153,6 +184,7 @@ class EpisodeOrchestrator:
         return EpisodeSummary(state, tuple(records))
 
     def run_turn(self, opening: TurnState) -> TurnRecord:
+        """Collect both roles' decisions from one opening state and submit them as a single batch."""
         if opening.episode_ended:
             raise ValueError("cannot collect choices after the episode has ended")
         started = monotonic()
@@ -198,6 +230,7 @@ class EpisodeOrchestrator:
         opening: TurnState,
         turn_deadline: float,
     ) -> ActorChoice:
+        """Resolve one actor's assignment and collect its decision within both actor and turn deadlines."""
         if binding is None:
             return ActorChoice(role, entity_id, "unassigned")
         started = monotonic()
@@ -215,41 +248,59 @@ class EpisodeOrchestrator:
             observation = deepcopy(opening.settlement_observations[entity_id])
 
         context = DecisionContext(opening.turn, entity_id, role, action_types, binding.policy_seed, deadline)
-        worker = agent.backend if isinstance(agent, (NationModelAgent, SettlementModelAgent)) else agent
+        return self._invoke_agent(agent, observation, context, started)
+
+    def _invoke_agent(
+        self, agent: NationAgent | SettlementAgent, observation: NationObservation | SettlementObservation,
+        context: DecisionContext, started: float,
+    ) -> ActorChoice:
+        """Run the agent within its deadline and record elapsed seconds and provider token counts."""
+        role, entity_id = context.role, context.entity_id
+        if isinstance(agent, (NationModelAgent, SettlementModelAgent)):
+            worker = agent.backend
+        elif isinstance(agent, RLAgent):
+            worker = agent.select
+        else:
+            worker = agent
         reply: ModelReply | None = None
 
         def capture(value: ModelReply) -> None:
+            """Keep the provider reply so the resulting choice can include its token counts."""
             nonlocal reply
             reply = value
 
         def decide() -> object:
+            """Call the agent with the opening observation and capture provider usage when available."""
             if isinstance(agent, (NationModelAgent, SettlementModelAgent)):
                 return agent.decide(observation, context, on_reply=capture)
             return agent.decide(observation, context)
 
-        actions: tuple[Action, ...] = ()
-        status: ChoiceStatus
         try:
-            choice = self._call_until(id(worker), decide, deadline)
-            normalized = self._codec.validate(choice, role, action_types)
+            choice = self._call_until(id(worker), decide, context.deadline)
+            status, actions = self._normalize_choice(choice, context)
         except TimeoutError:
             return ActorChoice(role, entity_id, "timeout", elapsed_s=monotonic() - started)
         except InvalidChoiceError:
-            status = "invalid_output"
+            status, actions = "invalid_output", ()
         except Exception:
-            status = "backend_error"
-        else:
-            status = "abstain"
-            if normalized["kind"] == "actions":
-                status = "submitted"
-                actions = tuple(normalized["actions"])
+            status, actions = "backend_error", ()
         return ActorChoice(
             role, entity_id, status, actions, monotonic() - started,
             input_tokens=reply.input_tokens if reply is not None else None,
             output_tokens=reply.output_tokens if reply is not None else None,
         )
 
+    def _normalize_choice(
+        self, choice: object, context: DecisionContext,
+    ) -> tuple[ChoiceStatus, tuple[Action, ...]]:
+        """Validate a choice against the role's action types and classify it for the turn record."""
+        normalized = self._codec.validate(choice, context.role, context.allowed_action_types)
+        if normalized["kind"] == "actions":
+            return "submitted", tuple(normalized["actions"])
+        return "abstain", ()
+
     def _call_until(self, worker_id: int, decide: Callable[[], object], deadline: float) -> object:
+        """Run one decision per worker at a time and accept its result only before the deadline."""
         previous = self._pending.get(worker_id)
         if monotonic() >= deadline or (previous is not None and not previous.done()):
             raise TimeoutError("decision worker unavailable before deadline")
@@ -258,6 +309,7 @@ class EpisodeOrchestrator:
         self._pending[worker_id] = future
 
         def run() -> None:
+            """Publish the decision or exception with its completion time for the waiting caller."""
             try:
                 choice = decide()
             except BaseException as error:
@@ -290,6 +342,7 @@ class EpisodeOrchestrator:
         result: TurnResponse,
         bindings: Mapping[tuple[Role, int], AgentBinding],
     ) -> TurnRecord:
+        """Record the confirmed result and metrics and notify agents of their own outcomes."""
         if self._journal is not None:
             self._journal.append_result(deepcopy(result))
         metrics = ()

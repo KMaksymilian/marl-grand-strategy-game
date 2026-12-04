@@ -29,10 +29,12 @@ reader = sys.stdin.buffer
 writer = sys.stdout.buffer
 
 def send(message):
+    '''Send and flush one JSONL reply to the parent process.'''
     writer.write(json.dumps(message).encode("utf-8") + b"\n")
     writer.flush()
 
 def read_and_record():
+    '''Read one request and append its original bytes to the trace.'''
     line = reader.readline()
     with Path(trace).open("ab") as log:
         log.write(line)
@@ -77,6 +79,7 @@ send(reply)
 
 
 def _request() -> TurnRequest:
+    """Build the recorded turn request with typed decisions for both roles."""
     batch = json.loads(FIXTURE.read_text(encoding="utf-8"))[-1]["request"]["request"]
     return TurnRequest(
         batch["turn"],
@@ -87,15 +90,18 @@ def _request() -> TurnRequest:
 
 class DualRoleEnvironmentTest(unittest.TestCase):
     def setUp(self):
+        """Allocate a temporary trace file and reset the tracked process."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.trace = Path(directory.name) / "requests"
         self.process = None
 
     def _environment(self, mode, timeout_s=2):
+        """Create an environment backed by a fixture subprocess that simulates the requested bridge behavior."""
         popen = subprocess.Popen
 
         def launch(_argv, **kwargs):
+            """Launch the fixture subprocess using the environment's original stream options."""
             self.process = popen(
                 [sys.executable, "-u", "-c", PROCESS, str(FIXTURE), mode, str(self.trace)],
                 **kwargs,
@@ -108,6 +114,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
         return environment
 
     def test_decodes_rust_samples_and_keeps_role_ids_distinct(self):
+        """Verify that a bridge fixture decodes into separate nation and settlement views even when IDs overlap."""
         with self._environment("valid") as env:
             opening = env.reset(2026)
             self.assertEqual(opening.turn, 0)
@@ -128,6 +135,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             self.assertEqual(result.settlement_decisions[0].results[0]["kind"], "order_caravan")
 
     def test_returned_observations_are_independent_of_reply_validation(self):
+        """Verify that mutating returned observations does not change validation of the next reply."""
         with self._environment("valid") as env:
             opening = env.reset()
             opening.settlement_observations[0]["nation"]["nation_id"] = 1
@@ -135,6 +143,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             self.assertEqual(env.step(_request()).state.turn, 1)
 
     def test_preserves_serialized_replay_bytes(self):
+        """Verify that replay submits the original serialized request bytes."""
         wire = json.dumps(json.loads(serialize_step_request(_request()))).encode("utf-8") + b"\n"
         with self._environment("valid") as env:
             env.reset()
@@ -142,6 +151,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             self.assertEqual(self.trace.read_bytes(), wire)
 
     def test_confirmed_error_preserves_opening_and_does_not_retry(self):
+        """Verify that a confirmed rejection leaves the opening intact and sends the step only once."""
         request = _request()
         stale = TurnRequest(1, request.nation_decisions, request.settlement_decisions)
         with self._environment("stale") as env:
@@ -155,6 +165,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             self.assertEqual(self.trace.read_bytes(), serialize_step_request(stale) + serialize_step_request(request))
 
     def test_uncertain_reply_closes_process_and_never_resubmits(self):
+        """Verify that an uncertain reply closes the bridge and prevents resubmitting the step."""
         for mode in (
             "eof", "invalid_json", "wrong_turn", "wrong_index", "wrong_kind",
             "wrong_actor", "wrong_lifecycle", "versioned_state", "error_turn", "timeout",
@@ -171,6 +182,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
                 self.assertEqual(self.trace.read_bytes(), serialize_step_request(request))
 
     def test_deadline_also_bounds_a_blocked_pipe_write(self):
+        """Verify that writing a request to a full pipe is bounded by the bridge deadline."""
         with self._environment("blocked_write", timeout_s=0.5) as env:
             env.reset()
             request = TurnRequest(0, [NationDecision(0, [{"type": "x" * 1_000_000}])], [])

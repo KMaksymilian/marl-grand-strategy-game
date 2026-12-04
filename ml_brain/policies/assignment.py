@@ -25,10 +25,12 @@ class AssignmentPolicy:
 
     @classmethod
     def from_config(cls, config: dict) -> "AssignmentPolicy":
+        """Parse role defaults and explicit actor assignments, validating IDs and agent keys."""
         if not isinstance(config, dict) or config.keys() - {"nation", "settlement", "defaults"}:
             raise ValueError("assignment must contain nation, settlement or defaults tables")
 
         def actor_map(role: Role) -> dict[int, str]:
+            """Convert the role's decimal actor IDs to integers and reject duplicate assignments."""
             section = config.get(role, {})
             if not isinstance(section, dict):
                 raise ValueError(f"{role} assignment must be a table")
@@ -52,6 +54,7 @@ class AssignmentPolicy:
         return cls(nation, settlement, defaults)
 
     def __post_init__(self) -> None:
+        """Validate role keys and actor IDs before freezing copies of the assignment mappings."""
         for role in ("nation", "settlement"):
             assignments = dict(getattr(self, role))
             for entity_id in assignments:
@@ -64,6 +67,7 @@ class AssignmentPolicy:
         object.__setattr__(self, "defaults", MappingProxyType(defaults))
 
     def validate(self, nation_keys: set[str], settlement_keys: set[str]) -> None:
+        """Reject assignments whose agent keys are unavailable for their role."""
         for role, configured, available in (
             ("nation", self.nation, nation_keys),
             ("settlement", self.settlement, settlement_keys),

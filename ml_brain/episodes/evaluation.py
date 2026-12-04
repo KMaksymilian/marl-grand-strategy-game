@@ -16,6 +16,8 @@ from .metrics import MATERIAL_SERIES_PREFIX, METRIC_VERSION, Scope
 from ..orchestrator import EpisodeSummary
 
 MetricValues = Mapping[tuple[Scope, int | None, str, str | None], float | int | None]
+MetricDeltas = dict["MetricSelection", list[float]]
+RunEpisode = Callable[["RunSpec"], EpisodeSummary | None]
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,7 @@ class MetricSelection:
 
     @property
     def key(self) -> tuple[Scope, int | None, str, str | None]:
+        """Return the composite key used to look up this metric series."""
         return self.scope, self.actor_id, self.metric, self.material
 
 
@@ -73,6 +76,7 @@ class PairedExperimentRunner:
     alternative_id: str = "alternative"
 
     def __post_init__(self) -> None:
+        """Validate scenarios, disjoint seed splits and the single effective assignment change."""
         if not self.scenarios or len({scenario.scenario_id for scenario in self.scenarios}) != len(self.scenarios):
             raise ValueError("the comparison requires unique scenario IDs")
         if type(self.policy_seed) is not int or not self.revision:
@@ -96,12 +100,14 @@ class PairedExperimentRunner:
 
     @classmethod
     def from_toml(cls, path: str | Path, *, revision: str) -> "PairedExperimentRunner":
+        """Load a comparison from TOML and resolve scenario paths beside that file."""
         path = Path(path).resolve()
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         return cls.from_config(data, directory=path.parent, revision=revision)
 
     @classmethod
     def from_config(cls, data: JsonObject, *, directory: Path, revision: str) -> "PairedExperimentRunner":
+        """Validate scenario horizons, record file hashes and build the comparison from configuration."""
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("comparison protocol version must be 1")
         scenarios = []
@@ -143,76 +149,28 @@ class PairedExperimentRunner:
     def compare(
         self,
         split: Literal["validation", "test"],
-        run: Callable[[RunSpec], EpisodeSummary | None],
+        run: RunEpisode,
         metrics: Sequence[MetricSelection],
     ) -> JsonObject:
-        """Return baseline minus alternative per full pair, with denominators.
-
-        For a known sparse material series, a missing key means zero. Metrics
-        that are unknown on either side are excluded from that metric's mean.
-        A missing or interrupted run excludes the pair.
-        """
+        """Report baseline-minus-alternative deltas and their sample counts using complete pairs."""
         if not metrics or len({metric.key for metric in metrics}) != len(metrics):
             raise ValueError("select at least one metric with unique row keys")
         pairs = []
         counts: Counter[str] = Counter()
-        differences: dict[str, dict[MetricSelection, list[float]]] = {
+        differences: dict[str, MetricDeltas] = {
             scenario.scenario_id: {metric: [] for metric in metrics} for scenario in self.scenarios
         }
         for left, right in self.plan(split):
-            left_summary, left_run = _run_entry(left, run)
-            right_summary, right_run = _run_entry(right, run)
-            left_initial = _initial_state(left_summary)
-            right_initial = _initial_state(right_summary)
-            if left_initial is not None and right_initial is not None and left_initial != right_initial:
-                raise ValueError(f"paired reset differs for {left.scenario.scenario_id} seed {left.scenario_seed}")
-            initial = left_initial if left_initial is not None else right_initial
-            if initial is not None and not any(
-                binding.role == self.changed_role and binding.entity_id == self.changed_actor
-                for binding in right.assignments.resolve(initial, right.policy_seed)
-            ):
-                raise ValueError("the changed assignment does not refer to an actor at reset")
-
             scenario_id = left.scenario.scenario_id
-            complete = left_run["complete"] and right_run["complete"]
-            measured = []
-            if complete:
-                assert left_summary is not None and right_summary is not None
+            pair = self._compare_pair(left, right, run, differences[scenario_id])
+            if pair["complete"]:
                 counts[scenario_id] += 1
-                left_rows = _final_values(left_summary)
-                right_rows = _final_values(right_summary)
-                for metric in metrics:
-                    left_value = _metric_value(left_rows, metric)
-                    right_value = _metric_value(right_rows, metric)
-                    delta = left_value - right_value if left_value is not None and right_value is not None else None
-                    if delta is not None:
-                        differences[scenario_id][metric].append(delta)
-                    measured.append({
-                        **_metric_entry(metric), "baseline": left_value, "alternative": right_value, "delta": delta,
-                    })
-            pairs.append({
-                "scenario": scenario_id, "scenario_seed": left.scenario_seed, "complete": complete,
-                "runs": [left_run, right_run], "metrics": measured,
-            })
+            pairs.append(pair)
 
-        by_scenario = []
-        for scenario in self.scenarios:
-            scenario_id = scenario.scenario_id
-            count = counts[scenario_id]
-            total = sum(pair["scenario"] == scenario_id for pair in pairs)
-            by_scenario.append({
-                "scenario": scenario_id, "scenario_sha256": scenario.sha256, "turn_limit": scenario.turn_limit,
-                "expected_pairs": total, "complete_pairs": count, "excluded_pairs": total - count,
-                "complete_pair_fraction": count / total,
-                "metrics": [
-                    {
-                        **_metric_entry(metric), "sample_pairs": len(values),
-                        "missing_metric_pairs": count - len(values),
-                        "mean_delta": mean(values) if values else None,
-                    }
-                    for metric, values in differences[scenario_id].items()
-                ],
-            })
+        by_scenario = [
+            _scenario_entry(scenario, pairs, counts[scenario.scenario_id], differences[scenario.scenario_id])
+            for scenario in self.scenarios
+        ]
         return {
             "split": split, "revision": self.revision, "policy_seed": self.policy_seed,
             "metric_version": METRIC_VERSION, "delta_order": [self.baseline_id, self.alternative_id],
@@ -225,20 +183,81 @@ class PairedExperimentRunner:
             "pairs": pairs, "scenarios": by_scenario,
         }
 
+    def _compare_pair(self, left: RunSpec, right: RunSpec, run: RunEpisode, deltas: MetricDeltas) -> JsonObject:
+        """Run both variants, verify their shared reset and measure the pair if both finish."""
+        left_summary, left_run = _run_entry(left, run)
+        right_summary, right_run = _run_entry(right, run)
+        left_initial = _initial_state(left_summary)
+        right_initial = _initial_state(right_summary)
+        scenario_id = left.scenario.scenario_id
+        if left_initial is not None and right_initial is not None and left_initial != right_initial:
+            raise ValueError(f"paired reset differs for {scenario_id} seed {left.scenario_seed}")
+        initial = left_initial if left_initial is not None else right_initial
+        if initial is not None and not any(
+            binding.role == self.changed_role and binding.entity_id == self.changed_actor
+            for binding in right.assignments.resolve(initial, right.policy_seed)
+        ):
+            raise ValueError("the changed assignment does not refer to an actor at reset")
+
+        complete = left_run["complete"] and right_run["complete"]
+        measured = []
+        if complete:
+            assert left_summary is not None and right_summary is not None
+            measured = _paired_metrics(_final_values(left_summary), _final_values(right_summary), deltas)
+        return {
+            "scenario": scenario_id, "scenario_seed": left.scenario_seed, "complete": complete,
+            "runs": [left_run, right_run], "metrics": measured,
+        }
+
+
+def _paired_metrics(left_rows: MetricValues, right_rows: MetricValues, deltas: MetricDeltas) -> list[JsonObject]:
+    """Report each final-turn delta and collect samples only where both values are known."""
+    measured = []
+    for metric, samples in deltas.items():
+        left_value = _metric_value(left_rows, metric)
+        right_value = _metric_value(right_rows, metric)
+        delta = left_value - right_value if left_value is not None and right_value is not None else None
+        if delta is not None:
+            samples.append(delta)
+        measured.append({
+            **_metric_entry(metric), "baseline": left_value, "alternative": right_value, "delta": delta,
+        })
+    return measured
+
+
+def _scenario_entry(scenario: Scenario, pairs: Sequence[JsonObject], count: int, deltas: MetricDeltas) -> JsonObject:
+    """Summarize pair coverage and mean deltas over known samples for one scenario."""
+    scenario_id = scenario.scenario_id
+    total = sum(pair["scenario"] == scenario_id for pair in pairs)
+    return {
+        "scenario": scenario_id, "scenario_sha256": scenario.sha256, "turn_limit": scenario.turn_limit,
+        "expected_pairs": total, "complete_pairs": count, "excluded_pairs": total - count,
+        "complete_pair_fraction": count / total,
+        "metrics": [
+            {
+                **_metric_entry(metric), "sample_pairs": len(values),
+                "missing_metric_pairs": count - len(values),
+                "mean_delta": mean(values) if values else None,
+            }
+            for metric, values in deltas.items()
+        ],
+    }
+
 
 def _metric_entry(metric: MetricSelection) -> JsonObject:
+    """Serialize a metric selector so its scope, actor and material travel with the value."""
     return {"scope": metric.scope, "actor_id": metric.actor_id, "metric": metric.metric, "material": metric.material}
 
 
 def _initial_state(summary: EpisodeSummary | None) -> TurnState | None:
+    """Get the episode reset state from its first opening or from the final state of a zero-turn run."""
     if summary is None:
         return None
     return summary.turns[0].intent.opening if summary.turns else summary.final_state
 
 
-def _run_entry(
-    spec: RunSpec, run: Callable[[RunSpec], EpisodeSummary | None]
-) -> tuple[EpisodeSummary | None, JsonObject]:
+def _run_entry(spec: RunSpec, run: RunEpisode) -> tuple[EpisodeSummary | None, JsonObject]:
+    """Run a planned variant and record its coverage, decision counts and bridge failures."""
     if sha256(spec.scenario.path.read_bytes()).hexdigest() != spec.scenario.sha256:
         raise ValueError(f"{spec.scenario.scenario_id} changed since planning")
     try:
@@ -250,6 +269,19 @@ def _run_entry(
         }
     if summary is None:
         return None, {"variant": spec.variant, "complete": False, "reason": "missing_run", "last_turn": None}
+    statuses = _validate_run(spec, summary)
+    horizon = spec.scenario.turn_limit
+    complete = summary.completed and summary.final_state.turn == horizon and len(summary.turns) == horizon
+    return summary, {
+        "variant": spec.variant, "complete": complete, "last_turn": summary.final_state.turn,
+        "choice_statuses": dict(sorted(statuses.items())),
+        "bridge_failures": int(summary.failure is not None),
+        "reason": summary.failure.status if summary.failure is not None else (None if complete else "incomplete_horizon"),
+    }
+
+
+def _validate_run(spec: RunSpec, summary: EpisodeSummary) -> Counter[str]:
+    """Count decision statuses while checking the horizon, state continuity and resolved bindings."""
     initial = _initial_state(summary)
     assert initial is not None
     expected_opening = initial
@@ -268,16 +300,11 @@ def _run_entry(
             expected_opening = turn.result.state
     if summary.final_state != expected_opening:
         raise ValueError(f"{spec.variant} final state does not match the confirmed turns")
-    complete = summary.completed and summary.final_state.turn == horizon and len(summary.turns) == horizon
-    return summary, {
-        "variant": spec.variant, "complete": complete, "last_turn": summary.final_state.turn,
-        "choice_statuses": dict(sorted(statuses.items())),
-        "bridge_failures": int(summary.failure is not None),
-        "reason": summary.failure.status if summary.failure is not None else (None if complete else "incomplete_horizon"),
-    }
+    return statuses
 
 
 def _metric_value(rows: MetricValues, metric: MetricSelection) -> float | int | None:
+    """Read the selected value, treating an omitted material as zero only in a known sparse series."""
     if metric.key in rows:
         return rows[metric.key]
     series = (metric.scope, metric.actor_id, MATERIAL_SERIES_PREFIX + metric.metric, None)
@@ -287,6 +314,7 @@ def _metric_value(rows: MetricValues, metric: MetricSelection) -> float | int | 
 
 
 def _final_values(summary: EpisodeSummary) -> MetricValues:
+    """Index the final turn's metric values and reject duplicate keys or rows from other turns."""
     rows = {}
     for row in summary.turns[-1].metrics:
         key = (row["scope"], row["actor_id"], row["metric"], row["material"])

@@ -21,15 +21,18 @@ ABSTAIN = {"kind": "abstain"}
 
 
 def actions(*values):
+    """Wrap the supplied actions in an agent decision."""
     return {"kind": "actions", "actions": list(values)}
 
 
 def opening_state(turn_limit=1):
+    """Decode the recorded opening and override its turn limit for the test."""
     messages = json.loads(FIXTURE.read_text(encoding="utf-8"))
     return replace(_decode_state(messages[0]["response"]["result"]), turn_limit=turn_limit)
 
 
 def advance(state):
+    """Advance the fixture state and update both roles' observations to the next turn."""
     turn = state.turn + 1
     return replace(
         state, turn=turn, episode_ended=turn == state.turn_limit,
@@ -46,23 +49,27 @@ def advance(state):
 
 class Agent:
     def __init__(self, choose, record=None):
+        """Set up a scripted agent with optional shared event recording."""
         self.choose = choose
         self.record = record
         self.calls = []
         self.outcomes = []
 
     def decide(self, observation, context):
+        """Record the observation and context before invoking or returning the scripted decision."""
         self.calls.append((observation, context))
         if self.record is not None:
             self.record.append(("decide", context.role, context.entity_id))
         return self.choose(observation, context) if callable(self.choose) else self.choose
 
     def on_outcome(self, result):
+        """Save the outcome delivered to the fixture agent."""
         self.outcomes.append(result)
 
 
 class StubEnvironment:
     def __init__(self, state=None, fail=None, transition=advance, rejected_action=None, record=None):
+        """Configure a simulated environment with optional failure, transition and action rejection."""
         self.opening = opening_state() if state is None else state
         self.fail = fail
         self.transition = transition
@@ -72,10 +79,12 @@ class StubEnvironment:
         self.closed = False
 
     def reset(self, seed=None):
+        """Restore and return the configured fixture opening."""
         self.state = self.opening
         return self.state
 
     def step(self, request):
+        """Record the request and return the configured transition and command outcomes unless a failure was injected."""
         self.requests.append(request)
         if self.record is not None:
             self.record.append(("step", request.turn))
@@ -84,6 +93,7 @@ class StubEnvironment:
         self.state = self.transition(self.state)
 
         def outcomes(action_list):
+            """Return indexed command outcomes with a rejection for the configured action kind."""
             return tuple({
                 "index": index,
                 "kind": action["type"],
@@ -102,66 +112,82 @@ class StubEnvironment:
         )
 
     def close(self):
+        """Mark the fixture environment as closed."""
         self.closed = True
 
 
 class Journal:
     def __init__(self, events):
+        """Save the event list shared with the other test doubles."""
         self.events = events
 
     def start(self, opening):
+        """Record the opening turn in the shared event list."""
         self.events.append(("opening", opening.turn))
 
     def append_intent(self, intent):
+        """Record the intent bytes and mutate its copy to exercise request isolation."""
         self.events.append(("intent", intent.request_bytes))
         if intent.request.nation_decisions:
             intent.request.nation_decisions[0].actions[0]["type"] = "mutation"
 
     def append_result(self, result):
+        """Record the confirmed closing turn in the shared event list."""
         self.events.append(("result", result.state.turn))
 
     def append_metrics(self, metrics):
+        """Record the computed metrics in the shared event list."""
         self.events.append(("metrics", metrics))
 
     def append_failure(self, failure):
+        """Record the step failure status in the shared event list."""
         self.events.append(("failure", failure.status))
 
     def finalize(self):
+        """Record that the orchestrator finalized the journal."""
         self.events.append(("finalize",))
 
 
 class Evaluator:
     def evaluate(self, intent, result):
+        """Return the intent and result turn numbers as a minimal metrics fixture."""
         return [{"opening": intent.opening.turn, "closing": result.state.turn}]
 
 
 class RecordingBackend:
     def __init__(self, replies):
+        """Store the reply iterator and prepare to record backend requests."""
         self.replies = iter(replies)
         self.calls = []
 
     def generate(self, request, deadline):
+        """Record a model request and return the next scripted reply."""
         self.calls.append((request, deadline))
         return next(self.replies)
 
     def identity(self):
+        """Return the fixed identity of the scripted model backend."""
         return BackendIdentity("test", "scripted")
 
     def close(self):
+        """Provide a no-op close method for the scripted backend."""
         pass
 
 
 class OrchestratorTest(unittest.TestCase):
     def test_one_opening_one_batch_and_outcomes_for_three_bindings(self):
+        """Verify one shared opening and batch for three bindings, with isolated outcome hooks and ordered journaling."""
         events = []
         offer = {"resource": "Wood", "side": "buy", "units": 1, "price_per_unit": 3}
 
         def choose_subsidy(observation, context):
+            """Mutate the agent's observation copy before choosing a subsidy."""
             observation["settlements"][0]["gold"] = 100
             return actions({"type": "subsidize", "settlement_id": 0, "gold": 3})
 
         class BrokenHook(Agent):
             def on_outcome(self, result):
+                """Record the outcome and then mutate the copy and raise to test hook isolation."""
                 super().on_outcome(result)
                 result.results[0]["kind"] = "mutation"
                 raise RuntimeError()
@@ -204,6 +230,7 @@ class OrchestratorTest(unittest.TestCase):
         ])
 
     def test_abstain_unassigned_bad_output_backend_error_and_domain_rejection(self):
+        """Verify that abstention, missing assignments, invalid output, backend failure and Rust rejection remain distinct."""
         state = opening_state()
         state.settlement_observations.update({
             entity_id: dict(state.settlement_observations[1], settlement_id=entity_id)
@@ -211,6 +238,7 @@ class OrchestratorTest(unittest.TestCase):
         })
 
         def failed(observation, context):
+            """Raise a fixture error during policy selection."""
             raise OSError("provider unavailable")
 
         environment = StubEnvironment(state, rejected_action="order_caravan")
@@ -239,12 +267,14 @@ class OrchestratorTest(unittest.TestCase):
         self.assertTrue(summary.completed)
 
     def test_late_agent_cannot_submit_or_overlap_later_calls(self):
+        """Verify that a timed-out call cannot submit or overlap a later call to the agent."""
         release = Event()
         started = Event()
         completed = Event()
         self.addCleanup(release.set)
 
         def late(observation, context):
+            """Block the fixture agent until released and then return its scripted actions."""
             started.set()
             release.wait()
             completed.set()
@@ -268,6 +298,7 @@ class OrchestratorTest(unittest.TestCase):
             self.assertEqual(len(turn.intent.request.nation_decisions), 0)
 
     def test_turn_deadline_does_not_invoke_later_actors(self):
+        """Verify that the turn deadline prevents remaining actors from being called."""
         release = Event()
         self.addCleanup(release.set)
         nation = Agent(lambda observation, context: release.wait())
@@ -283,7 +314,9 @@ class OrchestratorTest(unittest.TestCase):
         self.assertEqual(len(environment.requests), 1)
 
     def test_reassigns_from_live_roster_and_routes_captured_outcomes(self):
+        """Verify that new ownership changes subsequent assignments while outcomes use the original bindings."""
         def transfer(state):
+            """Transfer ownership in the fixture state before the next binding pass."""
             closing = advance(state)
             if state.turn == 0:
                 del closing.nation_observations[0]
@@ -309,6 +342,7 @@ class OrchestratorTest(unittest.TestCase):
         self.assertEqual([turn.intent.bindings[-1].agent_key for turn in summary.turns], ["town", "town"])
 
     def test_unconfirmed_step_stops_episode_and_keeps_intent(self):
+        """Verify that an unconfirmed step halts the episode while retaining its intent."""
         for error, status, closed in [
             (StepOutcomeUnknown("lost connection"), "step_unknown", True),
             (StepRejected("invalid_batch", "bad batch", 0), "step_rejected", False),
@@ -332,6 +366,7 @@ class OrchestratorTest(unittest.TestCase):
                 ])
 
     def test_shared_backend_receives_role_view_and_decodes_role_schema(self):
+        """Verify that one backend receives each role's own observation and action schema."""
         backend = RecordingBackend([
             ModelReply('{"kind":"actions","actions":[{"type":"set_tax_rate","rate":0.2}]}',
                        input_tokens=25, output_tokens=12),
@@ -363,6 +398,7 @@ class OrchestratorTest(unittest.TestCase):
             self.assertGreater(choice.elapsed_s, 0)
 
     def test_validates_agent_registries_by_role_before_reset(self):
+        """Verify that role registries are validated before the environment resets."""
         with self.assertRaisesRegex(ValueError, "nation.*unavailable"):
             EpisodeOrchestrator(
                 StubEnvironment(), AssignmentPolicy(defaults={"nation": "settlement_only"}),
@@ -370,6 +406,7 @@ class OrchestratorTest(unittest.TestCase):
             )
 
     def test_codec_rejects_malformed_role_output_without_truncating(self):
+        """Verify that the codec rejects malformed role-specific output without truncating it."""
         codec = DecisionCodec()
         types = opening_state().settlement_action_types
         replies = [

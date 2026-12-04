@@ -22,6 +22,7 @@ CONFIG = FIXTURE.with_name("paired-evaluation.toml")
 
 
 def manual_turn():
+    """Build a turn fixture with hand-computable conquest, tax, upkeep and trade values."""
     with FIXTURE.open(encoding="utf-8") as file:
         reset, _, step = json.load(file)
     opening = _decode_state(reset["response"]["result"])
@@ -67,6 +68,7 @@ def manual_turn():
 
 class TurnMetricsTest(unittest.TestCase):
     def test_owner_conquest_tax_commands_and_trade_use_their_own_sources(self):
+        """Verify that metrics use the appropriate decision, lifecycle, observation and report sources."""
         opening, closing, first, second, conquered, winner = manual_turn()
         request = TurnRequest(0, (), ())
         intent = TurnIntent(opening, (), (
@@ -141,6 +143,7 @@ class TurnMetricsTest(unittest.TestCase):
         self.assertNotIn(("nation", conquered, "production_tax", "Wood"), values)
 
     def test_fixed_cohort_counts_disappearing_settlement_and_keeps_empty_demand_missing(self):
+        """Verify that the opening cohort includes disappearing settlements and that empty demand yields a missing score."""
         opening, closing, first, second, conquered, winner = manual_turn()
         closing.settlement_observations.pop(second)
         result = TurnResponse(closing, (), (), {"owner_changes": [], "extinct_nation_ids": [conquered]})
@@ -163,9 +166,11 @@ def run_example(bridge):
     abstain = {"kind": "abstain"}
 
     def run(spec):
+        """Run one evaluation arm and inject the fixture interruption when configured."""
         with DualRoleEnvironment(bridge, spec.scenario.path) as env:
             if spec.scenario.scenario_id == "smoke" and spec.scenario_seed == 2028 and spec.variant == "no-subsidy":
                 def fail(_request):
+                    """Simulate an uncertain step so the interrupted episode contributes no confirmed turn."""
                     raise StepOutcomeUnknown("example interrupted run")
                 env.step = fail
             return EpisodeOrchestrator(
@@ -193,6 +198,7 @@ def run_example(bridge):
 
 class PairedComparisonTest(unittest.TestCase):
     def test_matrix_controls_assignments_and_reports_a_real_pair_and_interruption(self):
+        """Verify that the matrix controls assignment changes and reports successful and interrupted pairs."""
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
         self.assertEqual({a.scenario_seed for a, _ in runner.plan("validation")}, {2026})
         for a, b in runner.plan("test"):
@@ -220,10 +226,12 @@ class PairedComparisonTest(unittest.TestCase):
         json.dumps(report, allow_nan=False)
 
     def test_sparse_trade_is_zero_but_absent_actors_and_explicit_nulls_stay_missing(self):
+        """Verify that sparse trade is zero only for observed actors with no explicit missing value."""
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
         runner = replace(runner, scenarios=runner.scenarios[:1])
 
         def run(spec):
+            """Return the synthetic rows for one arm of the sparse-trade comparison."""
             opening, closing, first, _, conquered, _ = manual_turn()
             alternative = spec.variant == runner.alternative_id
             if alternative:
@@ -252,11 +260,13 @@ class PairedComparisonTest(unittest.TestCase):
         self.assertEqual([row["sample_pairs"] for row in comparison["scenarios"][0]["metrics"]], [1, 0, 0])
 
     def test_bridge_startup_and_reset_errors_exclude_only_the_affected_pair(self):
+        """Verify that bridge startup and reset failures exclude their pair while the matrix continues."""
         shared_opening.SharedOpeningIntegrationTest.setUpClass()
         bridge = shared_opening.SharedOpeningIntegrationTest.bridge
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
 
         def run(spec):
+            """Raise or return the fixture result for the specified evaluation arm."""
             if spec.scenario.scenario_id == "smoke":
                 if spec.variant == runner.baseline_id:
                     DualRoleEnvironment(bridge.with_name("missing-simulation-bridge.exe"), spec.scenario.path)
@@ -280,12 +290,14 @@ class PairedComparisonTest(unittest.TestCase):
         self.assertEqual([entry["bridge_failures"] for entry in excluded["runs"]], [1, 1])
 
         def disk_error(_spec):
+            """Simulate an unrelated disk error escaping from the evaluation runner."""
             raise FileNotFoundError("comparison artifact")
 
         with self.assertRaisesRegex(FileNotFoundError, "comparison artifact"):
             runner.compare("validation", disk_error, (MetricSelection("population"),))
 
     def test_rejects_seed_leakage_and_unchanged_assignment(self):
+        """Verify that the matrix rejects reused scenario seeds and comparisons with identical assignments."""
         runner = PairedExperimentRunner.from_toml(CONFIG, revision="8263394")
         with self.assertRaisesRegex(ValueError, "disjoint"):
             replace(runner, validation_seeds=runner.test_seeds)

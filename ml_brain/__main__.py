@@ -36,16 +36,19 @@ _BACKEND_OPTIONS = {
 
 class _AbstainAgent:
     def decide(self, observation, context):
+        """Return an abstention for every observation assigned to the no-action agent."""
         return {"kind": "abstain"}
 
 
 def _table(value, name):
+    """Require a TOML table and identify the offending setting if its value has another type."""
     if not isinstance(value, dict):
         raise ValueError(f"{name} must be a TOML table")
     return value
 
 
 def _options(value, allowed, name):
+    """Validate a TOML table and reject keys outside the allowed set."""
     table = _table(value, name)
     unknown = table.keys() - allowed
     if unknown:
@@ -54,12 +57,14 @@ def _options(value, allowed, name):
 
 
 def _timeout(value, name):
+    """Validate a finite positive timeout expressed in seconds."""
     if type(value) not in (int, float) or not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be positive finite seconds")
     return value
 
 
 def _label(value, name):
+    """Validate an artifact directory label and reject reserved Windows device names."""
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", value):
         raise ValueError(f"{name} must use letters, digits, underscores or hyphens")
     # Windows resolves reserved device names even when used as directory names.
@@ -69,6 +74,7 @@ def _label(value, name):
 
 
 def _build_backend(config):
+    """Construct the configured model provider with its validated backend options."""
     options = {key: value for key, value in config.items() if key != "kind"}
     if config["kind"] == "falcon":
         from .backends.falcon import FalconBackend
@@ -77,6 +83,22 @@ def _build_backend(config):
     from .backends.openai import OpenAIBackend
 
     return OpenAIBackend(**options)
+
+
+def _validate_backends(config):
+    """Validate provider kinds and options and return the configured backends by key."""
+    backends = _table(config, "backends")
+    for key, spec in backends.items():
+        name = f"backends.{key}"
+        kind = _table(spec, name).get("kind")
+        if kind not in _BACKEND_OPTIONS:
+            raise ValueError(f"{name} must select falcon or openai")
+        _options(spec, _BACKEND_OPTIONS[kind] | {"kind"}, name)
+        if kind == "openai" and "model" not in spec:
+            raise ValueError(f"{name}.model is required")
+        if kind == "falcon" and type(spec.get("local_files_only", True)) is not bool:
+            raise ValueError(f"{name}.local_files_only must be a boolean")
+    return backends
 
 
 @dataclass(frozen=True)
@@ -90,24 +112,14 @@ class _Runtime:
 
     @classmethod
     def from_config(cls, config):
+        """Validate the version, timeouts, providers, and agent roles for one experiment runtime."""
         if type(config["version"]) is not int or config["version"] != 1:
             raise ValueError("configuration version must be 1")
         timeouts = {
             key: _timeout(config[key], key)
             for key in ("actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s")
         }
-        backends = _table(config.get("backends", {}), "backends")
-        for key, spec in backends.items():
-            name = f"backends.{key}"
-            kind = _table(spec, name).get("kind")
-            if kind not in _BACKEND_OPTIONS:
-                raise ValueError(f"{name} must select falcon or openai")
-            _options(spec, _BACKEND_OPTIONS[kind] | {"kind"}, name)
-            if kind == "openai" and "model" not in spec:
-                raise ValueError(f"{name}.model is required")
-            if kind == "falcon" and type(spec.get("local_files_only", True)) is not bool:
-                raise ValueError(f"{name}.local_files_only must be a boolean")
-
+        backends = _validate_backends(config.get("backends", {}))
         agents = _table(config["agents"], "agents")
         roles = {}
         for key, spec in agents.items():
@@ -130,12 +142,14 @@ class _Runtime:
         return cls(**timeouts, agents=agents, roles=roles, backends=backends)
 
     def validate(self, assignments):
+        """Check that every assignment points to an agent configured for the correct role."""
         assignments.validate(
             {key for key, role in self.roles.items() if role == "nation"},
             {key for key, role in self.roles.items() if role == "settlement"},
         )
 
     def selected_agents(self, assignments):
+        """Return the role-resolved specifications for all agents referenced by the assignments."""
         agent_keys = set(assignments.nation.values()) | set(assignments.settlement.values())
         agent_keys.update(assignments.defaults.values())
         return {
@@ -144,6 +158,7 @@ class _Runtime:
         }
 
     def build_backends(self, agents, cleanup):
+        """Create one backend per selected provider key and register each instance for cleanup."""
         backends = {}
         for key in sorted({spec["backend"] for spec in agents.values() if spec["kind"] == "model"}):
             backend = _build_backend(self.backends[key])
@@ -152,6 +167,7 @@ class _Runtime:
         return backends
 
     def build_agents(self, agents, backends):
+        """Create the selected agents and index them by role and assignment key."""
         registries = {role: {} for role in _ROLES}
         for key, spec in agents.items():
             kind, role = spec["kind"], spec["role"]
@@ -166,6 +182,7 @@ class _Runtime:
 
 
 def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed, assignments, revision, variant):
+    """Run one seeded episode with its configured agents and return the summary and journal path."""
     if destination.exists():
         raise FileExistsError(destination)
     agents = runtime.selected_agents(assignments)
@@ -198,6 +215,7 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
 
 
 def _run(args, config, runtime):
+    """Validate a single-run configuration and return the episode status and artifact location."""
     _options(config, {
         "version", "scenario", "scenario_seed", "policy_seed", "expected_turn_limit", "variant",
         "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
@@ -222,6 +240,7 @@ def _run(args, config, runtime):
 
 
 def _metric_selections(config):
+    """Validate unique metric selections and their scope, actor ID, and material filters."""
     entries = config["metrics"]
     if not isinstance(entries, list) or not entries:
         raise ValueError("compare requires at least one [[metrics]] entry")
@@ -248,28 +267,19 @@ def _metric_selections(config):
 
 
 def _compare(args, config, runtime):
+    """Compare paired runs and write the report with each run linked to its journal artifact."""
     _options(config, {
         "version", "policy_seed", "baseline_id", "seeds", "scenarios", "alternative", "metrics",
         "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
     }, "compare configuration")
     experiment = PairedExperimentRunner.from_config(config, directory=args.config.resolve().parent, revision=args.revision)
     metrics = _metric_selections(config)
-    scenario_ids = [_label(scenario.scenario_id, "scenario ID") for scenario in experiment.scenarios]
-    variants = [_label(variant, "variant ID") for variant in (experiment.baseline_id, experiment.alternative_id)]
-    if len({key.lower() for key in scenario_ids}) != len(scenario_ids) or variants[0].lower() == variants[1].lower():
-        raise ValueError("scenario and variant IDs must be distinct regardless of case")
-    agents = {}
-    for spec in experiment.plan(args.split)[0]:
-        runtime.validate(spec.assignments)
-        agents.update(runtime.selected_agents(spec.assignments))
-    # Constructors validate the settings without starting a worker or sending requests.
-    with ExitStack() as cleanup:
-        runtime.build_backends(agents, cleanup)
-
+    _validate_comparison(experiment, args.split, runtime)
     args.output.mkdir(parents=True, exist_ok=False)
     artifacts = {}
 
     def run(spec):
+        """Execute a planned run and record its journal path by scenario, seed, and variant."""
         key = (spec.scenario.scenario_id, spec.scenario_seed, spec.variant)
         destination = args.output / key[0] / str(key[1]) / key[2]
         summary, artifacts[key] = _episode(
@@ -290,11 +300,28 @@ def _compare(args, config, runtime):
     return report, 1 if report["excluded_pairs"] else 0
 
 
+def _validate_comparison(experiment, split, runtime):
+    """Validate labels, assignments, and provider settings before creating comparison artifacts."""
+    scenario_ids = [_label(scenario.scenario_id, "scenario ID") for scenario in experiment.scenarios]
+    variants = [_label(variant, "variant ID") for variant in (experiment.baseline_id, experiment.alternative_id)]
+    if len({key.lower() for key in scenario_ids}) != len(scenario_ids) or variants[0].lower() == variants[1].lower():
+        raise ValueError("scenario and variant IDs must be distinct regardless of case")
+    agents = {}
+    for spec in experiment.plan(split)[0]:
+        runtime.validate(spec.assignments)
+        agents.update(runtime.selected_agents(spec.assignments))
+    # Constructors validate the settings without starting a worker or sending requests.
+    with ExitStack() as cleanup:
+        runtime.build_backends(agents, cleanup)
+
+
 def _json(report: JsonObject) -> str:
+    """Serialize a report as indented JSON with finite numeric values."""
     return json.dumps(report, indent=2, allow_nan=False)
 
 
 def _parser():
+    """Define the arguments for the run, compare, and replay subcommands."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("run", "compare"):
@@ -315,6 +342,7 @@ def _parser():
 
 
 def main(argv=None):
+    """Dispatch the requested experiment command and print its report or an error for that command."""
     args = _parser().parse_args(argv)
     try:
         if args.command == "replay":

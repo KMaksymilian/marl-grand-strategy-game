@@ -34,7 +34,7 @@ The Python implementation is in the top-level
 | [`__main__.py`](../../../ml_brain/__main__.py) | `python -m ml_brain` commands `run`, `compare` and `replay` |
 | [`orchestrator.py`](../../../ml_brain/orchestrator.py) | Episode lifecycle and collection of both roles' decisions before each step |
 | [`environment.py`](../../../ml_brain/environment.py) and [`contracts.py`](../../../ml_brain/contracts.py) | Subprocess exchange and Python types for observations, decisions and results |
-| [`policies/`](../../../ml_brain/policies) | Agent interfaces, assignment, decision codec and reference agents for both roles |
+| [`policies/`](../../../ml_brain/policies) | Agent interfaces, assignment, decision encoding and reference agents for both roles |
 | [`backends/`](../../../ml_brain/backends) | Model inference through Falcon or OpenAI Responses |
 | [`episodes/`](../../../ml_brain/episodes) | Comparison, metrics, journal and replay |
 
@@ -50,3 +50,31 @@ In POSIX shells, export `SIMULATION_BRIDGE` and omit the `.exe` suffix.
 The smoke test uses a fixed seed and both reference policies with the real
 Rust process. See the [CLI guide](../../planning/ml-brains/cli.md) for running,
 comparing and replaying episodes.
+
+## Numeric decisions for reinforcement learning
+
+Import `RLAgent` from `ml_brain` and register `RLAgent(select)` in
+`EpisodeOrchestrator`'s `nation_agents` or `settlement_agents` mapping.
+The runner calls `select(observation, context, choices)`, where `choices`
+is a tuple of ordinary turn choices. Return an integer index or an iterable
+of finite scores with one score per choice. The largest score wins, with ties
+resolved in favor of the lowest index.
+
+Index `0` always means abstain. Other indices refer to concrete decisions,
+including their parameters, for the current actor and turn. The adapter sorts
+and deduplicates choices deterministically. Keep the corresponding choices
+with any recorded indices because later turns may offer a different list.
+
+The default candidates include preset tax rates and affordable subsidies
+for nations, and worker allocations and recipes for settlements. To supply
+different options, pass `candidates(observation, context)` as the
+`candidates` keyword argument. The callback yields ordinary turn choices
+and may include batches of actions. The Python decision codec checks the
+shape and enabled action types. The Rust simulation validates the submitted
+commands against its game rules.
+
+For code that steps the environment directly, import `NumericActionSpace`
+from `ml_brain`. Build it with `NumericActionSpace(observation, context)`,
+read its `choices`, and pass a selected index or scores to `decode(selection)`
+to recover the ordinary turn choice. Your model or experiment supplies
+observation encoding, rewards and training.

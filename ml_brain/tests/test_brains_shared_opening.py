@@ -16,25 +16,30 @@ SEED = 2026
 
 class ControlledAgent:
     def __init__(self, choice):
+        """Store a scripted choice and prepare to capture decision calls and outcomes."""
         self.choice = choice
         self.calls = []
         self.outcomes = []
 
     def decide(self, observation, context):
+        """Record the opening observation and context before returning the scripted choice."""
         self.calls.append((observation, context))
         return self.choice
 
     def on_outcome(self, result):
+        """Record the outcome routed to this fixture agent."""
         self.outcomes.append(result)
 
 
 def choose(action):
+    """Wrap one action in the decision format expected from agents."""
     return {"kind": "actions", "actions": [action]}
 
 
 class SharedOpeningIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Locate the real bridge and capture the seeded opening used by both scenarios."""
         configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             cls.bridge = Path(configured).resolve(strict=True)
@@ -49,12 +54,15 @@ class SharedOpeningIntegrationTest(unittest.TestCase):
             cls.initial = environment.reset(seed=SEED)
 
     def test_subsidy_is_available_to_the_caravan_chosen_at_zero_gold(self):
+        """Verify that the subsidy funds a caravan chosen when its settlement still has zero gold."""
         self.run_scenario(subsidy=True)
 
     def test_without_subsidy_the_same_caravan_is_rejected(self):
+        """Verify that the same caravan is rejected when the ruler abstains."""
         self.run_scenario(subsidy=False)
 
     def run_scenario(self, *, subsidy):
+        """Run the seeded one-turn scenario and verify the shared views, request and outcomes."""
         self.assertEqual(len(self.initial.nation_observations), 1)
         self.assertEqual(len(self.initial.settlement_observations), 2)
         (nation_id,) = self.initial.nation_observations

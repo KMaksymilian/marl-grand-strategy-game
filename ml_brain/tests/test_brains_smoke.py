@@ -14,6 +14,7 @@ SCENARIO = ROOT / "scenarios" / "ml-brains-smoke.toml"
 
 class ReferenceSmokeTest(unittest.TestCase):
     def test_both_agents_submit_through_the_real_bridge(self):
+        """Verify that both reference policies submit commands accepted by the Rust bridge."""
         configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             bridge = Path(configured).resolve(strict=True)

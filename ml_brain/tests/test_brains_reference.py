@@ -13,6 +13,7 @@ SETTLEMENT_CONTEXT = DecisionContext(0, 4, "settlement", ("publish_market_offers
 
 class ReferenceAgentTest(unittest.TestCase):
     def test_subsidy_uses_observed_balance_and_breaks_ties_by_id(self):
+        """Verify that the nation policy uses observed gold balances and breaks ties by settlement ID."""
         observation = {"treasury": 2, "settlements": [
             {"settlement_id": 9, "gold": 1},
             {"settlement_id": 2, "gold": 3},
@@ -29,6 +30,7 @@ class ReferenceAgentTest(unittest.TestCase):
         self.assertEqual(observation, original)
 
     def test_nation_abstains_without_funds_or_a_settlement_below_target(self):
+        """Verify that the nation policy abstains without treasury funds or a settlement below the target."""
         agent = ReferenceNationAgent()
         for treasury, settlements in (
             (1, [{"settlement_id": 4, "gold": 1}, {"settlement_id": 9, "gold": 2}]),
@@ -40,6 +42,7 @@ class ReferenceAgentTest(unittest.TestCase):
                 self.assertEqual(result, {"kind": "abstain"})
 
     def test_settlement_sells_surplus_and_abstains_when_idle(self):
+        """Verify that the settlement policy publishes surplus offers and abstains when it has nothing to do."""
         observation = {
             "needs_per_turn": {"Grain": 10}, "inventory": {"stored": {"Grain": 30}},
             "building_types": [], "buildings": [], "workforce": {"available": 0},

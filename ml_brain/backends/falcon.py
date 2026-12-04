@@ -40,6 +40,7 @@ class FalconBackend:
         local_files_only: bool = True,
         worker_command: Sequence[str] | None = None,
     ) -> None:
+        """Validate inference settings and prepare the command for a lazily started Falcon worker."""
         if device not in _DEVICES or dtype not in _DTYPES:
             raise ValueError("unsupported Falcon device or dtype")
         if type(max_new_tokens) is not int or max_new_tokens <= 0:
@@ -61,25 +62,30 @@ class FalconBackend:
         self._last_measurement: FalconMeasurement | None = None
 
     def __enter__(self) -> Self:
+        """Return the backend for use in a context that closes it on exit."""
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        """Close the backend when the context exits."""
         self.close()
 
     @property
     def last_measurement(self) -> FalconMeasurement | None:
-        """Measurements of the latest successful worker response, if available."""
+        """Return the latest successful inference time and peak CPU and CUDA memory, when available."""
         return self._last_measurement
 
     def identity(self) -> BackendIdentity:
+        """Return the pinned Falcon model and revision along with a copy of the inference settings."""
         return BackendIdentity("falcon", FALCON_MODEL, FALCON_REVISION, dict(self._settings))
 
     def close(self) -> None:
+        """Mark the backend closed and stop the worker while holding the generation lock."""
         with self._lock:
             self._closed = True
             self._stop_worker()
 
     def _stop_worker(self) -> None:
+        """Kill and reap the current worker, then close its pipes."""
         process, self._process = self._process, None
         if process is not None:
             process.kill()
@@ -90,6 +96,7 @@ class FalconBackend:
                     pipe.close()
 
     def _worker(self) -> subprocess.Popen[bytes]:
+        """Reuse the active worker or start a fresh process with piped input and output."""
         if self._process is not None and self._process.poll() is not None:
             self._stop_worker()
         if self._process is None:
@@ -101,6 +108,7 @@ class FalconBackend:
         return self._process
 
     def generate(self, request: ModelRequest, deadline: float) -> ModelReply:
+        """Acquire the generation lock within the deadline and submit the request when the backend is open."""
         started = monotonic()
         if not isfinite(deadline):
             raise ValueError("Falcon requires a finite monotonic deadline")
@@ -115,6 +123,7 @@ class FalconBackend:
             self._lock.release()
 
     def _generate(self, request: ModelRequest, deadline: float, started: float) -> ModelReply:
+        """Exchange one request with the worker, recording valid measurements and stopping on failure."""
         try:
             payload = (json.dumps({
                 "prompt": request.prompt, "role": request.role, "prompt_version": request.prompt_version,
@@ -140,11 +149,13 @@ class FalconBackend:
 
     @staticmethod
     def _exchange(process: subprocess.Popen[bytes], payload: bytes, deadline: float) -> bytes:
+        """Send one request and wait for a bounded worker reply until the monotonic deadline."""
         stdin, stdout = process.stdin, process.stdout
         assert stdin is not None and stdout is not None
         replies: Queue[bytes | OSError] = Queue(maxsize=1)
 
         def transfer() -> None:
+            """Transfer a request through the pipes and report the resulting bytes or I/O error."""
             try:
                 stdin.write(payload)
                 stdin.flush()
@@ -163,6 +174,7 @@ class FalconBackend:
 
 
 def _decode_reply(payload: bytes, elapsed_s: float) -> tuple[ModelReply, FalconMeasurement | None]:
+    """Validate a worker reply and separate its model output from inference and memory measurements."""
     if len(payload) > _MAX_WORKER_REPLY_BYTES or not payload.endswith(b"\n"):
         raise ValueError("expected one complete Falcon worker reply")
     reply = json.loads(payload.decode("utf-8"))
@@ -175,6 +187,7 @@ def _decode_reply(payload: bytes, elapsed_s: float) -> tuple[ModelReply, FalconM
         raise ValueError("malformed Falcon worker reply")
 
     def uint(value: object) -> int:
+        """Accept only nonnegative integer values for token counts and memory measurements."""
         if type(value) is not int or value < 0:
             raise ValueError("invalid Falcon worker measurement")
         return value

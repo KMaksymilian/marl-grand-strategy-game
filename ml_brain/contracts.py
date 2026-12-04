@@ -185,6 +185,7 @@ class _OpeningState:
 
     @classmethod
     def from_state(cls, state: TurnState) -> "_OpeningState":
+        """Capture the actor IDs, ownership, and action types needed to validate a later turn response."""
         return cls(
             state.turn,
             state.turn_limit,
@@ -199,24 +200,28 @@ class _OpeningState:
 
 
 def _object(value: Any) -> JsonObject:
+    """Require a JSON object and return it for field validation."""
     if not isinstance(value, dict):
         raise ValueError("expected a JSON object")
     return value
 
 
 def _array(value: Any) -> list[Any]:
+    """Require a JSON array and return its entries for validation."""
     if not isinstance(value, list):
         raise ValueError("expected a JSON array")
     return value
 
 
 def _uint(value: Any, bits: int = 64) -> int:
+    """Check that the value is an integer within the specified unsigned bit range."""
     if type(value) is not int or not 0 <= value < 2**bits:
         raise ValueError(f"expected an unsigned {bits}-bit integer")
     return value
 
 
 def _observations(value: Any, actor_key: str, turn: int) -> dict[int, JsonObject]:
+    """Validate observation actor IDs and turn numbers and return observations sorted by actor ID."""
     observations = {}
     for key, entry in _object(value).items():
         actor_id = _uint(int(key), 32)
@@ -230,6 +235,7 @@ def _observations(value: Any, actor_key: str, turn: int) -> dict[int, JsonObject
 
 
 def _action_types(value: Any) -> tuple[str, ...]:
+    """Return the advertised action type names in order after validating their uniqueness."""
     types = _array(value)
     if any(not isinstance(kind, str) or not kind for kind in types) or len(set(types)) != len(types):
         raise ValueError("expected distinct action type names")
@@ -237,6 +243,7 @@ def _action_types(value: Any) -> tuple[str, ...]:
 
 
 def _decode_state(value: Any) -> TurnState:
+    """Validate a bridge state payload and assemble typed observations for both roles."""
     state = _object(value)
     if state.keys() != {
         "turn", "turn_limit", "episode_ended", "nation_observations",
@@ -272,6 +279,7 @@ def _result_items(
     submitted: list[tuple[int, Sequence[Action]]],
     opening_actors: Collection[int],
 ) -> list[tuple[int, tuple[ActionResult, ...]]]:
+    """Match each returned actor and action result against its submitted decision."""
     actor_ids = {actor_id for actor_id, _ in submitted}
     if len(actor_ids) != len(submitted) or not actor_ids.issubset(opening_actors):
         raise ValueError(f"bridge accepted an invalid batch for {actor_key}")
@@ -304,6 +312,7 @@ def _result_items(
 
 
 def _decode_lifecycle(value: Any, opening: _OpeningState, closing: _OpeningState) -> Lifecycle:
+    """Validate ownership changes and extinct nations against the opening and closing observations."""
     lifecycle = _object(value)
     owners = _array(lifecycle["owner_changes"])
     for entry in owners:
@@ -328,6 +337,7 @@ def _decode_lifecycle(value: Any, opening: _OpeningState, closing: _OpeningState
 def _decode_step(
     value: Any, request: TurnRequest, opening: _OpeningState,
 ) -> tuple[TurnResponse, _OpeningState]:
+    """Validate the next turn, action outcomes, and lifecycle and return the confirmed response."""
     response = _object(value)
     state = _decode_state(response["state"])
     if (

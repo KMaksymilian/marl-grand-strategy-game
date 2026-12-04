@@ -10,6 +10,7 @@ from .falcon import FALCON_MODEL, FALCON_REVISION
 
 
 def _peak_rss_bytes() -> int:
+    """Report the worker's peak resident memory in bytes across supported platforms."""
     if os.name == "nt":
         import psutil
 
@@ -22,6 +23,7 @@ def _peak_rss_bytes() -> int:
 
 
 def _generate_replies(device: str, dtype: str, max_new_tokens: int, local_files_only: bool):
+    """Load Falcon once and yield greedy completions with token counts, elapsed seconds, and peak memory."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -63,10 +65,12 @@ def _generate_replies(device: str, dtype: str, max_new_tokens: int, local_files_
 
 
 def main() -> None:
+    """Read generation requests from stdin and reserve stdout for JSON replies."""
     device, dtype, token_limit, mode = sys.argv[1:]
     protocol = sys.stdout.buffer
 
     def send(record: dict) -> None:
+        """Write and flush one UTF-8 JSON record so the parent can read it immediately."""
         protocol.write((json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
         protocol.flush()
 

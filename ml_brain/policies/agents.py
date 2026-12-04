@@ -12,7 +12,9 @@ from ..contracts import DecisionContext, NationChoice, NationObservation, Settle
 class NationAgent(Protocol):
     """Choose from one nation's opening observation."""
 
-    def decide(self, observation: NationObservation, context: DecisionContext) -> NationChoice: ...
+    def decide(self, observation: NationObservation, context: DecisionContext) -> NationChoice:
+        """Return the nation's choice for the supplied observation and turn context."""
+        ...
 
 
 class SettlementAgent(Protocol):
@@ -20,7 +22,9 @@ class SettlementAgent(Protocol):
 
     def decide(
         self, observation: SettlementObservation, context: DecisionContext
-    ) -> SettlementChoice: ...
+    ) -> SettlementChoice:
+        """Return the settlement's choice for the supplied observation and turn context."""
+        ...
 
 
 class BackendError(RuntimeError):
@@ -34,6 +38,7 @@ def _generate(
     context: DecisionContext,
     on_reply: Callable[[ModelReply], None] | None,
 ) -> str:
+    """Request a model reply before the deadline, record it if requested, and raise on provider failure."""
     reply = backend.generate(codec.build_prompt(observation, context), context.deadline)
     if on_reply is not None:
         on_reply(reply)
@@ -53,6 +58,7 @@ class NationModelAgent:
         self, observation: NationObservation, context: DecisionContext, *,
         on_reply: Callable[[ModelReply], None] | None = None,
     ) -> NationChoice:
+        """Generate a model reply and decode it against the nation's allowed actions."""
         text = _generate(self.backend, self.codec, observation, context, on_reply)
         return self.codec.decode_nation(text, context.allowed_action_types)
 
@@ -66,5 +72,6 @@ class SettlementModelAgent:
         self, observation: SettlementObservation, context: DecisionContext, *,
         on_reply: Callable[[ModelReply], None] | None = None,
     ) -> SettlementChoice:
+        """Generate a model reply and decode it against the settlement's allowed actions."""
         text = _generate(self.backend, self.codec, observation, context, on_reply)
         return self.codec.decode_settlement(text, context.allowed_action_types)

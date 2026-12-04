@@ -45,6 +45,7 @@ from importlib.abc import MetaPathFinder
 
 class UnavailableModels(MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
+        '''Simulate missing optional model libraries in the CLI subprocess.'''
         if fullname.partition(".")[0] in {"accelerate", "huggingface_hub", "openai", "torch", "transformers"}:
             raise ModuleNotFoundError(f"release test disabled {fullname}", name=fullname)
 
@@ -63,6 +64,7 @@ second_turn_replies = 0
 
 
 def lose_alternative_reply(self, payload):
+    '''Discard the alternative episode reply after Rust executes the second turn.'''
     global second_turn_replies
     reply = exchange(self, payload)
     command = json.loads(payload)
@@ -82,6 +84,7 @@ runpy.run_module("ml_brain", run_name="__main__", alter_sys=True)
 class BrainsReleaseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Find and validate the Rust bridge for the CLI integration tests."""
         configured = os.environ.get("SIMULATION_BRIDGE")
         if configured:
             cls.bridge = Path(configured).resolve(strict=True)
@@ -94,6 +97,7 @@ class BrainsReleaseTest(unittest.TestCase):
         cls.binary_sha256 = sha256(cls.bridge.read_bytes()).hexdigest()
 
     def setUp(self):
+        """Create an isolated workspace for CLI fixtures and artifacts."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name).resolve()
@@ -103,6 +107,7 @@ class BrainsReleaseTest(unittest.TestCase):
         self.environ["PYTHONPATH"] = str(self.directory)
 
     def cli(self, *args, expected=0, script=None):
+        """Run the CLI or its wrapper script and check the process exit status."""
         entry = ["-m", "ml_brain"] if script is None else ["-c", script]
         result = subprocess.run(
             [sys.executable, *entry, *map(str, args)], cwd=ROOT, env=self.environ,
@@ -112,11 +117,13 @@ class BrainsReleaseTest(unittest.TestCase):
         return result
 
     def config(self, text):
+        """Write the supplied TOML configuration to the test workspace."""
         path = self.directory / "release.toml"
         path.write_text(text, encoding="utf-8")
         return path
 
     def matrix(self, scenario, horizon):
+        """Build a paired CLI evaluation configuration with the supplied scenario and horizon."""
         return self.config(f"""
 version = 1
 policy_seed = 17
@@ -150,9 +157,11 @@ metric = "subsidy_gold"
 """)
 
     def read_report(self, path):
+        """Read a published JSON report from disk."""
         return json.loads(path.read_text(encoding="utf-8"))
 
     def assert_published(self, artifact, *, seed=2026, horizon=1):
+        """Verify that a published artifact contains the expected manifest, journal and checksum metadata."""
         self.assertEqual(
             {path.name for path in artifact.iterdir()},
             {"manifest.json", "turns.jsonl", "metrics.csv"},
@@ -171,9 +180,11 @@ metric = "subsidy_gold"
         self.assertEqual({int(row["turn"]) for row in rows}, set(range(1, horizon + 1)))
 
     def replay(self, artifact, mode="full", *, expected=0):
+        """Run the replay subcommand with the requested mode and exit status."""
         return self.cli("replay", artifact, "--bridge", self.bridge, "--mode", mode, expected=expected)
 
     def test_run_publishes_one_reference_episode(self):
+        """Verify that the reference run publishes a single complete episode."""
         config = self.config(f"""
 version = 1
 scenario = {json.dumps(SCENARIO.as_posix())}
@@ -188,6 +199,7 @@ expected_turn_limit = 1
         self.assert_published(artifact, seed=2027)
 
     def test_compare_publishes_both_references_and_replays_without_models(self):
+        """Verify that the paired reference run publishes both arms and supports model-free replay."""
         output = self.directory / "comparison"
         self.cli(
             "compare", self.matrix(SCENARIO, 1), "--split", "validation",
@@ -215,6 +227,7 @@ expected_turn_limit = 1
                 })
 
     def test_selected_model_backend_serves_both_roles_and_records_configuration(self):
+        """Verify that the selected backend serves both roles and its configuration is recorded in the manifest."""
         config = self.config(f"""
 version = 1
 scenario = {json.dumps(SCENARIO.as_posix())}
@@ -271,6 +284,7 @@ backend = "selected"
         self.assertEqual(manifest["backends"]["selected"]["model"], "fixture-model")
 
     def test_compare_checks_alternative_backend_before_starting_any_episode(self):
+        """Verify that comparison validates the alternative backend before starting either episode."""
         config = self.matrix(SCENARIO, 1)
         text = config.read_text(encoding="utf-8").replace(
             'kind = "abstain"\nrole = "nation"',
@@ -293,6 +307,7 @@ backend = "selected"
         self.assertFalse(output.exists())
 
     def test_lost_reply_keeps_only_the_confirmed_prefix_and_excludes_pair(self):
+        """Verify that a lost reply preserves the confirmed prefix and excludes the interrupted pair."""
         output = self.directory / "interrupted"
         self.cli(
             "compare", self.matrix(MULTI_TURN_SCENARIO, 6), "--split", "validation",

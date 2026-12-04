@@ -24,11 +24,13 @@ _TRANSPORT = "ml_brain.backends.openai.HTTPSConnection"
 
 class ResponseBody(BytesIO):
     def __init__(self, value, *, status=200):
+        """Expose a byte stream with the supplied HTTP status for the transport fixture."""
         super().__init__(value)
         self.status = status
 
 
 def completion(choice=None, *, content=None, status="completed", model=_EFFECTIVE_MODEL):
+    """Build a Responses API fixture with a decision payload and fixed token counts."""
     if content is None:
         content = {"type": "output_text", "text": json.dumps({"decision": choice})}
     return ResponseBody(json.dumps({
@@ -44,17 +46,20 @@ def completion(choice=None, *, content=None, status="completed", model=_EFFECTIV
 
 
 def transport_for(response):
+    """Create a mock HTTPS connection that returns the supplied response."""
     connection = Mock()
     connection.getresponse.return_value = response
     return connection
 
 
 def context(role="nation", actions=("subsidize",), *, timeout=2):
+    """Build a role-specific decision context with a deadline relative to the monotonic clock."""
     return DecisionContext(0, 0, role, actions, 12, monotonic() + timeout)
 
 
 class OpenAIBackendTest(unittest.TestCase):
     def setUp(self):
+        """Configure a fixture API key and a backend that closes during cleanup."""
         env = patch.dict(os.environ, {"OPENAI_API_KEY": _KEY})
         env.start()
         self.addCleanup(env.stop)
@@ -62,6 +67,7 @@ class OpenAIBackendTest(unittest.TestCase):
         self.addCleanup(self.backend.close)
 
     def test_strict_role_schema_and_real_facades_share_the_codec(self):
+        """Verify that both role facades use the shared codec with a strict role-specific response schema."""
         cases = [
             (
                 NationModelAgent(self.backend), "nation", ("subsidize", "set_tax_rate"),
@@ -132,6 +138,7 @@ class OpenAIBackendTest(unittest.TestCase):
         self.assertNotIn(_KEY, repr(identity))
 
     def assert_closed_objects(self, schema):
+        """Verify that every object schema is closed and uses only supported constraints."""
         self.assertNotIn("oneOf", schema)
         self.assertNotIn("propertyNames", schema)
         if schema.get("type") == "object":
@@ -145,12 +152,14 @@ class OpenAIBackendTest(unittest.TestCase):
             self.assert_closed_objects(branch)
 
     def test_abstain_without_allowed_actions(self):
+        """Verify that a role with no allowed actions can abstain."""
         transport = transport_for(completion({"kind": "abstain"}))
         with patch(_TRANSPORT, return_value=transport):
             actual = NationModelAgent(self.backend).decide({}, context(actions=()))
         self.assertEqual(actual, {"kind": "abstain"})
 
     def test_refusal_keeps_usage_and_does_not_expose_provider_text(self):
+        """Verify that a provider refusal retains usage metrics and conceals the raw refusal text."""
         replies = []
         response = completion(content={"type": "refusal", "refusal": f"{_KEY} {_PROMPT_VALUE}"})
         transport = transport_for(response)
@@ -163,6 +172,7 @@ class OpenAIBackendTest(unittest.TestCase):
         transport.request.assert_called_once()
 
     def test_error_status_never_retries_redirects_reads_error_text_or_logs_secrets(self):
+        """Verify that HTTP errors avoid retries, redirects, body reads and secret logging."""
         stdout, stderr = StringIO(), StringIO()
         for status in (307, 429, 500, 503):
             with self.subTest(status=status):
@@ -183,6 +193,7 @@ class OpenAIBackendTest(unittest.TestCase):
         self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
 
     def test_malformed_envelopes_return_sanitized_errors(self):
+        """Verify that malformed Responses envelopes produce sanitized errors."""
         for response in (
             ResponseBody(f"unexpected {_KEY} {_PROMPT_VALUE}".encode()),
             completion({"kind": "abstain"}, status="incomplete", model=_KEY),
@@ -196,6 +207,7 @@ class OpenAIBackendTest(unittest.TestCase):
             transport.request.assert_called_once()
 
     def test_bad_choices_reach_shared_codec_as_invalid_output(self):
+        """Verify that invalid decisions reach the shared codec and are rejected."""
         malformed = [
             "not JSON",
             '{"decision":{"kind":"abstain"},"decision":{"kind":"abstain"}}',
@@ -213,17 +225,20 @@ class OpenAIBackendTest(unittest.TestCase):
             transport.request.assert_called_once()
 
     def test_expired_deadline_does_not_start_a_request(self):
+        """Verify that an expired deadline prevents the backend from opening a connection."""
         with patch(_TRANSPORT) as connection:
             reply = self.generate(timeout=-1)
         self.assertEqual(reply.status, "timeout")
         connection.assert_not_called()
 
     def test_blocked_read_cannot_outlive_the_call_deadline_or_spawn_a_retry(self):
+        """Verify that a blocked read is bounded by the call deadline and never triggers a retry."""
         reading, release = Event(), Event()
         response = completion({"kind": "abstain"})
         original_read = response.read1
 
         def slow_read(size):
+            """Signal that the HTTP body read started and wait for the test to release it."""
             reading.set()
             if not release.wait(5):
                 raise OSError("test read did not get released")
@@ -250,6 +265,7 @@ class OpenAIBackendTest(unittest.TestCase):
             later.request.assert_called_once()
 
     def test_missing_key_and_close(self):
+        """Verify that missing credentials and closing the backend are handled as expected."""
         self.backend.close()
         with patch(_TRANSPORT) as connection, patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
             self.assertEqual(self.generate().status, "error")
@@ -258,6 +274,7 @@ class OpenAIBackendTest(unittest.TestCase):
         connection.assert_not_called()
 
     def generate(self, *, timeout=2):
+        """Request a model reply from the configured backend using the fixture context."""
         decision = context(timeout=timeout)
         request = DecisionCodec().build_prompt({"test": _PROMPT_VALUE}, decision)
         return self.backend.generate(request, decision.deadline)

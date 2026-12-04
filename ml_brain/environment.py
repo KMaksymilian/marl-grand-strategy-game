@@ -39,6 +39,7 @@ class StepRejected(BridgeError):
     """The bridge confirmed rejection before changing the world."""
 
     def __init__(self, code: str, message: str, turn: int | None):
+        """Store the bridge rejection code, message, and turn alongside the exception text."""
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
@@ -54,12 +55,14 @@ class BridgeStartupError(BridgeError):
 
 
 def _json_line(value: JsonObject) -> bytes:
+    """Encode a JSON object as a canonical UTF-8 line for the Rust bridge."""
     return json.dumps(
         value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"),
     ).encode("utf-8") + b"\n"
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> JsonObject:
+    """Build a JSON object and reject duplicate keys during decoding."""
     result: JsonObject = {}
     for key, value in pairs:
         if key in result:
@@ -69,6 +72,7 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> JsonObject:
 
 
 def _finite_float(value: str) -> float:
+    """Parse a JSON number as a float and reject nonfinite values."""
     parsed = float(value)
     if not math.isfinite(parsed):
         raise ValueError("nonfinite JSON number")
@@ -76,6 +80,7 @@ def _finite_float(value: str) -> float:
 
 
 def _load_json(payload: bytes) -> JsonObject:
+    """Decode a UTF-8 JSON object with unique keys and finite numbers."""
     return _object(json.loads(
         payload.decode("utf-8"),
         object_pairs_hook=_unique_keys,
@@ -88,6 +93,7 @@ def _decision_payload(
     decisions: Sequence[NationDecision] | Sequence[SettlementDecision],
     actor_key: str,
 ) -> list[JsonObject]:
+    """Convert role-specific decisions to JSON objects with actor IDs and action lists."""
     return [
         {actor_key: getattr(decision, actor_key), "actions": [dict(action) for action in decision.actions]}
         for decision in decisions
@@ -107,6 +113,7 @@ def serialize_step_request(request: TurnRequest) -> bytes:
 
 
 def _decode_request(payload: bytes) -> TurnRequest:
+    """Validate one serialized step envelope and reconstruct the decisions for both roles."""
     if not isinstance(payload, bytes) or not payload.endswith(b"\n") or payload.count(b"\n") != 1:
         raise ValueError("expected exactly one UTF-8 JSONL request")
     envelope = _load_json(payload)
@@ -117,6 +124,7 @@ def _decode_request(payload: bytes) -> TurnRequest:
         raise ValueError("unexpected step request fields")
 
     def decisions(role: str) -> list[tuple[int, list[JsonObject]]]:
+        """Read one role's decision entries and validate each actor ID and action list."""
         actor_key = f"{role}_id"
         rows = []
         for value in _array(request[f"{role}_decisions"]):
@@ -136,6 +144,7 @@ def _decode_request(payload: bytes) -> TurnRequest:
 
 
 def _result_or_rejection(envelope: JsonObject, expected_turn: int | None) -> JsonObject:
+    """Return a successful bridge result or raise a confirmed rejection for the expected turn."""
     if envelope.keys() == {"ok", "result"} and envelope["ok"] is True:
         return _object(envelope["result"])
     if envelope.keys() == {"ok", "error"} and envelope["ok"] is False:
@@ -166,6 +175,7 @@ class DualRoleEnvironment:
         *,
         timeout_s: float = 30,
     ) -> None:
+        """Start the Rust bridge for the scenario and initialize serialized access to the session."""
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
         self._source_paths = (Path(binary_path).resolve(), Path(scenario_path).resolve())
@@ -188,16 +198,20 @@ class DualRoleEnvironment:
         return self._source_paths
 
     def __enter__(self) -> "DualRoleEnvironment":
+        """Return the active environment for use inside a context manager."""
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        """Close the bridge subprocess when the environment context exits."""
         self.close()
 
     def close(self) -> None:
+        """Stop the bridge process while holding the session lock."""
         with self._lock:
             self._stop()
 
     def _stop(self, *, abort: bool = False, worker: Thread | None = None) -> None:
+        """Close the session pipes and reap the Rust process, killing it when necessary."""
         if self._closed:
             return
         self._closed = True
@@ -221,11 +235,13 @@ class DualRoleEnvironment:
             stdout.close()
 
     def _exchange(self, payload: bytes) -> JsonObject:
+        """Send one request and decode its complete JSONL reply within the I/O deadline."""
         stdin, stdout = self._process.stdin, self._process.stdout
         assert stdin is not None and stdout is not None
         result: Queue[tuple[float, bytes | OSError]] = Queue(maxsize=1)
 
         def transfer() -> None:
+            """Send the request over the bridge pipes and queue the response or I/O error with its completion time."""
             try:
                 stdin.write(payload)
                 stdin.flush()
@@ -256,10 +272,12 @@ class DualRoleEnvironment:
         return _load_json(line)
 
     def _ensure_open(self) -> None:
+        """Reject operations on a bridge session that has already closed."""
         if self._closed:
             raise BridgeError("Rust bridge is closed")
 
     def reset(self, seed: int | None = None) -> TurnState:
+        """Reset the simulation with an optional seed and store the confirmed opening state."""
         command: JsonObject = {"op": "reset"}
         if seed is not None:
             command["seed"] = _uint(seed)
@@ -279,6 +297,7 @@ class DualRoleEnvironment:
             return state
 
     def step(self, request: TurnRequest) -> TurnResponse:
+        """Serialize and submit decisions for both roles through the bridge."""
         return self.step_serialized(serialize_step_request(request))
 
     def step_serialized(self, payload: bytes) -> TurnResponse:

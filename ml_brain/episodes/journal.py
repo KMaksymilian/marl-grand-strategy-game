@@ -29,15 +29,18 @@ _RULE_FILES = (
 
 
 def _sha256(data: bytes) -> str:
+    """Return the SHA-256 digest of the supplied bytes as lowercase hexadecimal."""
     return hashlib.sha256(data).hexdigest()
 
 
 def _file_sha256(path: Path) -> str:
+    """Hash a file as binary data and return its hexadecimal SHA-256 digest."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _scenario_inputs(path: Path) -> tuple[JsonObject, JsonObject]:
+    """Load scenario settings and fingerprint the scenario and all rule files it uses."""
     data = path.read_bytes()
     config = tomllib.loads(data.decode("utf-8"))
     rules = path.parent / config["rules_directory"]
@@ -48,6 +51,7 @@ def _scenario_inputs(path: Path) -> tuple[JsonObject, JsonObject]:
 
 
 def _sync_directory(path: Path) -> None:
+    """Flush directory metadata on platforms that support syncing an open directory."""
     if os.name == "nt":
         return  # Windows does not support fsync on an opened directory.
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
@@ -58,6 +62,7 @@ def _sync_directory(path: Path) -> None:
 
 
 def _write_json(path: Path, payload: JsonObject, *, append: bool = False) -> None:
+    """Write a JSON line, optionally append it to the existing file, and flush it to disk."""
     data = _json_line(payload)
     with path.open("ab" if append else "wb") as stream:
         stream.write(data)
@@ -66,6 +71,7 @@ def _write_json(path: Path, payload: JsonObject, *, append: bool = False) -> Non
 
 
 def _metric_row(record: JsonObject, turn: int) -> tuple:
+    """Validate closing-turn metric keys and finite values before serializing in CSV column order."""
     if record.keys() != set(METRIC_COLUMNS):
         raise ValueError("unexpected metrics columns")
     row_turn, scope, actor_id, metric, material, value = (record[key] for key in METRIC_COLUMNS)
@@ -91,6 +97,7 @@ def _metric_row(record: JsonObject, turn: int) -> tuple:
 
 
 def _backend_metadata(backends: Mapping[str, BackendIdentity]) -> JsonObject:
+    """Serialize each backend's public identity and generation settings for the manifest."""
     result = {}
     for key, backend in backends.items():
         # BackendIdentity settings are public generation configuration only.
@@ -125,6 +132,7 @@ class EpisodeJournal:
         expected_turn_limit: int | None = None,
         execution: JsonObject | None = None,
     ) -> None:
+        """Validate journal inputs, snapshot run provenance and initialize episode bookkeeping."""
         self._destination = Path(destination).resolve()
         if self._destination.name.startswith(".staging-"):
             raise ValueError("the destination name is reserved for staging")
@@ -140,13 +148,27 @@ class EpisodeJournal:
             raise ValueError("expected a code revision and integer policy seed")
         seed = _uint(scenario["seed"] if scenario_seed is None else scenario_seed)
         self._assignments = assignments if assignments is not None else AssignmentPolicy()
-        self._manifest = _load_json(_json_line({
+        self._manifest = self._build_manifest(
+            inputs, seed, scenario_seed, policy_seed, revision, backends, execution,
+        )
+        self._artifact: Path | None = None
+        self._confirmed_turn = 0
+        self._pending = False
+        self._ended = False
+        self._metrics_turn = 0
+
+    def _build_manifest(
+        self, inputs: JsonObject, seed: int, reset_seed: int | None, policy_seed: int,
+        revision: str, backends: Mapping[str, BackendIdentity] | None, execution: JsonObject | None,
+    ) -> JsonObject:
+        """Build a JSON snapshot of the inputs needed to identify and replay the run."""
+        return _load_json(_json_line({
             **_FORMAT_VERSIONS,
             "status": "incomplete",
             "scenario": str(self._scenario),
             **inputs,
             "scenario_seed": seed,
-            "reset_seed": scenario_seed,
+            "reset_seed": reset_seed,
             "policy_seed": policy_seed,
             "war_seed": 0,
             "revision": revision,
@@ -161,11 +183,6 @@ class EpisodeJournal:
                 "defaults": dict(self._assignments.defaults),
             },
         }))
-        self._artifact: Path | None = None
-        self._confirmed_turn = 0
-        self._pending = False
-        self._ended = False
-        self._metrics_turn = 0
 
     def validate_run(
         self,
@@ -188,17 +205,20 @@ class EpisodeJournal:
 
     @property
     def artifact_path(self) -> Path:
+        """Return the staging or published artifact path once the journal has started."""
         if self._artifact is None:
             raise RuntimeError("the episode journal has not started")
         return self._artifact
 
     def _write_manifest(self, manifest: JsonObject) -> None:
+        """Flush a temporary manifest before atomically replacing the current manifest."""
         temp = self.artifact_path / ".manifest.json.tmp"
         _write_json(temp, manifest)
         temp.replace(self.artifact_path / "manifest.json")
         _sync_directory(self.artifact_path)
 
     def start(self, opening: TurnState) -> None:
+        """Validate the reset state and initialize durable artifact files in a staging directory."""
         if self._artifact is not None:
             raise RuntimeError("an episode journal can only be started once")
         if opening.turn != 0:
@@ -218,9 +238,11 @@ class EpisodeJournal:
         _sync_directory(self._destination.parent)
 
     def _append_event(self, payload: JsonObject) -> None:
+        """Append one event to the durable JSON Lines record."""
         _write_json(self.artifact_path / "turns.jsonl", payload, append=True)
 
     def _write_metrics(self, rows: Sequence[tuple], *, append: bool = True) -> None:
+        """Write metric rows as CSV and flush them to disk before returning."""
         mode = "a" if append else "w"
         with (self.artifact_path / "metrics.csv").open(mode, encoding="utf-8", newline="") as stream:
             csv.writer(stream, lineterminator="\n").writerows(rows)
@@ -228,6 +250,7 @@ class EpisodeJournal:
             os.fsync(stream.fileno())
 
     def append_intent(self, intent: TurnIntent) -> None:
+        """Record the validated open-turn request and its exact bytes before submission."""
         if self._ended or self._pending or self._confirmed_turn >= self._horizon:
             raise RuntimeError("cannot append an intent without an open turn")
         if intent.request.turn != self._confirmed_turn or intent.opening.turn != self._confirmed_turn:
@@ -249,6 +272,7 @@ class EpisodeJournal:
         self._pending = True
 
     def append_result(self, result: TurnResponse) -> None:
+        """Record the pending request's confirmed result and advance the journal to the closing turn."""
         if self._ended or not self._pending:
             raise RuntimeError("cannot confirm a result without a pending intent")
         closing = result.state
@@ -268,12 +292,14 @@ class EpisodeJournal:
         self._pending = False
 
     def append_metrics(self, metrics: Sequence[JsonObject]) -> None:
+        """Append validated metrics once for the most recent confirmed closing turn."""
         if self._ended or self._pending or self._metrics_turn >= self._confirmed_turn:
             raise RuntimeError("metrics must follow their confirmed result")
         self._write_metrics(tuple(_metric_row(row, self._confirmed_turn) for row in metrics))
         self._metrics_turn = self._confirmed_turn
 
     def append_failure(self, failure: StepFailure) -> None:
+        """Record the pending turn's structured failure and close the incomplete journal."""
         if self._ended or not self._pending:
             raise RuntimeError("cannot record a failure without a pending intent")
         if failure.turn != self._confirmed_turn:
@@ -285,6 +311,7 @@ class EpisodeJournal:
         self._ended = True
 
     def finalize(self) -> None:
+        """Verify inputs and publish the completed episode with checksums for both artifact files."""
         if self._ended or self._pending or self._confirmed_turn != self._horizon:
             raise RuntimeError("cannot publish before the full episode is confirmed")
         _, inputs = _scenario_inputs(self._scenario)

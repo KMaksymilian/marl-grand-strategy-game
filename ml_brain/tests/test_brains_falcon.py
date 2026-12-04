@@ -43,14 +43,17 @@ for line in sys.stdin.buffer:
 
 class FalconBackendTest(unittest.TestCase):
     def setUp(self):
+        """Create a backend that runs the fixture Falcon worker and register cleanup."""
         self.backend = FalconBackend(worker_command=[sys.executable, "-u", "-c", FAKE_WORKER])
         self.addCleanup(self.backend.close)
 
     def generate(self, prompt, timeout=5):
+        """Send a fixture prompt to the worker before the supplied deadline."""
         request = ModelRequest(prompt, {}, 1, "nation", 2026)
         return self.backend.generate(request, monotonic() + timeout)
 
     def test_worker_accepts_both_model_facades_and_returns_usage(self):
+        """Verify that both model agents can use the worker and receive token usage."""
         backend: ModelBackend = self.backend
         nation = NationModelAgent(backend)
         settlement = SettlementModelAgent(backend)
@@ -72,12 +75,14 @@ class FalconBackendTest(unittest.TestCase):
         self.assertEqual(identity.settings["decoding"], "greedy")
 
     def test_model_json_is_validated_by_the_facade(self):
+        """Verify that the model agent rejects worker JSON that violates the action contract."""
         agent = NationModelAgent(self.backend)
         context = DecisionContext(0, 0, "nation", ("subsidize",), 2026, monotonic() + 5)
         with self.assertRaises(InvalidChoiceError):
             agent.decide({"marker": "invalid model JSON"}, context)
 
     def test_invalid_worker_json_and_early_exit_reap_the_process(self):
+        """Verify that invalid worker JSON and premature termination both close the process."""
         for prompt in ("invalid envelope", "exit"):
             with self.subTest(prompt=prompt):
                 self.assertEqual(self.generate("warmup").status, "ok")
@@ -88,6 +93,7 @@ class FalconBackendTest(unittest.TestCase):
                 self.assertIsNone(self.backend.last_measurement)
 
     def test_timeout_kills_worker_and_later_call_launches_a_fresh_one(self):
+        """Verify that a timed-out worker is terminated and the next call starts a replacement."""
         self.assertEqual(self.generate("warmup").status, "ok")
         previous = self.backend._process
         started = monotonic()
@@ -99,6 +105,7 @@ class FalconBackendTest(unittest.TestCase):
         self.assertIsNot(self.backend._process, previous)
 
     def test_deadline_also_bounds_a_blocked_write(self):
+        """Verify that the worker deadline applies even when sending the request blocks."""
         self.assertEqual(self.generate("pause after reply").status, "ok")
         previous = self.backend._process
         started = monotonic()
@@ -108,6 +115,7 @@ class FalconBackendTest(unittest.TestCase):
         self.assertEqual(self.generate("normal").status, "ok")
 
     def test_expired_deadline_does_not_start_worker_and_close_is_idempotent(self):
+        """Verify that expired requests leave the worker stopped and repeated closes succeed."""
         self.assertEqual(self.generate("past deadline", timeout=-1).status, "timeout")
         self.assertIsNone(self.backend._process)
         self.assertEqual(self.generate("warmup").status, "ok")

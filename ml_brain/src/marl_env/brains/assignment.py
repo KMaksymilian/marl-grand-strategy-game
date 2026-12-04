@@ -23,6 +23,34 @@ class AssignmentPolicy:
     settlement: Mapping[int, str] = field(default_factory=dict)
     defaults: Mapping[Role, str] = field(default_factory=dict)
 
+    @classmethod
+    def from_config(cls, config: dict) -> "AssignmentPolicy":
+        if not isinstance(config, dict) or config.keys() - {"nation", "settlement", "defaults"}:
+            raise ValueError("assignment must contain nation, settlement or defaults tables")
+
+        def actor_map(role: Role) -> dict[int, str]:
+            section = config.get(role, {})
+            if not isinstance(section, dict):
+                raise ValueError(f"{role} assignment must be a table")
+            actors = {}
+            for key, agent in section.items():
+                if not key.isascii() or not key.isdecimal():
+                    raise ValueError(f"{role} assignment IDs must be decimal integers")
+                actor = int(key)
+                if actor in actors:
+                    raise ValueError(f"duplicate {role} assignment for actor {actor}")
+                actors[actor] = agent
+            return actors
+
+        defaults = config.get("defaults", {})
+        if not isinstance(defaults, dict):
+            raise ValueError("assignment defaults must be a table")
+        nation, settlement = actor_map("nation"), actor_map("settlement")
+        for entries in (nation, settlement, defaults):
+            if any(not isinstance(agent, str) or not agent for agent in entries.values()):
+                raise ValueError("assignment agent keys must be nonempty strings")
+        return cls(nation, settlement, defaults)
+
     def __post_init__(self) -> None:
         for role in ("nation", "settlement"):
             assignments = dict(getattr(self, role))

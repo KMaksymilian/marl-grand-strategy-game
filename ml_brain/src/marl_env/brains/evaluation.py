@@ -1,4 +1,4 @@
-"""Plan and report controlled dual-role comparisons, without a CLI."""
+"""Plan and report controlled dual-role comparisons."""
 
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -99,11 +99,15 @@ class PairedExperimentRunner:
     def from_toml(cls, path: str | Path, *, revision: str) -> "PairedExperimentRunner":
         path = Path(path).resolve()
         data = tomllib.loads(path.read_text(encoding="utf-8"))
+        return cls.from_config(data, directory=path.parent, revision=revision)
+
+    @classmethod
+    def from_config(cls, data: JsonObject, *, directory: Path, revision: str) -> "PairedExperimentRunner":
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("comparison protocol version must be 1")
         scenarios = []
         for config in data["scenarios"]:
-            scenario_path = (path.parent / config["path"]).resolve()
+            scenario_path = (directory / config["path"]).resolve()
             source = scenario_path.read_bytes()
             turn_limit = config["expected_turn_limit"]
             if (type(turn_limit) is not int or turn_limit <= 0
@@ -111,16 +115,11 @@ class PairedExperimentRunner:
                 raise ValueError(f'{config["id"]} has a different turn limit from the comparison')
             scenarios.append(Scenario(config["id"], scenario_path, turn_limit, sha256(source).hexdigest()))
 
-        assignment = data["assignment"]
         alternative = data["alternative"]
         return cls(
             tuple(scenarios), tuple(data["seeds"]["validation"]), tuple(data["seeds"]["test"]),
             data["policy_seed"], revision,
-            AssignmentPolicy(
-                nation={int(actor): agent for actor, agent in assignment.get("nation", {}).items()},
-                settlement={int(actor): agent for actor, agent in assignment.get("settlement", {}).items()},
-                defaults=assignment.get("defaults", {}),
-            ),
+            AssignmentPolicy.from_config(data["assignment"]),
             alternative["role"], alternative["actor_id"], alternative["agent"],
             baseline_id=data.get("baseline_id", "baseline"), alternative_id=alternative["id"],
         )

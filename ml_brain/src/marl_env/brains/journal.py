@@ -107,7 +107,8 @@ class EpisodeJournal:
     """One-use journal for the orchestrator's validated reset, intents and results.
 
     Use the same binary, scenario, seed and assignment configuration as the live
-    orchestrator. Pass only public identities and generation settings as backends.
+    orchestrator. Pass only public identities, generation settings and execution
+    metadata.
     """
 
     def __init__(
@@ -122,6 +123,7 @@ class EpisodeJournal:
         assignments: AssignmentPolicy | None = None,
         backends: Mapping[str, BackendIdentity] | None = None,
         expected_turn_limit: int | None = None,
+        execution: JsonObject | None = None,
     ) -> None:
         self._destination = Path(destination).resolve()
         if self._destination.name.startswith(".staging-"):
@@ -152,6 +154,7 @@ class EpisodeJournal:
             "horizon": self._horizon,
             "prompt_version": PROMPT_VERSION,
             "backends": _backend_metadata(backends or {}),
+            **({"execution": execution} if execution is not None else {}),
             "assignments": {
                 "nation": {str(actor): key for actor, key in self._assignments.nation.items()},
                 "settlement": {str(actor): key for actor, key in self._assignments.settlement.items()},

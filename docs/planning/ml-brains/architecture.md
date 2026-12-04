@@ -329,7 +329,9 @@ z właścicielem jednostki.
 
 ## Konfiguracja uruchomienia
 
-Wejście CLI z ML-10 przyjmuje plik TOML. Argumenty `--bridge` i `--output`
+Publiczne CLI z ML-10 przyjmuje plik TOML. Dokładne polecenia, ustawienia
+backendów i format wyjścia opisuje [przewodnik CLI](cli.md).
+Argumenty `--bridge` i `--output`
 określają binarkę i katalog wyników. `run` bierze jeden wariant i jeden seed.
 `compare` enumeruje wybrany split i porównuje wskazane warianty.
 `replay --mode full|confirmed-prefix` otrzymuje katalog przebiegu.
@@ -364,9 +366,9 @@ przypisań to dziesiętne ID w oddzielnych przestrzeniach ról. Opcjonalne
 Nieznany klucz agenta i niedopasowana rola są błędami konfiguracji.
 `expected_turn_limit` to kontrola zgodności z TOML scenariusza, a
 horyzont nadal egzekwuje Rust. W trybie porównania macierz dodaje listy
-seedów według splitu, a wariant zawiera nazwę i jawne nadpisania przypisań.
-W adapterach modelowych konfiguracja agenta wskazuje rolę i klucz backendu.
-Do pierwszego smoke przypisania trzech kontrolowanych agentów ustala test.
+seedów według splitu i scenariusze ze ścieżkami względem pliku macierzy.
+Alternatywa nazywa jeden wariant i nadpisuje jedno przypisanie. Konfiguracja
+agenta modelowego wskazuje rolę i klucz backendu.
 
 ## Backendy i heurystyka
 

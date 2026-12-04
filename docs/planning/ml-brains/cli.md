@@ -1,0 +1,142 @@
+# CLI ML Brains
+
+Polecenia uruchamiaj w głównym katalogu checkoutu. CLI wymaga Pythona 3.11
+lub nowszego i binarki `settlement_bridge`. Referencje i replay działają
+bez kluczy API oraz bibliotek backendów modelowych.
+
+```powershell
+cargo build -p simulation_core --bin settlement_bridge
+$env:PYTHONPATH = (Resolve-Path ml_brain/src).Path
+$env:SETTLEMENT_BRIDGE = (Resolve-Path target/debug/settlement_bridge.exe).Path
+$revision = git rev-parse HEAD
+
+python -m marl_env.brains run scenarios/experiments/ml-brains-reference-run.toml --bridge $env:SETTLEMENT_BRIDGE --output target/ml-brains/reference-run --revision $revision
+python -m marl_env.brains compare scenarios/experiments/ml-brains-reference-compare.toml --split validation --bridge $env:SETTLEMENT_BRIDGE --output target/ml-brains/reference-compare --revision $revision
+python -m marl_env.brains replay target/ml-brains/reference-compare/smoke/2026/reference --bridge $env:SETTLEMENT_BRIDGE --mode full
+python -m marl_env.brains replay target/ml-brains/reference-compare/smoke/2026/idle-nation --bridge $env:SETTLEMENT_BRIDGE --mode full
+```
+
+Wybierz nowe katalogi wyjściowe przy każdym uruchomieniu. `--revision`
+podaje rewizję kodu zapisywaną w manifeście i raporcie porównania.
+
+## Konfiguracja TOML
+
+[Przykład run](../../../scenarios/experiments/ml-brains-reference-run.toml) i
+[przykład compare](../../../scenarios/experiments/ml-brains-reference-compare.toml)
+zawierają komplet ustawień referencyjnych.
+
+| Pole | Znaczenie |
+| --- | --- |
+| `version` | Wersja konfiguracji, obecnie `1`. |
+| `policy_seed` | Całkowity seed polityk. Przypisania wyprowadzają z niego seed osobno dla roli, aktora i tury. |
+| `actor_timeout_s` | Dodatni, skończony limit czasu pojedynczej decyzji w sekundach. |
+| `turn_decision_timeout_s` | Dodatni, skończony wspólny limit zbierania decyzji dla tury w sekundach. |
+| `bridge_timeout_s` | Dodatni, skończony limit pojedynczej wymiany z Rustem w sekundach. |
+| `[agents.<klucz>]` | Wybiera typ decydenta. Klucz służy do przypisań. |
+| `[assignment.nation]`, `[assignment.settlement]` | Mapy dziesiętnych ID aktorów na klucze agentów, osobne dla każdej roli. |
+| `[assignment.defaults]` | Opcjonalne klucze `nation` i `settlement` dla aktorów bez jawnego przypisania. |
+
+Dla `run` podaj `scenario` jako ścieżkę bezwzględną lub względną od
+katalogu roboczego, `scenario_seed` jako nieujemną liczbę całkowitą z
+zakresu 64 bitów i `expected_turn_limit` zgodny z `turn_limit` scenariusza.
+Opcjonalne `variant` domyślnie ma wartość `baseline`.
+
+Dla `compare` podaj co najmniej jedno `[[scenarios]]` z polami `id`,
+`path` i `expected_turn_limit` oraz `[seeds]` z rozłącznymi, niepustymi
+listami unikatowych seedów `validation` i `test`. Obowiązuje ten sam
+zakres seedów scenariusza co w `run`. Opcjonalne `baseline_id` ma wartość
+domyślną `baseline`. Ścieżki scenariuszy macierzy są względne od
+katalogu pliku macierzy i mogą być bezwzględne. Tabela `[alternative]` z
+polami `id`, `role`, `actor_id` i `agent` zmienia jedno przypisanie
+wariantu bazowego. Każde `[[metrics]]` wybiera serię na zamknięciu
+ostatniej tury przez `metric`, opcjonalne `scope` (domyślnie `scenario`)
+i opcjonalne `material`. Zakresy `nation` i `settlement` wymagają
+`actor_id`, a `scenario` i `operations` go pomijają. Identyfikatory
+scenariuszy i wariantów składają się z liter ASCII, cyfr, `_` i `-`.
+Różnice są liczone jako wariant bazowy minus alternatywa.
+
+### Agenci i backendy
+
+`kind = "reference_nation"` i `kind = "reference_settlement"` wybierają
+referencję odpowiedniej roli. `kind = "abstain"` wymaga pola `role` i
+zwraca świadomy brak akcji. `kind = "model"` wymaga pola `role` oraz
+klucza `backend` wskazującego tabelę `[backends.<klucz>]`. Rola ma wartość
+`nation` lub `settlement`. Przypisz agenta modelowego do aktora lub ustaw
+jego klucz jako wartość domyślną dla roli.
+
+```toml
+[agents.model_nation]
+kind = "model"
+role = "nation"
+backend = "local_falcon"
+
+[backends.local_falcon]
+kind = "falcon"
+device = "cpu"
+dtype = "bfloat16"
+max_new_tokens = 512
+local_files_only = true
+```
+
+Falcon używa przypiętej rewizji `tiiuae/falcon-7b-instruct`. Powyższe
+wartości są domyślne. Dozwolone urządzenia to `cpu` i `cuda`, a typy
+danych to `bfloat16`, `float16` i `float32`. Przy `local_files_only = true`
+wagi muszą już znajdować się w cache. Ustawienia runtime’u i rewizja wag
+są opisane w [przekazaniu ML-05–ML-09](ml-05-09-handoff.md#ml-08--falcon).
+
+```toml
+[agents.model_settlement]
+kind = "model"
+role = "settlement"
+backend = "responses"
+
+[backends.responses]
+kind = "openai"
+model = "gpt-5.4-mini-2026-03-17"
+max_output_tokens = 512
+```
+
+OpenAI Responses wymaga jawnego modelu obsługującego Structured Outputs
+i klucza `OPENAI_API_KEY` w środowisku. Domyślny limit wyjścia to 512
+tokenów. Fasada korzysta z deadline’u decyzji i wykonuje żądanie bez ponowień.
+Każdy przebieg tworzy własne instancje użytych agentów i backendów.
+Porównanie sprawdza ustawienia aktywnych backendów obu wariantów oraz
+wymagane poświadczenia przed rozpoczęciem przebiegów. Walidacja ich
+konstruktorów nie wykonuje inferencji. Nieużywane backendy nie są
+uruchamiane.
+
+## Artefakty i kody wyjścia
+
+`run` publikuje `manifest.json`, `turns.jsonl` i `metrics.csv` pod
+`--output` po potwierdzeniu całego horyzontu przez Rust. Sekcja
+`execution` manifestu zapisuje wariant, ustawienia trzech limitów czasu
+i konfigurację użytych agentów wraz z kluczami backendów agentów modelowych.
+`compare` zapisuje przebiegi pod
+`<output>/<scenario-id>/<scenario-seed>/<variant-id>/` i raport
+`<output>/comparison.json`. Raport ma ścieżki przebiegów, przyczyny
+nieukończeń, liczniki pełnych i wykluczonych par oraz wyniki metryk z
+mianownikami. Para z niepełnym przebiegiem nie wchodzi do estymacji
+różnic. Rozpoczęty, niepełny przebieg zostaje w katalogu
+`.staging-<wariant>-<sufiks>` obok docelowego katalogu.
+
+`replay` uruchamia świeży Rust, sprawdza hasze wejść i reset oraz
+odtwarza zapisane bajty potwierdzonych kroków. `full` wymaga opublikowanego
+artefaktu. Tryb `confirmed-prefix` akceptuje katalog roboczy i raportuje
+ostatnią potwierdzoną turę, oczekujący krok i dostępną przyczynę przerwania.
+Jeśli przeniesiono scenariusz, podaj `--scenario` ze ścieżką do kopii o
+zgodnych haszach. `--bridge-timeout-s` nadpisuje limit replay równy
+domyślnie 30 sekund.
+
+Ustaw `$stagingArtifact` na `artifact_path` przerwanego przebiegu z raportu
+`run` lub z wpisu w `pairs[].runs[]` w raporcie `compare`.
+
+```powershell
+python -m marl_env.brains replay $stagingArtifact --bridge $env:SETTLEMENT_BRIDGE --mode confirmed-prefix
+```
+
+Raport JSON trafia na standardowe wyjście, a błędy wejścia i weryfikacji
+na standardowe wyjście błędów. Kod `0` oznacza udane wykonanie
+wybranego trybu, także poprawne odtworzenie niepełnego prefiksu. Kod `1`
+oznacza nieukończony `run` albo co najmniej jedną wykluczoną parę w
+`compare` i zachowany raport. Kod `2` oznacza błąd wywołania, wejść lub
+weryfikacji, w tym odrzucenie pełnego replay niepełnego artefaktu.

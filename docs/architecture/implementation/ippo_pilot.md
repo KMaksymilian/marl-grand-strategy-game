@@ -1,5 +1,8 @@
 # IPPO pilot
 
+Historical notes for the retired settlement-only pilot. See the
+[ML Brains CLI guide](../../planning/ml-brains/cli.md) for active policy runs.
+
 IPPO shares actor and critic parameters between settlements. Both networks
 receive the settlement's local feature vector, with signed `log1p` scaling.
 Each global turn generates one transition per settlement with a shared

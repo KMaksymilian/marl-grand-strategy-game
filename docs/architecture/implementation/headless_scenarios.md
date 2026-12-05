@@ -29,4 +29,4 @@ building, needs, happiness, military, decree and diplomacy TOML files.
   unit.
 - The standalone runner queues `opening_decisions` on turn zero. Policy runners
   can choose their own first batch through the
-  [settlement turn contract](settlement_turn_contract.md).
+  [turn contract](turn_contract.md).

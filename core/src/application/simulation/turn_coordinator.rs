@@ -21,7 +21,8 @@ pub(super) fn run_turn(
     pending_decisions: &mut BTreeMap<SettlementId, Vec<SettlementDecision>>,
     pending_nation_decisions: &mut BTreeMap<NationId, Vec<NationDecision>>,
     current_turn: u64,
-    batch: Vec<SettlementDecision>,
+    nation_batch: Vec<NationDecision>,
+    settlement_batch: Vec<SettlementDecision>,
 ) -> Result<SimulationTurnReport, SimulationError> {
     let turn = current_turn
         .checked_add(1)
@@ -39,12 +40,18 @@ pub(super) fn run_turn(
             })?;
     }
 
-    // Nations decide first, so settlements decide under the new policy and with
-    // this turn's subsidies. The queue is a BTreeMap: ascending nation ID. The
-    // `expect` cannot fire: `queue_nation_decision` rejects unknown nations and
-    // `Simulation::transfer_settlement` drops the queue of an extinct nation.
+    // National actions execute before settlement actions, making policy changes
+    // and subsidies available during their resolution. Iterate in ascending ID
+    // order, with previously queued decisions first for each actor.
+    let mut pending = std::mem::take(pending_nation_decisions);
+    for decision in nation_batch {
+        pending
+            .entry(decision.nation_id)
+            .or_default()
+            .push(decision);
+    }
     let mut nation_decisions = Vec::new();
-    for (_, queued) in std::mem::take(pending_nation_decisions) {
+    for (_, queued) in pending {
         for decision in queued {
             nation_decisions.push(
                 handle_nation_decision(world, &decision)
@@ -67,7 +74,7 @@ pub(super) fn run_turn(
     let mut execution = Vec::new();
     let mut decisions = Vec::new();
     let mut pending = std::mem::take(pending_decisions);
-    for decision in batch {
+    for decision in settlement_batch {
         pending
             .entry(decision.settlement_id)
             .or_default()
@@ -237,9 +244,7 @@ mod tests {
     #[test]
     fn all_settlements_are_validated_before_decisions_or_economic_mutations() {
         use super::super::{SettlementAction, SettlementDecision};
-        use crate::application::turn_contract::{
-            TURN_CONTRACT_VERSION, TurnContractError, TurnRequestV1, step,
-        };
+        use crate::application::turn_contract::{TurnErrorCode, TurnRequest, step};
         use crate::buildings::definition::BuildingDefinition;
         use crate::ids::ProjectId;
         use crate::settlement::{Settlement, projects::ProjectCost};
@@ -308,17 +313,22 @@ mod tests {
         let error = step(
             &mut simulation,
             1,
-            TurnRequestV1 {
-                version: TURN_CONTRACT_VERSION,
+            TurnRequest {
                 turn: 0,
-                decisions: vec![SettlementDecision::new(
+                nation_decisions: vec![crate::simulation::NationDecision::new(
+                    crate::ids::NationId(0),
+                    vec![crate::simulation::NationAction::SetTaxRate { rate: 0.1 }],
+                )],
+                settlement_decisions: vec![SettlementDecision::new(
                     SettlementId(1),
                     vec![SettlementAction::ClearMarketOffers],
                 )],
             },
         )
         .unwrap_err();
-        assert!(matches!(error, TurnContractError::Simulation(_)));
+        assert_eq!(error.code, TurnErrorCode::PreflightFailed);
+        assert_eq!(error.turn, Some(0));
+
         assert_eq!(simulation.pending_decisions[&SettlementId(1)].len(), 1);
         simulation
             .world
@@ -326,6 +336,7 @@ mod tests {
             .unwrap();
         let report = simulation.step().unwrap();
         assert_eq!(report.decisions.len(), 1);
+        assert!(report.nation_decisions.is_empty());
         assert!(report.decisions[0].results[0].is_applied());
         assert!(
             simulation

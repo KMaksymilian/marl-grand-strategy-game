@@ -3,7 +3,7 @@
 use adapters::session::agents::{Agents, LineAgents};
 use adapters::session::runner::{TurnRunner, Update, play_turn};
 use adapters::session::snapshot::WorldSnapshot;
-use simulation_core::application::turn_contract::{TurnRequestV1, TurnStateV1};
+use simulation_core::application::turn_contract::{TurnRequest, TurnState};
 use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{NationId, SettlementId};
 use simulation_core::military::UnitTypeId;
@@ -148,7 +148,7 @@ fn a_snapshot_shows_who_owns_what_armies_relations_and_the_turns_events() {
 
 /// Agents that check what they receive and answer with a fixed request.
 struct FixedAgents {
-    reply: TurnRequestV1,
+    reply: TurnRequest,
     states_seen: usize,
 }
 
@@ -157,11 +157,12 @@ impl Agents for FixedAgents {
         "fixed"
     }
 
-    fn decide(&mut self, state: &TurnStateV1) -> Result<TurnRequestV1, String> {
-        assert_eq!(state.observations.len(), 3);
+    fn decide(&mut self, state: &TurnState) -> Result<TurnRequest, String> {
+        assert_eq!(state.settlement_observations.len(), 3);
+        assert_eq!(state.nation_observations.len(), 2);
         assert!(
             state
-                .observations
+                .settlement_observations
                 .values()
                 .all(|observation| observation.territory.is_empty()),
             "territory tiles are not sent"
@@ -171,11 +172,11 @@ impl Agents for FixedAgents {
     }
 }
 
-fn request(turn: u64, decisions: Vec<SettlementDecision>) -> TurnRequestV1 {
-    TurnRequestV1 {
-        version: 1,
+fn request(turn: u64, settlement_decisions: Vec<SettlementDecision>) -> TurnRequest {
+    TurnRequest {
         turn,
-        decisions,
+        nation_decisions: Vec::new(),
+        settlement_decisions,
     }
 }
 
@@ -210,33 +211,40 @@ fn a_turn_applies_the_agents_decisions_and_notes_the_ones_refused() {
         "{notes:?}"
     );
 
-    // An answer for another turn or contract version is not played.
-    for reply in [
-        request(0, Vec::new()),
-        TurnRequestV1 {
-            version: 2,
-            ..request(1, Vec::new())
-        },
-    ] {
-        agents.reply = reply;
-        assert!(play_turn(&mut simulation, Some(&mut agents), None).is_err());
-    }
+    // An answer for another turn is not played.
+    agents.reply = request(0, Vec::new());
+    assert!(play_turn(&mut simulation, Some(&mut agents), None).is_err());
     assert_eq!(simulation.current_turn(), 1);
+
+    // The agents decide for nations too.
+    agents.reply = TurnRequest {
+        nation_decisions: vec![NationDecision::new(
+            FIRST,
+            vec![NationAction::DeclareWar { target: SECOND }],
+        )],
+        ..request(1, Vec::new())
+    };
+    let (_, notes) = play_turn(&mut simulation, Some(&mut agents), None).unwrap();
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(
+        simulation.world().diplomacy().relation(FIRST, SECOND),
+        Relation::War { aggressor: FIRST }
+    );
 
     // Without agents the world just advances.
     let (report, notes) = play_turn(&mut simulation, None, None).unwrap();
-    assert_eq!((report.turn, notes.len()), (2, 0));
+    assert_eq!((report.turn, notes.len()), (3, 0));
 }
 
 #[test]
 fn line_agents_send_one_state_per_line_and_read_one_reply() {
     let simulation = simulation();
     let state = simulation_core::application::turn_contract::observe(&simulation, 10);
-    let reply = r#"{"version":1,"turn":0,"decisions":[{"settlement_id":1,"actions":[{"type":"clear_market_offers"}]}]}"#;
+    let reply = r#"{"turn":0,"nation_decisions":[],"settlement_decisions":[{"settlement_id":1,"actions":[{"type":"clear_market_offers"}]}]}"#;
     let mut sent = Vec::new();
     let mut agents = LineAgents::new("test", &mut sent, Cursor::new(format!("{reply}\n")));
     let request = agents.decide(&state).unwrap();
-    assert_eq!(request.decisions[0].settlement_id, A);
+    assert_eq!(request.settlement_decisions[0].settlement_id, A);
     // The connection is now closed.
     assert_eq!(
         agents.decide(&state),
@@ -250,7 +258,10 @@ fn line_agents_send_one_state_per_line_and_read_one_reply() {
     assert_eq!(lines.len(), 2);
     let first: serde_json::Value = serde_json::from_str(&lines[0]).unwrap();
     assert_eq!(first["turn"], 0);
-    assert_eq!(first["observations"].as_object().unwrap().len(), 3);
+    assert_eq!(
+        first["settlement_observations"].as_object().unwrap().len(),
+        3
+    );
 
     let mut failing = LineAgents::new(
         "test",

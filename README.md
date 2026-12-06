@@ -51,7 +51,8 @@ production, construction and upgrades, and configurable travel-cost productivity
 A headless `Simulation` coordinates registered settlements, market matching and
 caravan transport. `simulation_core` exposes its functional modules at the crate root.
 The graphical frame loop renders the world. The headless example drives turns.
-Nations can submit decisions through Rust. AI training remains future work.
+ML Brains runs policy agents for nations and settlements in headless episodes.
+Use `python -m ml_brain --help` from the repository root.
 
 Run from the repository root so the application can load `configuration.toml`
 and `resources.toml`:
@@ -66,10 +67,10 @@ cargo run -p simulation_core --example headless -- --scenario scenarios/referenc
 
 Add `--jsonl` after the scenario path to write one simulation report per turn.
 See [headless scenarios](docs/architecture/implementation/headless_scenarios.md)
-and [settlement turn contract](docs/architecture/implementation/settlement_turn_contract.md).
+and the [turn contract](docs/architecture/implementation/turn_contract.md).
 
-The [Rust–Python settlement environment](docs/architecture/implementation/rust_python_environment.md)
-provides a subprocess bridge, policy interface, and benchmark.
+The [Rust–Python environment](docs/architecture/implementation/rust_python_environment.md)
+describes the simulation bridge, ML Brains entry points and reference smoke test.
 
 The map includes seeded ore veins. Press **O** to toggle deposit colors, and
 hover over a tile to inspect its deposit and coastal-land designation.

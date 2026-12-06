@@ -1,0 +1,21 @@
+version = 1
+variant = "reference"
+scenario = "scenarios/ml-brains-smoke.toml"
+scenario_seed = 2026
+policy_seed = 17
+expected_turn_limit = 1
+actor_timeout_s = 5
+turn_decision_timeout_s = 10
+bridge_timeout_s = 5
+
+[agents.nation_ref]
+kind = "reference_nation"
+
+[agents.settlement_ref]
+kind = "reference_settlement"
+
+[assignment.nation]
+"0" = "nation_ref"
+
+[assignment.defaults]
+settlement = "settlement_ref"

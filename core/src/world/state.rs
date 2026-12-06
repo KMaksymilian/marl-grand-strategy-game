@@ -280,7 +280,7 @@ impl World {
         capital: Option<Position>,
         start: &crate::settlement::start::SettlementStart,
     ) -> Result<SettlementId, WorldError> {
-        self.found_settlement_for(None, province_id, capital, start)
+        self.found_settlement_with_owner(province_id, capital, start, None)
     }
 
     /// Like `found_settlement`, but the settlement joins an existing nation
@@ -292,15 +292,15 @@ impl World {
         capital: Option<Position>,
         start: &crate::settlement::start::SettlementStart,
     ) -> Result<SettlementId, WorldError> {
-        self.found_settlement_for(Some(nation_id), province_id, capital, start)
+        self.found_settlement_with_owner(province_id, capital, start, Some(nation_id))
     }
 
-    fn found_settlement_for(
+    pub(crate) fn found_settlement_with_owner(
         &mut self,
-        owner: Option<NationId>,
         province_id: usize,
         capital: Option<Position>,
         start: &crate::settlement::start::SettlementStart,
+        owner: Option<NationId>,
     ) -> Result<SettlementId, WorldError> {
         let id = self
             .settlements

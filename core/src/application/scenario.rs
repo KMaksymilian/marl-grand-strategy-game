@@ -4,7 +4,7 @@ use crate::application::simulation::Simulation;
 use crate::buildings::{Building, catalog::BuildingCatalog};
 use crate::configuration::Configuration;
 use crate::economy::ResourceCatalog;
-use crate::ids::BuildingId;
+use crate::ids::{BuildingId, SettlementId};
 use crate::military::UnitCatalog;
 use crate::nation::{decree_catalog::DecreeCatalog, diplomacy::DiplomacyRules};
 use crate::settlement::{
@@ -84,6 +84,8 @@ struct SettlementConfig {
     capital: Position,
     #[serde(default)]
     gold: u32,
+    nation_starting_gold: Option<u32>,
+    join_nation_of_settlement: Option<SettlementId>,
     start: RawStart,
     #[serde(default)]
     buildings: Vec<BuildingConfig>,
@@ -110,7 +112,22 @@ impl Scenario {
         path: impl AsRef<Path>,
         seed: Option<u64>,
     ) -> Result<Self, ScenarioError> {
-        let path = path.as_ref();
+        Self::load_configured(path.as_ref(), seed, true)
+    }
+
+    /// Loads the initial world for a runner that supplies every decision.
+    pub fn load_without_opening_decisions(
+        path: impl AsRef<Path>,
+        seed: Option<u64>,
+    ) -> Result<Self, ScenarioError> {
+        Self::load_configured(path.as_ref(), seed, false)
+    }
+
+    fn load_configured(
+        path: &Path,
+        seed: Option<u64>,
+        include_opening_decisions: bool,
+    ) -> Result<Self, ScenarioError> {
         let load = || {
             let source = std::fs::read_to_string(path)
                 .map_err(|error| ScenarioError(format!("cannot read scenario: {error}")))?;
@@ -118,6 +135,9 @@ impl Scenario {
                 .map_err(|error| ScenarioError(format!("invalid scenario TOML: {error}")))?;
             if let Some(seed) = seed {
                 config.seed = seed;
+            }
+            if !include_opening_decisions {
+                config.opening_decisions.clear();
             }
             config.build(path.parent().unwrap_or_else(|| Path::new(".")))
         };
@@ -178,12 +198,38 @@ impl ScenarioConfig {
         let mut finder = PathFinder::new(width, height);
         for (index, settlement) in self.settlements.into_iter().enumerate() {
             let number = index + 1;
+            let owner = match settlement.join_nation_of_settlement {
+                Some(_) if settlement.nation_starting_gold.is_some() => {
+                    return Err(ScenarioError(format!(
+                        "settlement {number}: nation_starting_gold requires a new nation"
+                    )));
+                }
+                Some(previous) => Some(world.settlement_owner(previous).ok_or_else(|| {
+                    ScenarioError(format!(
+                        "settlement {number}: cannot join the nation of unknown or later settlement {previous}"
+                    ))
+                })?),
+                None => None,
+            };
             let start =
                 SettlementStart::from_config(settlement.start, &resources, Arc::clone(&needs))
                     .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
             let id = world
-                .found_settlement(settlement.province, Some(settlement.capital), &start)
+                .found_settlement_with_owner(
+                    settlement.province,
+                    Some(settlement.capital),
+                    &start,
+                    owner,
+                )
                 .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
+            if let Some(gold) = settlement.nation_starting_gold {
+                let nation = world
+                    .settlement_owner(id)
+                    .expect("new settlement has an owner");
+                world
+                    .deposit_nation_gold(nation, gold)
+                    .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
+            }
             world
                 .deposit_settlement_gold(id, settlement.gold)
                 .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
@@ -372,6 +418,43 @@ mod tests {
             let error = config.build(&base).err().expect("invalid scenario");
             assert!(error.to_string().contains(expected), "{error}");
         }
+    }
+
+    #[test]
+    fn joining_a_nation_requires_a_previous_settlement_and_no_starting_treasury() {
+        let source = include_str!("../../../scenarios/ml-brains-smoke.toml");
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        for (replacement, expected) in [
+            (
+                "join_nation_of_settlement = 1",
+                "unknown or later settlement 1",
+            ),
+            (
+                "join_nation_of_settlement = 99",
+                "unknown or later settlement 99",
+            ),
+            (
+                "join_nation_of_settlement = 0\nnation_starting_gold = 1",
+                "requires a new nation",
+            ),
+        ] {
+            let text = source.replace("join_nation_of_settlement = 0", replacement);
+            let config: ScenarioConfig = toml::from_str(&text).unwrap();
+            let error = config.build(&base).err().expect("invalid ownership setup");
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn scenario_loader_can_discard_opening_decisions() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios/reference-trade.toml");
+        assert_eq!(Scenario::load(&path).unwrap().opening_decisions.len(), 2);
+        assert!(
+            Scenario::load_without_opening_decisions(path, None)
+                .unwrap()
+                .opening_decisions
+                .is_empty()
+        );
     }
 
     #[test]

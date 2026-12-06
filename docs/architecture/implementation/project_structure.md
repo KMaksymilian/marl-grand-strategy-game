@@ -35,7 +35,7 @@ file and explicitly implemented runtime method.
 │   └── tests/                       Public-interface integration tests
 ├── adapters/src/view/map/           Macroquad rendering and input
 ├── main_app/src/main.rs             Application composition and frame loop
-├── ml_brain/src/requirements.txt    Python dependency placeholder
+├── ml_brain/                       Python episode runner, agents and bridge client
 ├── docs/                           Architecture, decisions, plans and history
 └── .github/workflows/               Rust CI definition
 ```

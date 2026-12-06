@@ -3,19 +3,18 @@
 //! as a snapshot.
 use super::agents::Agents;
 use super::snapshot::WorldSnapshot;
-use simulation_core::application::turn_contract::{self, TURN_CONTRACT_VERSION};
+use simulation_core::application::turn_contract;
 use simulation_core::simulation::{NationDecision, Simulation, SimulationTurnReport};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
 
-/// Decides for nations before a turn: a fixed script for trying the view, as
-/// nothing else decides for nations yet.
+/// Decides for nations before a turn: a fixed script for trying the view.
 pub trait NationScript: Send {
     fn decide(&mut self, simulation: &Simulation) -> Vec<NationDecision>;
 }
 
-/// Plays one turn: the agents (if any) decide for the settlements and the
-/// script (if any) for the nations, the decisions are queued and the world
+/// Plays one turn: the agents (if any) decide for nations and settlements and
+/// the script (if any) for nations, the decisions are queued and the world
 /// advances. Returns the report and notes about decisions the simulation
 /// refused to queue.
 pub fn play_turn(
@@ -24,41 +23,40 @@ pub fn play_turn(
     script: Option<&mut (dyn NationScript + 'static)>,
 ) -> Result<(SimulationTurnReport, Vec<String>), String> {
     let mut notes = Vec::new();
+    let mut nation_decisions = Vec::new();
+    let mut settlement_decisions = Vec::new();
     if let Some(agents) = agents {
         let mut state = turn_contract::observe(simulation, u64::MAX);
         // The tiles of every territory would make the message hundreds of
         // megabytes on a generated map; the reference policies do not use them.
-        for observation in state.observations.values_mut() {
+        for observation in state.settlement_observations.values_mut() {
             observation.territory.clear();
         }
         let request = agents.decide(&state)?;
-        if request.version != TURN_CONTRACT_VERSION {
-            return Err(format!(
-                "the agents answered with contract version {}, expected {TURN_CONTRACT_VERSION}",
-                request.version
-            ));
-        }
         if request.turn != state.turn {
             return Err(format!(
                 "the agents answered for turn {}, expected {}",
                 request.turn, state.turn
             ));
         }
-        for decision in request.decisions {
-            let settlement = decision.settlement_id;
-            if let Err(error) = simulation.queue_decision(decision) {
-                notes.push(format!(
-                    "Decision of settlement {settlement} refused: {error:?}"
-                ));
-            }
-        }
+        nation_decisions = request.nation_decisions;
+        settlement_decisions = request.settlement_decisions;
     }
     if let Some(script) = script {
-        for decision in script.decide(simulation) {
-            let nation = decision.nation_id;
-            if let Err(error) = simulation.queue_nation_decision(decision) {
-                notes.push(format!("Decision of nation {nation} refused: {error:?}"));
-            }
+        nation_decisions.extend(script.decide(simulation));
+    }
+    for decision in nation_decisions {
+        let nation = decision.nation_id;
+        if let Err(error) = simulation.queue_nation_decision(decision) {
+            notes.push(format!("Decision of nation {nation} refused: {error:?}"));
+        }
+    }
+    for decision in settlement_decisions {
+        let settlement = decision.settlement_id;
+        if let Err(error) = simulation.queue_decision(decision) {
+            notes.push(format!(
+                "Decision of settlement {settlement} refused: {error:?}"
+            ));
         }
     }
     let report = simulation

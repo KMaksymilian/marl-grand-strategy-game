@@ -1,5 +1,9 @@
 # Reference settlement strategies
 
+Historical notes for the retired settlement-only runner. The active
+[reference smoke test](rust_python_environment.md#python-entry-points)
+uses policies for nations and settlements on the shared turn contract.
+
 The `SettlementPolicy` interface accepts one local settlement observation and
 returns an ordered list of Rust actions. The session runner submits one
 joint batch per turn through the same environment used by learned policies.

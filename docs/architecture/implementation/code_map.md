@@ -656,7 +656,8 @@ The following files only declare/export modules; they contain no explicit method
 | [core/examples/headless.rs](../../../core/examples/headless.rs) | `main` creates a farm scenario and runs a requested number of turns without graphics. |
 | Inline `#[cfg(test)]` modules | Unit tests alongside the feature they verify, including turn tests in `settlement/turn/mod.rs`. |
 | [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) | Rust formatting, Clippy and workspace test checks. |
-| [ml_brain/src/requirements.txt](../../../ml_brain/src/requirements.txt) | Empty dependency placeholder; no Python runtime implementation exists yet. |
+| [core/src/bin/simulation_bridge.rs](../../../core/src/bin/simulation_bridge.rs) | Persistent JSONL process for the shared turn contract. |
+| [ml_brain/](../../../ml_brain/) | Python episode runner, agent bindings and bridge client. See [Rust–Python environment](rust_python_environment.md). |
 
 Documentation is indexed in [docs/README.md](../../README.md). Update this map when
 adding, moving or renaming an implementation file or method.

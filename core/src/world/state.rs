@@ -283,6 +283,18 @@ impl World {
         self.found_settlement_with_owner(province_id, capital, start, None)
     }
 
+    /// Like `found_settlement`, but the settlement joins an existing nation
+    /// instead of founding one (scenario setup).
+    pub fn found_settlement_in_nation(
+        &mut self,
+        nation_id: NationId,
+        province_id: usize,
+        capital: Option<Position>,
+        start: &crate::settlement::start::SettlementStart,
+    ) -> Result<SettlementId, WorldError> {
+        self.found_settlement_with_owner(province_id, capital, start, Some(nation_id))
+    }
+
     pub(crate) fn found_settlement_with_owner(
         &mut self,
         province_id: usize,

@@ -1,4 +1,3 @@
-use crate::view::map::game_screen::CameraType;
 use macroquad::prelude::*;
 
 pub struct MapCamera {
@@ -21,9 +20,14 @@ impl MapCamera {
         set_default_camera();
     }
 
-    pub fn update(&mut self) {
+    /// Moves with W, A, S, D when `keys` and zooms with the wheel when
+    /// `mouse` (false while the panels use them).
+    pub fn update(&mut self, keys: bool, mouse: bool) {
         let dt: f32 = get_frame_time();
         let current_speed: f32 = (self.speed / self.camera.zoom.x.abs()) * dt;
+        if !keys {
+            return self.zoom(mouse);
+        }
 
         if is_key_down(KeyCode::W) {
             self.camera.target.y += current_speed;
@@ -37,7 +41,13 @@ impl MapCamera {
         if is_key_down(KeyCode::D) {
             self.camera.target.x += current_speed;
         }
+        self.zoom(mouse);
+    }
 
+    fn zoom(&mut self, mouse: bool) {
+        if !mouse {
+            return;
+        }
         let (_, wheel) = mouse_wheel();
         if wheel != 0.0 {
             let zoom_factor: f32 = 1.1f32;
@@ -47,15 +57,5 @@ impl MapCamera {
                 self.camera.zoom *= 1.0 / zoom_factor;
             }
         }
-    }
-
-    pub fn select_camera_type(&self) -> Option<CameraType> {
-        if is_key_pressed(KeyCode::Key1) || is_key_pressed(KeyCode::Kp1) {
-            return Some(CameraType::Geography);
-        }
-        if is_key_pressed(KeyCode::Key2) || is_key_pressed(KeyCode::Kp2) {
-            return Some(CameraType::Eleavation);
-        }
-        None
     }
 }

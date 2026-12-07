@@ -1,0 +1,36 @@
+# The nation and the settlements decided by a local open-weights model served
+# by Ollama (https://ollama.com): `ollama pull qwen2.5:7b`, then
+# python -m ml_brain run scenarios/experiments/ml-brains-ollama-run.toml --bridge ... --output ... --revision ...
+version = 1
+variant = "ollama-qwen7b"
+scenario = "scenarios/ml-brains-smoke.toml"
+scenario_seed = 2026
+policy_seed = 17
+expected_turn_limit = 1
+# A decision of a 7B model on an 8 GB GPU takes several seconds, and the first
+# one also loads the model.
+actor_timeout_s = 120
+turn_decision_timeout_s = 600
+bridge_timeout_s = 30
+
+[backends.qwen]
+kind = "ollama"
+model = "qwen2.5:7b"
+# The prompt of a settlement is about 5000 tokens; Ollama's default context
+# (2048-4096) would cut it silently.
+context_tokens = 16384
+max_output_tokens = 512
+
+[agents.nation_llm]
+kind = "model"
+role = "nation"
+backend = "qwen"
+
+[agents.settlement_llm]
+kind = "model"
+role = "settlement"
+backend = "qwen"
+
+[assignment.defaults]
+nation = "nation_llm"
+settlement = "settlement_llm"

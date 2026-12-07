@@ -1,0 +1,47 @@
+# Agents for the map viewer (variant A): Qwen 7B on Ollama decides for every
+# nation with a guided prompt, the reference rules for every settlement.
+#   ollama pull qwen2.5:7b
+#   cargo run --release -p marl_grand_strategy -- --agents scenarios/experiments/viewer-llm.toml
+# For the LLM to decide for settlements too, set `settlement = "settlement_llm"`
+# below (a decision of a settlement takes about 8 s on an RTX 3060 Ti).
+version = 1
+policy_seed = 17
+# The first decision also loads the model into the GPU's memory.
+actor_timeout_s = 120
+turn_decision_timeout_s = 1800
+# Not used by the viewer, which runs the simulation itself.
+bridge_timeout_s = 30
+
+[backends.qwen]
+kind = "ollama"
+model = "qwen2.5:7b"
+context_tokens = 16384
+max_output_tokens = 512
+# Above 0 the choices are sampled (seeded per actor and turn, so a game can be
+# repeated); 0 always gives the same choice for the same observation.
+temperature = 0.7
+
+# The nation's goal and the game's rules in the prompt, with a compact
+# observation (ml_brain/policies/guided.py).
+[agents.nation_guided]
+kind = "guided_model"
+role = "nation"
+backend = "qwen"
+
+# The plain prompt: the whole observation and the reply schema only.
+[agents.nation_llm]
+kind = "model"
+role = "nation"
+backend = "qwen"
+
+[agents.settlement_llm]
+kind = "model"
+role = "settlement"
+backend = "qwen"
+
+[agents.settlement_ref]
+kind = "reference_settlement"
+
+[assignment.defaults]
+nation = "nation_guided"
+settlement = "settlement_ref"

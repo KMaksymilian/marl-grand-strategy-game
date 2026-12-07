@@ -118,8 +118,12 @@ impl GameScreen {
         let mut keyboard_on_panels = false;
         egui_macroquad::ui(|ctx| {
             panels::top_bar(ctx, &mut self.settings, &status, &mut actions);
-            panels::event_log(ctx, &self.snapshot);
-            panels::details(ctx, &self.snapshot, &self.map, self.selected, &mut actions);
+            if self.settings.show_events {
+                panels::event_log(ctx, &self.snapshot);
+            }
+            if self.settings.show_details {
+                panels::details(ctx, &self.snapshot, &self.map, self.selected, &mut actions);
+            }
             panels::legend(ctx, &self.settings, &self.deposit_legend);
             pointer_on_panels = ctx.wants_pointer_input() || ctx.is_pointer_over_area();
             keyboard_on_panels = ctx.wants_keyboard_input();
@@ -162,6 +166,12 @@ impl GameScreen {
             }
             if is_key_pressed(KeyCode::Space) {
                 actions.push(UiAction::NextTurn);
+            }
+            if is_key_pressed(KeyCode::I) {
+                self.settings.show_details = !self.settings.show_details;
+            }
+            if is_key_pressed(KeyCode::L) {
+                self.settings.show_events = !self.settings.show_events;
             }
             if is_key_pressed(KeyCode::O) {
                 self.settings.deposits = !self.settings.deposits;

@@ -115,16 +115,18 @@ pub fn province_colours(
                     Some((settlement.province, metric_value(settlement, metric)?))
                 })
                 .collect();
-            let (low, high) = values
-                .iter()
-                .fold((f64::MAX, f64::MIN), |(low, high), &(_, value)| {
-                    (low.min(value), high.max(value))
-                });
+            let (low, high) = metric.fixed_scale().unwrap_or_else(|| {
+                values
+                    .iter()
+                    .fold((f64::MAX, f64::MIN), |(low, high), &(_, value)| {
+                        (low.min(value), high.max(value))
+                    })
+            });
             values
                 .into_iter()
                 .map(|(province, value)| {
                     let share = if high > low {
-                        (value - low) / (high - low)
+                        ((value - low) / (high - low)).clamp(0.0, 1.0)
                     } else {
                         1.0
                     };
@@ -289,6 +291,20 @@ mod tests {
         );
         assert_eq!(colours[&1], heat_colour(0.0));
         assert_eq!(colours[&2], heat_colour(0.5));
+        assert_eq!(colours[&4], heat_colour(1.0));
+        // Bounded statistics keep a fixed scale: needs met from 0 to 100%.
+        let mut bounded = snapshot();
+        for (settlement, share) in bounded.settlements.values_mut().zip([0.0, 0.25, 0.5, 1.0]) {
+            settlement.satisfaction = Some(share);
+        }
+        let colours = province_colours(
+            &bounded,
+            MapMode::Economy,
+            None,
+            EconomyMetric::Satisfaction,
+        );
+        assert_eq!(colours[&1], heat_colour(0.0));
+        assert_eq!(colours[&2], heat_colour(0.25));
         assert_eq!(colours[&4], heat_colour(1.0));
         // Settlements without a value (no happiness rules) are left clear.
         assert!(

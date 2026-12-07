@@ -1,3 +1,4 @@
+use adapters::session::agents::{Agents, PythonAgents};
 use adapters::session::demo;
 use adapters::session::runner::NationScript;
 use adapters::view::map::deposit_palette::DepositPalette;
@@ -23,16 +24,22 @@ use std::sync::Arc;
 /// Nations on the generated map: its settlements are split among them.
 const NATIONS: usize = 16;
 
-const USAGE: &str = "use [--scenario FILE.toml | --demo]";
+const USAGE: &str = "use [--scenario FILE.toml | --demo] [--agents CONFIG.toml] [--python EXE]";
 
 /// The command line:
 /// - `--scenario FILE.toml`: play a scenario instead of a generated map;
 /// - `--demo`: the small scripted world for trying the view
 ///   (`scenarios/viewer-demo.toml`), whose nations ally, trade and fight;
+/// - `--agents CONFIG.toml`: the ML Brains agents of this configuration decide
+///   for nations and settlements (`python -m ml_brain.viewer_server`, e.g.
+///   `scenarios/experiments/viewer-llm.toml`); `--python EXE` chooses the
+///   interpreter. Without agents nobody decides (but the demo's script).
 #[derive(Debug, Default, PartialEq)]
 struct Arguments {
     scenario: Option<PathBuf>,
     demo: bool,
+    agents: Option<PathBuf>,
+    python: Option<String>,
 }
 
 impl Arguments {
@@ -48,6 +55,8 @@ impl Arguments {
             match argument.as_str() {
                 "--scenario" => parsed.scenario = Some(value()?.into()),
                 "--demo" => parsed.demo = true,
+                "--agents" => parsed.agents = Some(value()?.into()),
+                "--python" => parsed.python = Some(value()?),
                 other => return Err(format!("unknown argument {other}; {USAGE}")),
             }
         }
@@ -55,6 +64,15 @@ impl Arguments {
             return Err(format!("--demo and --scenario exclude each other; {USAGE}"));
         }
         Ok(parsed)
+    }
+
+    fn agents(&self) -> Option<Box<dyn Agents>> {
+        let config = self.agents.as_deref()?;
+        let python = self.python.as_deref().unwrap_or("python");
+        let agents = PythonAgents::spawn(python, config, Path::new("."))
+            .unwrap_or_else(|error| panic!("cannot start {python} for the agents: {error}"));
+        info!("Agents: {}", config.display());
+        Some(Box::new(agents))
     }
 }
 
@@ -178,7 +196,7 @@ async fn main() {
     } else {
         (generated_simulation(), None)
     };
-    let mut game_screen = GameScreen::new(simulation, None, script, &deposit_palette);
+    let mut game_screen = GameScreen::new(simulation, arguments.agents(), script, &deposit_palette);
 
     loop {
         clear_background(LIGHTGRAY);
@@ -314,17 +332,19 @@ mod tests {
     fn the_command_line_chooses_the_world() {
         assert_eq!(arguments(""), Ok(Arguments::default()));
         assert_eq!(
-            arguments("--scenario scenarios/a.toml"),
+            arguments("--scenario scenarios/a.toml --agents llm.toml --python py"),
             Ok(Arguments {
                 scenario: Some("scenarios/a.toml".into()),
                 demo: false,
+                agents: Some("llm.toml".into()),
+                python: Some("py".to_owned()),
             })
         );
         assert!(arguments("--demo").unwrap().demo);
         assert!(arguments("--demo --scenario a.toml").is_err());
         assert!(arguments("--scenario").is_err());
         assert!(arguments("--fast").is_err());
-        assert!(arguments("--agents idle").is_err());
+        assert!(arguments("--agents").is_err());
     }
 
     #[test]

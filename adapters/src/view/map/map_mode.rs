@@ -98,6 +98,30 @@ impl EconomyMetric {
             EconomyMetric::Gold => "Gold",
         }
     }
+
+    /// The fixed scale of a bounded statistic, from red to green; None: the
+    /// scale runs from the lowest to the highest settlement.
+    pub fn fixed_scale(self) -> Option<(f64, f64)> {
+        match self {
+            EconomyMetric::Happiness => Some((0.0, 100.0)),
+            EconomyMetric::Satisfaction => Some((0.0, 1.0)),
+            EconomyMetric::Population | EconomyMetric::Gold => None,
+        }
+    }
+
+    /// The legend's labels for red, yellow and green.
+    pub fn scale_labels(self) -> [&'static str; 3] {
+        match self {
+            EconomyMetric::Happiness => ["0", "50", "100"],
+            EconomyMetric::Satisfaction => ["0%", "50%", "100%"],
+            EconomyMetric::Population | EconomyMetric::Gold => ["lowest", "middle", "highest"],
+        }
+    }
+
+    /// Known only from the report of a turn, so not at the start.
+    pub fn needs_a_turn(self) -> bool {
+        self == EconomyMetric::Satisfaction
+    }
 }
 
 #[cfg(test)]

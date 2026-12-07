@@ -17,6 +17,9 @@ pub struct ViewSettings {
     /// Turns follow one another without the button.
     pub auto_play: bool,
     pub turns_per_second: f32,
+    /// The details panel on the right and the event log at the bottom.
+    pub show_details: bool,
+    pub show_events: bool,
 }
 
 impl Default for ViewSettings {
@@ -28,6 +31,8 @@ impl Default for ViewSettings {
             deposits: false,
             auto_play: false,
             turns_per_second: 2.0,
+            show_details: true,
+            show_events: true,
         }
     }
 }
@@ -134,6 +139,9 @@ pub fn top_bar(
             ui.checkbox(&mut settings.layers.caravans, "Caravans");
             ui.checkbox(&mut settings.layers.battles, "Battles");
             ui.checkbox(&mut settings.deposits, "Deposits [O]");
+            ui.separator();
+            ui.checkbox(&mut settings.show_details, "Details [I]");
+            ui.checkbox(&mut settings.show_events, "Events [L]");
         });
         if let Some(error) = status.error {
             ui.horizontal_wrapped(|ui| {
@@ -146,7 +154,7 @@ pub fn top_bar(
     });
 }
 
-/// The key of the current map mode, bottom left over the map.
+/// The key of the current map mode, top left over the map.
 pub fn legend(ctx: &egui::Context, settings: &ViewSettings, deposits: &[(String, Rgba)]) {
     let entries: Vec<(Rgba, &str)> = match settings.mode {
         MapMode::Diplomacy => vec![
@@ -158,23 +166,31 @@ pub fn legend(ctx: &egui::Context, settings: &ViewSettings, deposits: &[(String,
             (province_layer::TRUCE, "truce"),
             (province_layer::NEUTRAL, "neutral"),
         ],
-        MapMode::Economy => vec![
-            (province_layer::heat_colour(0.0), "lowest"),
-            (province_layer::heat_colour(0.5), "middle"),
-            (province_layer::heat_colour(1.0), "highest"),
-        ],
+        MapMode::Economy => {
+            let [low, middle, high] = settings.metric.scale_labels();
+            vec![
+                (province_layer::heat_colour(0.0), low),
+                (province_layer::heat_colour(0.5), middle),
+                (province_layer::heat_colour(1.0), high),
+            ]
+        }
         _ => Vec::new(),
     };
     if entries.is_empty() && !settings.deposits && !settings.layers.buildings {
         return;
     }
     egui::Window::new("Legend")
-        .anchor(egui::Align2::LEFT_BOTTOM, [8.0, -8.0])
+        // Top left of the map, just under the bar of map modes: an anchor
+        // would count from the window's corner, over the bar.
+        .fixed_pos(ctx.available_rect().min + egui::vec2(8.0, 8.0))
         .resizable(false)
         .collapsible(true)
         .show(ctx, |ui| {
             if settings.mode == MapMode::Diplomacy {
                 ui.label("Relations of the selected province's nation");
+            }
+            if settings.mode == MapMode::Economy && settings.metric.needs_a_turn() {
+                ui.label("Known after the first turn");
             }
             for (rgba, label) in entries {
                 ui.label(RichText::new(format!("■ {label}")).color(colour(rgba)));
@@ -215,15 +231,16 @@ fn settlement_section(ui: &mut egui::Ui, settlement: &SettlementView) {
             row("Population", settlement.population.to_string());
             row(
                 "Happiness",
-                settlement
-                    .happiness
-                    .map_or("—".to_owned(), |happiness| format!("{happiness:.1}")),
+                settlement.happiness.map_or("—".to_owned(), |happiness| {
+                    format!("{happiness:.0} / 100")
+                }),
             );
             row(
                 "Needs met",
                 settlement
                     .satisfaction
-                    .map_or("—".to_owned(), |share| format!("{share:.0}%")),
+                    // A share from 0 to 1, known after the first turn.
+                    .map_or("—".to_owned(), |share| format!("{:.0}%", share * 100.0)),
             );
             if !settlement.missing_needs.is_empty() {
                 row("Missing", settlement.missing_needs.join(", "));
@@ -380,11 +397,13 @@ pub fn details(
     selected: Option<usize>,
     actions: &mut Vec<UiAction>,
 ) {
+    // A bounded width; long lines scroll instead of widening the panel.
     egui::SidePanel::right("details")
         .resizable(true)
-        .default_width(330.0)
+        .default_width(320.0)
+        .width_range(160.0..=560.0)
         .show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::ScrollArea::both().show(ui, |ui| {
                 let Some(province) = selected else {
                     ui.label("Click a province to see it.");
                     ui.separator();
@@ -498,13 +517,22 @@ fn nation_list(ui: &mut egui::Ui, snapshot: &WorldSnapshot, actions: &mut Vec<Ui
 }
 
 pub fn event_log(ctx: &egui::Context, snapshot: &WorldSnapshot) {
+    // A bounded height however many events there are; the rest scrolls.
     egui::TopBottomPanel::bottom("events")
         .resizable(true)
         .default_height(110.0)
+        .height_range(28.0..=360.0)
         .show(ctx, |ui| {
-            ui.strong(format!("Events of turn {}", snapshot.turn));
-            egui::ScrollArea::vertical()
+            ui.strong(format!(
+                "Events of turn {} ({})",
+                snapshot.turn,
+                snapshot.events.len()
+            ));
+            // No minimum height of its own (64 points by default), so the
+            // panel can be dragged down to its title.
+            egui::ScrollArea::both()
                 .auto_shrink([false, false])
+                .min_scrolled_height(0.0)
                 .show(ui, |ui| {
                     if snapshot.events.is_empty() {
                         ui.label("Nothing happened.");

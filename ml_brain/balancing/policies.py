@@ -218,7 +218,8 @@ class SettlementHeuristic:
                     for material, quantity in recipe["inputs"].items():
                         daily[material] += ceil(quantity * share)
                     conversion[m] += amount
-        last_inputs = (observation["last_turn"] or {}).get("production_consumed", {})
+        previous = observation["last_turn"] or {}
+        last_inputs = previous.get("production_consumed", {})
         for material, quantity in last_inputs.items():
             daily[material] = max(daily[material], needs.get(material, 0) + quantity)
         for building, recipe in plan:
@@ -239,9 +240,11 @@ class SettlementHeuristic:
                 daily.get(material, 0) + (goal - stock.get(material, 0)) / 2,
             )
         inputs = {material: max(0, amount - needs.get(material, 0)) for material, amount in stock.items()}
+        local_inputs = _usable_local_inputs(observation)
         for project in observation["projects"]:
             for material, quantity in project["remaining_resources"].items():
                 inputs[material] = max(0, inputs.get(material, 0) - quantity)
+                local_inputs[material] = max(0, local_inputs.get(material, 0) - quantity)
 
         spare = observation["workforce"]["available"]
         targets = []
@@ -256,12 +259,19 @@ class SettlementHeuristic:
             if capacity and yield_factor > 0:
                 benefit = max((wanted.get(m, 0) / q for m, q in recipe["outputs"].items() if q > 0), default=0)
                 workers = min(capacity, spare, ceil(benefit * capacity / yield_factor))
+                serves_households = any(m in needs for m in recipe["outputs"])
                 for material, quantity in recipe["inputs"].items():
                     if quantity > 0:
-                        workers = min(workers, inputs.get(material, 0) * capacity // quantity)
+                        available = inputs.get(material, 0)
+                        if serves_households:
+                            # The domain splits scarce stock between household and recipe requests.
+                            available = max(available, local_inputs.get(material, 0))
+                        workers = min(workers, available * capacity // quantity)
                 for material, quantity in recipe["inputs"].items():
                     allocated = ceil(quantity * workers / capacity)
-                    inputs[material] = inputs.get(material, 0) - allocated
+                    inputs[material] = max(0, inputs.get(material, 0) - allocated)
+                    if material in local_inputs:
+                        local_inputs[material] = max(0, local_inputs[material] - allocated)
                     reserve[material] = reserve.get(material, 0) + allocated
                 for material, units in recipe["outputs"].items():
                     wanted[material] = wanted.get(material, 0) - units * yield_factor * workers / capacity
@@ -291,6 +301,7 @@ class SettlementHeuristic:
         stock = observation["inventory"]["stored"]
         needs = observation["needs_per_turn"]
         workforce = observation["workforce"]
+        local_inputs = _usable_local_inputs(observation)
         tiles = {_position(tile): tile for tile in observation["territory"]}
         potential: Counter[str] = Counter()
         primary: Counter[str] = Counter()
@@ -310,12 +321,16 @@ class SettlementHeuristic:
             capital = next(
                 (b["position"] for b in observation["buildings"] if b["building_type"] == "capital"), None,
             )
-        locations = _location_estimates(
-            (capital["x"], capital["y"]),
-            tuple((x, y, tile["elevation"]) for (x, y), tile in tiles.items() if tile["elevation"] != "ocean"),
-            self.rules.productivity_costs,
-            frozenset(_position(b) for b in observation["buildings"] if b["location_productivity"] == 0),
-        ) if capital is not None else None
+        locations = productive_locations = None
+        if capital is not None:
+            origin = capital["x"], capital["y"]
+            land = tuple((x, y, tile["elevation"]) for (x, y), tile in tiles.items() if tile["elevation"] != "ocean")
+            observed = {_position(b): b["location_productivity"] for b in observation["buildings"]}
+            blocked = frozenset(site for site, factor in observed.items() if factor == 0)
+            locations = _location_estimates(origin, land, self.rules.productivity_costs, blocked)
+            productive_locations = _productive_locations(
+                origin, land, self.rules.productivity_costs, locations, observed, blocked,
+            )
         bootstrapping = not any(potential.values())
         candidates: list[Investment] = []
         for identifier, blueprint in sorted(blueprints.items()):
@@ -334,7 +349,7 @@ class SettlementHeuristic:
             base_cost = blueprint["construction_resources"]
             if sum(needed + reserve.get(m, 0) for m, needed in base_cost.items()) > observation["inventory"]["capacity"]:
                 continue
-            site = _best_site(sites, blueprint, deposits, locations)
+            site = _best_site(sites, blueprint, deposits, productive_locations if blueprint["recipes"] else locations)
             if site is None:
                 continue
             tile, efficiency = site
@@ -346,8 +361,19 @@ class SettlementHeuristic:
                 free = workforce["available"] - workforce["requested"]
                 for recipe in blueprint["recipes"]:
                     inputs = recipe["inputs"]
-                    if any(stock.get(m, 0) < needed + needs.get(m, 0) and potential[m] < needed
-                           for m, needed in inputs.items()):
+                    missing = (
+                        (m, needed) for m, needed in inputs.items()
+                        if stock.get(m, 0) < needed + needs.get(m, 0) and potential[m] < needed
+                    )
+                    serves_households = any(m in needs for m in recipe["outputs"])
+                    # Estimate a partial input share only when local production
+                    # can supply a good that the recipe shares with households.
+                    input_share = min((
+                        min(1.0, local_inputs.get(m, 0) / (needed + needs[m]))
+                        if serves_households and m in needs else 0.0
+                        for m, needed in missing
+                    ), default=1.0)
+                    if input_share <= 0:
                         continue
                     utility = 0.0
                     household = 0.0
@@ -361,7 +387,7 @@ class SettlementHeuristic:
                         if bootstrapping and not inputs and needs.get(material, 0) > 0:
                             output = units * efficiency * min(capacity, free) / capacity
                             household += min(1, output / needs[material])
-                    score = max(score, utility * efficiency * min(capacity, free) / capacity)
+                    score = max(score, utility * efficiency * input_share * min(capacity, free) / capacity)
                     starter = max(starter, household)
             existing = observation["passive_building_effects"]
             for modifier in blueprint.get("stat_modifiers", ()):
@@ -394,6 +420,17 @@ class SettlementHeuristic:
                    key=lambda item: (item.bootstraps, item.score), default=None)
 
 
+def _usable_local_inputs(observation: SettlementObservation) -> dict[str, int]:
+    previous = observation["last_turn"] or {}
+    tax = previous.get("production_tax", {})
+    stock = observation["inventory"]["stored"]
+    return {
+        material: min(stock.get(material, 0), max(0, quantity - tax.get(material, 0)))
+        for material, quantity in previous.get("produced", {}).items()
+        if material in observation["needs_per_turn"]
+    }
+
+
 def _best_site(
     sites: list[JsonObject], blueprint: JsonObject, deposits: set[str | None],
     locations: Mapping[tuple[int, int], tuple[float, int]] | None,
@@ -424,6 +461,43 @@ def _best_site(
 
 def _position(item: JsonObject) -> tuple[int, int]:
     return item["position"]["x"], item["position"]["y"]
+
+
+def _productive_locations(
+    capital: tuple[int, int],
+    land: tuple[tuple[int, int, str], ...],
+    thresholds: tuple[int, int],
+    estimates: Mapping[tuple[int, int], tuple[float, int]],
+    observed: Mapping[tuple[int, int], float],
+    blocked: frozenset[tuple[int, int]],
+) -> Mapping[tuple[int, int], tuple[float, int]]:
+    if not blocked or capital not in estimates:
+        return estimates
+    untested = _location_estimates(capital, land, thresholds, frozenset())
+    failed = blocked.intersection(untested)
+    if not failed:
+        return estimates
+
+    # A failed prediction invalidates long extrapolations on this terrain.
+    # Explore one step from a measured productive site, on its side of failed sites.
+    anchors = {site: factor for site, factor in observed.items() if factor > 0}
+    anchors[capital] = 1
+    supported = {}
+    for site, (estimate, cost) in estimates.items():
+        distance, neg_factor = min(
+            (_flat_distance(site, anchor), -factor) for anchor, factor in anchors.items()
+        )
+        if distance <= 14:
+            nearest_failure = min(_flat_distance(site, miss) for miss in failed)
+            if distance < nearest_failure:
+                confidence = nearest_failure / (nearest_failure + distance)
+                supported[site] = min(estimate, -neg_factor) * confidence, cost
+    return supported
+
+
+def _flat_distance(first: tuple[int, int], second: tuple[int, int]) -> int:
+    dx, dy = abs(first[0] - second[0]), abs(first[1] - second[1])
+    return 10 * max(dx, dy) + 4 * min(dx, dy)
 
 
 @lru_cache(maxsize=256)

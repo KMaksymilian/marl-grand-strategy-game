@@ -9,7 +9,8 @@ Zobacz [wyniki eksperymentów](results.md) i
 [wersjonowaną konfigurację kandydującą](configuration.json).
 Odtworzenie awarii startu i pomiary poprawionej polityki opisują
 [diagnoza mapy generowanej](bootstrap-diagnosis.md) oraz
-[porównanie polityk](bootstrap-results.md).
+[porównanie polityk](bootstrap-results.md). Kolejna iteracja obejmuje
+[koszt późniejszych inwestycji i próbę łańcucha chleba](investment-results.md).
 
 Rejestr dla aktualnego zestawu reguł obejmuje 780 pól z 10 plików,
 w tym 388 z dopuszczonym zakresem strojenia.

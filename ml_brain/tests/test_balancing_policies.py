@@ -76,6 +76,30 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
             for building in observation["buildings"]:
                 self.assertGreater(building["location_productivity"], 0)
 
+    def test_expansion_after_bad_commute_can_support_a_bakery(self):
+        records = self.run_profiles("generated", "trade", "balanced", turns=80, seed=1504)
+        settlements = records[-1].result.state.settlement_observations
+        failures = [
+            building
+            for building in settlements[1]["buildings"]
+            if building["location_productivity"] == 0
+        ]
+        self.assertGreater(len(failures), 0)
+        self.assertLessEqual(len(failures), 3)
+        self.assertTrue(all(building["current_workers"] == 0 for building in failures))
+        self.assertGreaterEqual(
+            sum(building["building_type"] == "plantation" and building["current_workers"] > 0
+                for building in settlements[1]["buildings"]),
+            2,
+        )
+        reports = [record.result.state.settlement_observations[0]["last_turn"] for record in records[-30:]]
+        self.assertGreaterEqual(sum(report["produced"].get("Grain", 0) > 0 for report in reports), 20)
+        bread_turns = [report["produced"].get("Bread", 0) > 0 for report in reports]
+        self.assertGreaterEqual(sum(bread_turns), 20)
+        self.assertTrue(all(first or second for first, second in zip(bread_turns, bread_turns[1:])))
+        self.assertTrue(all(report["production_consumed"].get("Grain", 0) > 0
+                            for report, bread in zip(reports, bread_turns, strict=True) if bread))
+
     def test_essential_stock_budget_beats_controls_in_shortage(self):
         def needs(records):
             return mean(

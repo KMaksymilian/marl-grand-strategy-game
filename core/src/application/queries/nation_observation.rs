@@ -1,6 +1,6 @@
 //! What one nation agent may see: its own treasury, stock, policy and a summary
-//! of each own settlement. Other nations appear only by ID; settlement agents
-//! see the owner of each trade partner.
+//! of each own settlement. Foreign settlements expose their public locations
+//! and owners, as they do to settlement agents choosing trade partners.
 use super::observation::ResourceAmounts;
 use super::troop_observation::TroopObservation;
 use crate::ids::{ArmyId, NationId, SettlementId};
@@ -35,6 +35,9 @@ pub struct NationObservation {
     pub settlements: Vec<OwnedSettlementObservation>,
     /// Other nations still in the game, ascending ID.
     pub other_nations: Vec<NationId>,
+    /// Public positions and owners of foreign settlements, ascending ID.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foreign_settlements: Vec<ForeignSettlementObservation>,
     /// Decree slots, states, upkeep and effects (§7).
     pub decrees: DecreesObservation,
     /// Relations, own proposals and the public reputation of all nations (§8).
@@ -47,6 +50,14 @@ pub struct NationObservation {
     pub troops: Vec<TroopObservation>,
     /// The nation's report of the latest completed turn; None before the first.
     pub last_turn: Option<NationTurnReport>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForeignSettlementObservation {
+    pub settlement_id: SettlementId,
+    pub province_id: usize,
+    pub nation_id: NationId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,0 +1,72 @@
+# A richer state and a leaner neighbour can both recruit one base levy at reset.
+# There is room for extra industry, trade and rebuilding. Active policies
+# determine whether diplomacy or war occurs.
+seed = 2026
+turn_limit = 500
+rules_directory = "../.."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 0, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+    [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+]
+elevation = 0.5
+moisture = 0.55
+
+[[settlements]]
+province = 0
+capital = { x = 2, y = 2 }
+gold = 24000
+nation_starting_gold = 16000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 2, y = 1 }, workers = 25 },
+    { id = 2, blueprint = "logging_camp", position = { x = 2, y = 3 }, workers = 20 },
+    { id = 3, blueprint = "plantation", position = { x = 1, y = 2 }, workers = 25 },
+    { id = 4, blueprint = "plantation", position = { x = 3, y = 2 }, workers = 25 },
+    { id = 5, blueprint = "plantation", position = { x = 2, y = 0 }, workers = 25 },
+    { id = 6, blueprint = "plantation", position = { x = 1, y = 1 }, workers = 25 },
+    { id = 7, blueprint = "plantation", position = { x = 3, y = 1 }, workers = 25 },
+    { id = 8, blueprint = "plantation", position = { x = 1, y = 3 }, workers = 25 },
+    { id = 9, blueprint = "plantation", position = { x = 3, y = 3 }, workers = 25 },
+    { id = 10, blueprint = "plantation", position = { x = 2, y = 4 }, workers = 25 },
+    { id = 11, blueprint = "bakery", position = { x = 1, y = 0 }, workers = 25 },
+    { id = 12, blueprint = "bakery", position = { x = 3, y = 0 }, workers = 25 },
+    { id = 13, blueprint = "bakery", position = { x = 1, y = 4 }, workers = 25 },
+    { id = 14, blueprint = "brewery", position = { x = 3, y = 4 }, workers = 18 },
+]
+
+[settlements.start]
+population = 550
+warehouse_capacity_display_units = 2900
+materials_display_units = { wood = 350, grain = 850, bread = 240, beer = 75, fish = 240, meat = 110, tools = 100, dates = 100, furniture = 100, stone = 180, planks = 200, stone_bricks = 100 }
+
+[[settlements]]
+province = 1
+capital = { x = 7, y = 4 }
+gold = 14000
+nation_starting_gold = 8500
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 7, y = 3 }, workers = 25 },
+    { id = 2, blueprint = "logging_camp", position = { x = 7, y = 5 }, workers = 15 },
+    { id = 3, blueprint = "plantation", position = { x = 6, y = 4 }, workers = 25 },
+    { id = 4, blueprint = "plantation", position = { x = 8, y = 4 }, workers = 25 },
+    { id = 5, blueprint = "plantation", position = { x = 7, y = 2 }, workers = 25 },
+    { id = 6, blueprint = "plantation", position = { x = 6, y = 3 }, workers = 25 },
+    { id = 7, blueprint = "plantation", position = { x = 8, y = 3 }, workers = 25 },
+    { id = 8, blueprint = "plantation", position = { x = 6, y = 5 }, workers = 25 },
+    { id = 9, blueprint = "plantation", position = { x = 8, y = 5 }, workers = 25 },
+    { id = 10, blueprint = "bakery", position = { x = 9, y = 3 }, workers = 25 },
+    { id = 11, blueprint = "bakery", position = { x = 9, y = 4 }, workers = 25 },
+    { id = 12, blueprint = "bakery", position = { x = 9, y = 5 }, workers = 15 },
+    { id = 13, blueprint = "brewery", position = { x = 5, y = 4 }, workers = 12 },
+]
+
+[settlements.start]
+population = 510
+warehouse_capacity_display_units = 2400
+materials_display_units = { wood = 240, grain = 500, bread = 160, beer = 38, fish = 100, meat = 60, tools = 50, dates = 50, furniture = 30, stone = 120, planks = 80, stone_bricks = 70 }

@@ -1,0 +1,51 @@
+# Adjacent forest provinces with two bread-and-grain economies.
+# Each can invest or trade, with beer production concentrated in the west.
+seed = 2026
+turn_limit = 500
+rules_directory = "../.."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+]
+elevation = 0.5
+moisture = 0.55
+
+[[settlements]]
+province = 0
+capital = { x = 2, y = 1 }
+gold = 12000
+nation_starting_gold = 3000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 2, y = 0 }, workers = 15 },
+    { id = 2, blueprint = "plantation", position = { x = 1, y = 1 }, workers = 25 },
+    { id = 3, blueprint = "plantation", position = { x = 3, y = 1 }, workers = 25 },
+    { id = 4, blueprint = "bakery", position = { x = 2, y = 2 }, workers = 15 },
+    { id = 5, blueprint = "brewery", position = { x = 3, y = 2 }, workers = 8 },
+]
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 220, grain = 160, bread = 70, beer = 25, stone = 150, planks = 150, stone_bricks = 100 }
+
+[[settlements]]
+province = 1
+capital = { x = 7, y = 2 }
+gold = 12000
+nation_starting_gold = 3000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 7, y = 1 }, workers = 15 },
+    { id = 2, blueprint = "plantation", position = { x = 6, y = 2 }, workers = 25 },
+    { id = 3, blueprint = "plantation", position = { x = 8, y = 2 }, workers = 25 },
+    { id = 4, blueprint = "bakery", position = { x = 7, y = 3 }, workers = 20 },
+]
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 220, grain = 160, bread = 70, beer = 12, stone = 150, planks = 150, stone_bricks = 100 }

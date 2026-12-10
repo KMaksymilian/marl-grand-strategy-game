@@ -1,0 +1,86 @@
+"""Verify strategy controls and competence through real dual-role turns."""
+
+import os
+from pathlib import Path
+from statistics import mean
+import unittest
+
+from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
+from ml_brain.balancing.policies import PROFILES, make_agents
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCENARIOS = ROOT / "scenarios" / "game-balancing"
+
+
+class BalancingProfileTest(unittest.TestCase):
+    def test_role_registries_and_configurable_budgets(self):
+        nations, settlements = make_agents(overrides={"defense": {"reserve_turns": 7, "tax_rate": 0.03}})
+        self.assertEqual(tuple(nations), PROFILES)
+        self.assertEqual(tuple(settlements), PROFILES)
+        self.assertEqual(nations["defense"].profile.tax_rate, 0.03)
+        self.assertEqual(settlements["defense"].profile.reserve_turns, 7)
+        with self.assertRaises(ValueError):
+            make_agents(overrides={"balanced": {"reserve_turns": 0}})
+
+
+class BalancingStrategyIntegrationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        configured = os.environ.get("SIMULATION_BRIDGE")
+        if configured:
+            cls.bridge = Path(configured).resolve(strict=True)
+        else:
+            executable = "simulation_bridge.exe" if os.name == "nt" else "simulation_bridge"
+            target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+            cls.bridge = target / "debug" / executable
+            if not cls.bridge.is_file():
+                raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
+        cls.nations, cls.settlements = make_agents()
+
+    def run_profiles(self, scenario, first, second, *, turns=30):
+        assignments = AssignmentPolicy(nation={0: first, 1: second}, settlement={0: first, 1: second})
+        with DualRoleEnvironment(self.bridge, SCENARIOS / f"{scenario}.toml") as environment:
+            runner = EpisodeOrchestrator(
+                environment, assignments, nation_agents=self.nations, settlement_agents=self.settlements,
+            )
+            opening = environment.reset(2026)
+            for nation in opening.nation_observations.values():
+                for foreign in nation["foreign_settlements"]:
+                    self.assertNotEqual(foreign["nation_id"], nation["nation_id"])
+                    self.assertEqual(set(foreign), {"nation_id", "province_id", "settlement_id"})
+            records = []
+            for _ in range(turns):
+                turn = runner.run_turn(opening)
+                self.assertIsNotNone(turn.result, turn.failure)
+                self.assertFalse(any(choice.status not in {"submitted", "abstain"} for choice in turn.intent.choices))
+                opening = turn.result.state
+                records.append(turn)
+        return records
+
+    def test_essential_stock_budget_beats_controls_in_shortage(self):
+        def needs(records):
+            return mean(
+                settlement["last_turn"]["satisfaction_percent"]
+                for record in records for settlement in record.result.state.settlement_observations.values()
+            )
+
+        active = self.run_profiles("shortage", "economy", "trade")
+        passive = self.run_profiles("shortage", "passive", "passive")
+        random = self.run_profiles("shortage", "random", "random")
+        repeated = self.run_profiles("shortage", "random", "random")
+        self.assertGreater(needs(active), needs(passive))
+        self.assertGreater(needs(active), needs(random))
+        self.assertEqual([r.intent.request_bytes for r in random], [r.intent.request_bytes for r in repeated])
+
+    def test_military_recruits_and_reaches_the_opposing_province(self):
+        for profiles in (("military", "defense"), ("defense", "military")):
+            with self.subTest(profiles=profiles):
+                records = self.run_profiles("asymmetric", *profiles)
+                operations = {
+                    action["kind"]
+                    for record in records for decision in record.result.nation_decisions for action in decision.results
+                    if action["outcome"]["status"] == "applied"
+                }
+                self.assertTrue({"recruit_units", "declare_war", "move_army"} <= operations)
+                self.assertTrue(any(record.result.lifecycle["owner_changes"] for record in records))

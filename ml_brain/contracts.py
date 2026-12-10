@@ -20,6 +20,12 @@ class OwnedSettlementObservation(TypedDict):
     free_capacity: int
 
 
+class ForeignSettlementObservation(TypedDict):
+    settlement_id: int
+    province_id: int
+    nation_id: int
+
+
 class NationObservation(TypedDict):
     turn: int
     nation_id: int
@@ -33,6 +39,7 @@ class NationObservation(TypedDict):
     stock_capacity: int
     settlements: list[OwnedSettlementObservation]
     other_nations: list[int]
+    foreign_settlements: NotRequired[list[ForeignSettlementObservation]]
     decrees: JsonObject
     diplomacy: JsonObject
     military: JsonObject

@@ -8,7 +8,7 @@ use crate::ids::{BuildingId, SettlementId};
 use crate::military::UnitCatalog;
 use crate::nation::{decree_catalog::DecreeCatalog, diplomacy::DiplomacyRules};
 use crate::settlement::{
-    NeedRegistry,
+    NeedRegistry, Settlement,
     happiness::HappinessRules,
     start::{RawStart, SettlementStart},
 };
@@ -81,7 +81,7 @@ enum MapConfig {
 #[serde(deny_unknown_fields)]
 struct SettlementConfig {
     province: usize,
-    capital: Position,
+    capital: Option<Position>,
     #[serde(default)]
     gold: u32,
     nation_starting_gold: Option<u32>,
@@ -175,6 +175,7 @@ impl ScenarioConfig {
         })?;
         let economy = config.economy;
 
+        let authored_map = matches!(self.map, MapConfig::Authored { .. });
         let mut world = self.map.build(self.seed, Arc::clone(&resources))?;
         world.set_building_catalog(buildings);
         world.set_base_trade_limits(economy.trade_limits);
@@ -198,6 +199,11 @@ impl ScenarioConfig {
         let mut finder = PathFinder::new(width, height);
         for (index, settlement) in self.settlements.into_iter().enumerate() {
             let number = index + 1;
+            if authored_map && settlement.capital.is_none() {
+                return Err(ScenarioError(format!(
+                    "settlement {number}: authored maps require a capital position"
+                )));
+            }
             let owner = match settlement.join_nation_of_settlement {
                 Some(_) if settlement.nation_starting_gold.is_some() => {
                     return Err(ScenarioError(format!(
@@ -215,13 +221,12 @@ impl ScenarioConfig {
                 SettlementStart::from_config(settlement.start, &resources, Arc::clone(&needs))
                     .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
             let id = world
-                .found_settlement_with_owner(
-                    settlement.province,
-                    Some(settlement.capital),
-                    &start,
-                    owner,
-                )
+                .found_settlement_with_owner(settlement.province, settlement.capital, &start, owner)
                 .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
+            let capital = world
+                .settlement(id)
+                .and_then(Settlement::capital)
+                .expect("settlement registration assigns a capital");
             if let Some(gold) = settlement.nation_starting_gold {
                 let nation = world
                     .settlement_owner(id)
@@ -236,7 +241,7 @@ impl ScenarioConfig {
             world
                 .configure_building_productivity(
                     id,
-                    settlement.capital,
+                    capital,
                     economy.building_productivity,
                     &mut finder,
                 )
@@ -401,6 +406,11 @@ mod tests {
             ("[0, 0, 0, 1, 1, 1]]", "[0, 0]]", "rectangular"),
             ("x = 5, y = 0", "x = 6, y = 0", "settlement 2"),
             (
+                "capital = { x = 5, y = 0 }",
+                "",
+                "settlement 2: authored maps require a capital position",
+            ),
+            (
                 "wood = 100, grain",
                 "unknown = 100, grain",
                 "unknown starting material",
@@ -455,6 +465,20 @@ mod tests {
                 .opening_decisions
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn generated_scenarios_choose_capitals_within_the_requested_provinces() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../scenarios/game-balancing/generated.toml");
+        for seed in [401, 509] {
+            let scenario = Scenario::load_with_seed(&path, Some(seed)).unwrap();
+            let world = scenario.simulation.world();
+            for (id, province) in [(SettlementId(0), 1), (SettlementId(1), 3)] {
+                let capital = world.settlement(id).unwrap().capital().unwrap();
+                assert_eq!(world.map().province_at(capital), Some(province));
+            }
+        }
     }
 
     #[test]

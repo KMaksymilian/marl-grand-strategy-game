@@ -1,0 +1,31 @@
+# Generated terrain and deposits exercise site discovery and stability.
+# The two settlements start with reserves and build from available local sites.
+seed = 401
+turn_limit = 500
+rules_directory = "../.."
+
+[map]
+kind = "generated"
+width = 28
+height = 28
+province_count = 6
+
+[[settlements]]
+province = 1
+gold = 13000
+nation_starting_gold = 4000
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 1300
+materials_display_units = { wood = 420, grain = 250, bread = 110, beer = 36, stone = 150, planks = 100, stone_bricks = 100 }
+
+[[settlements]]
+province = 3
+gold = 13000
+nation_starting_gold = 4000
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 1300
+materials_display_units = { wood = 420, grain = 250, bread = 110, beer = 36, stone = 150, planks = 100, stone_bricks = 100 }

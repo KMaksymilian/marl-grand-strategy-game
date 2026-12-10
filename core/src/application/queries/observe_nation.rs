@@ -1,11 +1,11 @@
 //! Builds a nation's observation from the authoritative world.
 //!
 //! Information boundary: only the observed nation, its own settlements (a short
-//! summary, not their full observations) and the IDs of other nations are read.
+//! summary, not their full observations) and public settlement locations are read.
 //! Another nation's treasury, stock and policy never enter the result.
 use super::nation_observation::{
-    ArmyObservation, DecreesObservation, DiplomacyObservation, MilitaryObservation,
-    NationObservation, OwnedSettlementObservation, RelationObservation,
+    ArmyObservation, DecreesObservation, DiplomacyObservation, ForeignSettlementObservation,
+    MilitaryObservation, NationObservation, OwnedSettlementObservation, RelationObservation,
 };
 use super::troop_observation::troop_observations;
 use crate::ids::NationId;
@@ -61,6 +61,18 @@ pub(crate) fn observe_nation(
             .iter()
             .map(|other| other.id())
             .filter(|&id| id != nation_id)
+            .collect(),
+        foreign_settlements: world
+            .settlements()
+            .filter_map(|settlement| {
+                let settlement_id = settlement.id();
+                let owner = world.settlement_owner(settlement_id)?;
+                (owner != nation_id).then_some(ForeignSettlementObservation {
+                    settlement_id,
+                    province_id: world.settlement_province(settlement_id)?,
+                    nation_id: owner,
+                })
+            })
             .collect(),
         decrees: observe_decrees(world, nation_id)?,
         diplomacy: observe_diplomacy(world, nation_id),

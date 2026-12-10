@@ -1,0 +1,54 @@
+# The southern settlement starts short of grain with idle local capacity.
+# Reassigning workers offers a recovery path, and the north can export grain.
+seed = 2026
+turn_limit = 500
+rules_directory = "../.."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 1, 1],
+    [0, 0, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1],
+]
+elevation = 0.5
+moisture = 0.55
+
+[[settlements]]
+province = 0
+capital = { x = 1, y = 1 }
+gold = 12000
+nation_starting_gold = 4000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 1, y = 0 }, workers = 15 },
+    { id = 2, blueprint = "plantation", position = { x = 0, y = 1 }, workers = 25 },
+    { id = 3, blueprint = "plantation", position = { x = 2, y = 1 }, workers = 25 },
+    { id = 4, blueprint = "bakery", position = { x = 1, y = 2 }, workers = 16 },
+    { id = 5, blueprint = "brewery", position = { x = 2, y = 2 }, workers = 8 },
+]
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 1200
+materials_display_units = { wood = 220, grain = 440, bread = 75, beer = 36 }
+
+[[settlements]]
+province = 1
+capital = { x = 5, y = 4 }
+gold = 10000
+nation_starting_gold = 2000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 5, y = 5 }, workers = 8 },
+    { id = 2, blueprint = "plantation", position = { x = 4, y = 4 }, workers = 0 },
+    { id = 3, blueprint = "plantation", position = { x = 6, y = 4 }, workers = 0 },
+    { id = 4, blueprint = "bakery", position = { x = 5, y = 3 }, workers = 8 },
+    { id = 5, blueprint = "brewery", position = { x = 4, y = 3 }, workers = 4 },
+]
+
+[settlements.start]
+population = 108
+warehouse_capacity_display_units = 750
+materials_display_units = { wood = 40, grain = 5, bread = 20, beer = 6 }

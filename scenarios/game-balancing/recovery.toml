@@ -1,0 +1,55 @@
+# Hill economies separated by an unoccupied province. The eastern settlement
+# opens with a bread deficit and the materials to build a replacement bakery.
+# The west can export bread and purchase east's beer while the east recovers.
+seed = 2027
+turn_limit = 500
+rules_directory = "../.."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 2, 2, 2, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 2, 2, 2, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 2, 2, 2, 1, 1, 1, 1],
+    [0, 0, 0, 0, 2, 2, 2, 1, 1, 1, 1, 1],
+]
+elevation = 0.68
+moisture = 0.45
+
+[[settlements]]
+province = 0
+capital = { x = 2, y = 1 }
+gold = 15000
+nation_starting_gold = 5000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 2, y = 0 }, workers = 24 },
+    { id = 2, blueprint = "logging_camp", position = { x = 2, y = 2 }, workers = 24 },
+    { id = 3, blueprint = "plantation", position = { x = 1, y = 1 }, workers = 19 },
+    { id = 4, blueprint = "plantation", position = { x = 3, y = 1 }, workers = 19 },
+    { id = 5, blueprint = "plantation", position = { x = 3, y = 2 }, workers = 19 },
+    { id = 6, blueprint = "bakery", position = { x = 1, y = 2 }, workers = 18 },
+]
+
+[settlements.start]
+population = 132
+warehouse_capacity_display_units = 1250
+materials_display_units = { wood = 220, grain = 220, bread = 260, beer = 25, stone = 150, planks = 100, bricks = 100 }
+
+[[settlements]]
+province = 1
+capital = { x = 9, y = 2 }
+gold = 15000
+nation_starting_gold = 5000
+buildings = [
+    { id = 1, blueprint = "logging_camp", position = { x = 9, y = 1 }, workers = 22 },
+    { id = 2, blueprint = "logging_camp", position = { x = 9, y = 3 }, workers = 22 },
+    { id = 3, blueprint = "plantation", position = { x = 8, y = 2 }, workers = 18 },
+    { id = 4, blueprint = "plantation", position = { x = 10, y = 2 }, workers = 18 },
+    { id = 5, blueprint = "plantation", position = { x = 10, y = 1 }, workers = 18 },
+    { id = 6, blueprint = "brewery", position = { x = 10, y = 3 }, workers = 12 },
+]
+
+[settlements.start]
+population = 124
+warehouse_capacity_display_units = 1100
+materials_display_units = { wood = 120, grain = 140, bread = 4, beer = 70, planks = 100, stone_bricks = 100 }

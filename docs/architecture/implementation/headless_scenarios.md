@@ -19,8 +19,11 @@ building, needs, happiness, military, decree and diplomacy TOML files.
 - An authored map uses rectangular `province_rows`, with elevation and moisture
   in 0–1. Its layout is fixed. A generated map takes `width`, `height` and
   `province_count`, and its generation is driven by the scenario `seed`.
-- Each settlement specifies a province, capital, optional starting gold,
-  starting population, warehouse capacity, materials and initial buildings.
+- Each settlement specifies a province, optional starting gold, starting
+  population, warehouse capacity, materials and initial buildings. Authored
+  maps require capital coordinates. On generated maps, omitted coordinates
+  select the first legal capital site in the specified province. A seed
+  whose province has no legal site fails during scenario startup.
   The engine assigns settlement IDs in file order starting at zero. Building
   IDs are local to each settlement. Startup rejects invalid stock, placement,
   building definitions and staffing before any turns run.

@@ -1,0 +1,16 @@
+{
+  "overrides": {
+    "buildings.toml:[\"buildings\",0,\"behaviors\",0,\"recipes\",0,\"outputs\",\"grain\"]": 125,
+    "buildings.toml:[\"buildings\",13,\"behaviors\",0,\"recipes\",0,\"inputs\",\"grain\"]": 52,
+    "buildings.toml:[\"buildings\",13,\"behaviors\",0,\"recipes\",0,\"outputs\",\"bread\"]": 43,
+    "buildings.toml:[\"buildings\",22,\"behaviors\",0,\"recipes\",0,\"inputs\",\"grain\"]": 42,
+    "buildings.toml:[\"buildings\",22,\"behaviors\",0,\"recipes\",0,\"inputs\",\"wood\"]": 47,
+    "buildings.toml:[\"buildings\",22,\"behaviors\",0,\"recipes\",0,\"outputs\",\"beer\"]": 51,
+    "buildings.toml:[\"buildings\",4,\"behaviors\",0,\"recipes\",0,\"outputs\",\"wood\"]": 94,
+    "buildings.toml:[\"buildings\",4,\"biome_efficiencies\",\"hills\"]": 21,
+    "configuration.toml:[\"economy\",\"trade_limits\",\"caravan_slots\"]": 3
+  },
+  "source_rules": "ea59113845683cafa63b5a43cbef1469e633c94964ca816d16026b284fc7a139",
+  "status": "holdout_improved",
+  "version": 1
+}

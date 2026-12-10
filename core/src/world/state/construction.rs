@@ -1,22 +1,60 @@
 //! World entry points validate province membership; settlements own project lifecycle.
 use crate::ids::SettlementId;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::{World, WorldError};
 use crate::buildings::productivity::{BuildingProductivityCalculator, TravelCostEfficiencyPolicy};
 use crate::buildings::{Building, definition::BuildingDefinition};
 use crate::ids::{BuildingId, ProjectId};
-use crate::settlement::BuildingCommandError;
 use crate::settlement::projects::{ProjectCost, ProjectError, ProjectResult};
 #[cfg(test)]
 use crate::settlement::turn_report::TurnReport;
+use crate::settlement::{BuildingCommandError, Settlement};
 use crate::spatial::TerritoryError;
 use crate::world::settlement_environment::{
     AStarTravelCosts, MapConstructionSpace, MapSettlementEnvironment,
 };
 use crate::world::{Position, pathfinding::path_finder::PathFinder};
 
+pub(super) struct ConstructionCommutes {
+    calculator: BuildingProductivityCalculator,
+    tiles: HashMap<Position, f64>,
+}
+
 impl World {
+    /// Cache only locations observed in this settlement's province. The directed
+    /// A* cost depends on terrain and the local (settlement) capital, independent
+    /// of national ownership or the level of a building occupying a tile.
+    pub(crate) fn fill_construction_commutes<'a>(
+        &self,
+        settlement: &Settlement,
+        sites: impl Iterator<Item = (Position, &'a mut Option<f64>)>,
+    ) {
+        let Some(calculator) = settlement.building_productivity_calculator() else {
+            return;
+        };
+        let mut cache = self.construction_commutes.lock().expect("commute cache");
+        let entry = cache
+            .entry(settlement.id())
+            .or_insert_with(|| ConstructionCommutes {
+                calculator,
+                tiles: HashMap::new(),
+            });
+        if entry.calculator != calculator {
+            entry.calculator = calculator;
+            entry.tiles.clear();
+        }
+        let mut finder = None;
+        for (position, multiplier) in sites {
+            *multiplier = Some(*entry.tiles.entry(position).or_insert_with(|| {
+                let finder =
+                    finder.get_or_insert_with(|| PathFinder::new(self.map.width, self.map.height));
+                calculator.productivity_at(position, &mut AStarTravelCosts::new(&self.map, finder))
+            }));
+        }
+    }
+
     pub(crate) fn configure_building_productivity(
         &mut self,
         settlement_id: SettlementId,
@@ -209,5 +247,119 @@ fn construction_error(error: ProjectError) -> WorldError {
             WorldError::RequiredDepositMissing { position, resource }
         }
         other => WorldError::Project(other),
+    }
+}
+
+#[cfg(test)]
+mod commute_tests {
+    use super::*;
+    use crate::application::queries::observation::TileObservation;
+    use crate::application::queries::observe_settlement::observe_settlement;
+    use crate::world::{Map, Province, terrain::area::Area};
+
+    const LOCAL: SettlementId = SettlementId(1);
+    const OTHER: SettlementId = SettlementId(2);
+
+    fn at(x: i32) -> Position {
+        Position { x, y: 0 }
+    }
+
+    fn tile(world: &World, settlement: SettlementId, x: i32) -> TileObservation {
+        observe_settlement(world, settlement, 0, None)
+            .unwrap()
+            .territory
+            .into_iter()
+            .find(|tile| tile.position == at(x))
+            .unwrap()
+    }
+
+    #[test]
+    fn observed_commute_matches_buildings_and_updates_with_local_capital_and_terrain() {
+        let land = Area::new(0.5, 0.5);
+        let ocean = Area::new(0.0, 0.5);
+        let mut world = World::new(
+            Map::new(
+                8,
+                1,
+                vec![land, land, land, land, ocean, land, land, land],
+                vec![1, 1, 1, 1, 1, 1, 2, 3],
+            ),
+            vec![Province::new(1), Province::new(2), Province::new(3)],
+        );
+        world
+            .add_settlement_at(1, at(0), Settlement::new(LOCAL, 100, 5, Arc::default()))
+            .unwrap();
+        world
+            .add_settlement_at(2, at(6), Settlement::new(OTHER, 100, 5, Arc::default()))
+            .unwrap();
+        let former_owner = world.settlement_owner(LOCAL).unwrap();
+        let successor = SettlementId(3);
+        world
+            .add_settlement_to_nation(
+                former_owner,
+                3,
+                Settlement::new(successor, 100, 5, Arc::default()),
+            )
+            .unwrap();
+        assert_eq!(tile(&world, LOCAL, 2).commute_multiplier, None);
+
+        let mut finder = PathFinder::new(8, 1);
+        let policy = TravelCostEfficiencyPolicy::new(10, 30).unwrap();
+        world
+            .configure_building_productivity(LOCAL, at(0), policy, &mut finder)
+            .unwrap();
+        assert_eq!(tile(&world, LOCAL, 1).commute_multiplier, Some(1.0));
+        assert_eq!(tile(&world, LOCAL, 2).commute_multiplier, Some(0.5));
+        assert_eq!(tile(&world, LOCAL, 3).commute_multiplier, Some(0.0));
+        assert_eq!(tile(&world, LOCAL, 4).commute_multiplier, None);
+        assert_eq!(tile(&world, LOCAL, 5).commute_multiplier, Some(0.0));
+
+        let observation = observe_settlement(&world, LOCAL, 0, None).unwrap();
+        let mut old = serde_json::to_value(&observation.territory[3]).unwrap();
+        assert_eq!(old["commute_multiplier"], 0.0);
+        old.as_object_mut().unwrap().remove("commute_multiplier");
+        let old_tile: TileObservation = serde_json::from_value(old).unwrap();
+        assert_eq!(old_tile.commute_multiplier, None);
+        assert!(
+            serde_json::to_value(old_tile)
+                .unwrap()
+                .get("commute_multiplier")
+                .is_none()
+        );
+
+        let owner = world.settlement_owner(OTHER).unwrap();
+        let transfer = world.transfer_settlement(LOCAL, owner).unwrap();
+        assert_eq!(transfer.new_capital, Some(successor));
+        assert_eq!(tile(&world, LOCAL, 2).commute_multiplier, Some(0.5));
+
+        world.settlement_mut(LOCAL).unwrap().assign_capital(at(3));
+        assert_eq!(tile(&world, LOCAL, 2).commute_multiplier, Some(1.0));
+        assert_eq!(tile(&world, LOCAL, 5).commute_multiplier, Some(0.0));
+        world.set_tile_terrain(at(4), land).unwrap();
+        let before = tile(&world, LOCAL, 5).commute_multiplier;
+        assert_eq!(before, Some(0.5));
+
+        let definition = Arc::new(
+            BuildingDefinition::new("test", "Test", 1, 1, Vec::new(), ProjectCost::default())
+                .unwrap(),
+        );
+        world
+            .add_building(
+                LOCAL,
+                Building::new(BuildingId(0), at(5), definition),
+                &mut finder,
+            )
+            .unwrap();
+        let completed = observe_settlement(&world, LOCAL, 0, None).unwrap();
+        assert_eq!(Some(completed.buildings[0].location_productivity), before);
+        assert_eq!(tile(&world, LOCAL, 5).commute_multiplier, None);
+
+        world.set_tile_province(at(1), 2).unwrap();
+        let local = observe_settlement(&world, LOCAL, 0, None).unwrap();
+        assert!(local.territory.iter().all(|tile| tile.position != at(1)));
+        world
+            .configure_building_productivity(OTHER, at(6), policy, &mut finder)
+            .unwrap();
+        assert_eq!(tile(&world, OTHER, 1).commute_multiplier, Some(0.0));
     }
 }

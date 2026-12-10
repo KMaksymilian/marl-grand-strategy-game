@@ -104,7 +104,7 @@ impl ObservationQuery<'_> {
                 caravans_returning: settlement.returning_caravans().len(),
             },
             last_turn: last_turn.map(last_turn_observation),
-            territory: self.own_tiles(settlement_id)?,
+            territory: self.own_tiles(settlement)?,
             trade_partners: self.trade_partners(settlement_id),
             building_types: self.building_types(),
             nation: self
@@ -146,8 +146,9 @@ impl ObservationQuery<'_> {
         })
     }
 
-    fn own_tiles(&self, settlement_id: SettlementId) -> Result<Vec<TileObservation>, WorldError> {
-        Ok(self
+    fn own_tiles(&self, settlement: &Settlement) -> Result<Vec<TileObservation>, WorldError> {
+        let settlement_id = settlement.id();
+        let mut tiles: Vec<_> = self
             .world
             .controlled_positions(settlement_id)?
             .into_iter()
@@ -184,9 +185,18 @@ impl ObservationQuery<'_> {
                         .world
                         .validate_construction_site(settlement_id, position)
                         .is_ok(),
+                    commute_multiplier: None,
                 })
             })
-            .collect())
+            .collect();
+        self.world.fill_construction_commutes(
+            settlement,
+            tiles
+                .iter_mut()
+                .filter(|tile| tile.buildable)
+                .map(|tile| (tile.position, &mut tile.commute_multiplier)),
+        );
+        Ok(tiles)
     }
 
     fn trade_partners(&self, settlement_id: SettlementId) -> Vec<TradePartner> {

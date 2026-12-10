@@ -72,6 +72,7 @@ class SettlementObservation(TypedDict):
     next_project_id: int | None
     trade: JsonObject
     last_turn: JsonObject | None
+    # Buildable tiles can carry a commute_multiplier in [0, 1]. Missing means unknown.
     territory: list[JsonObject]
     trade_partners: list[JsonObject]
     building_types: list[JsonObject]

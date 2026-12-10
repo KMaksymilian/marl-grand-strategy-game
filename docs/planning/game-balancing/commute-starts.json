@@ -1,0 +1,16 @@
+{
+  "accepted": [
+    1825,
+    1834,
+    1837,
+    1929
+  ],
+  "end": 1929,
+  "rejected": {
+    "base:province_1": 243,
+    "base:province_3": 34,
+    "candidate:province_1": 243,
+    "candidate:province_3": 34
+  },
+  "start": 1649
+}

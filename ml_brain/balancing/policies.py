@@ -439,6 +439,7 @@ def _best_site(
     if blueprint.get("requires_province_deposit") and (required is None or required not in deposits):
         return None
     local = required is not None and not blueprint.get("requires_province_deposit")
+    productive = bool(blueprint["recipes"])
     candidates = []
     for tile in sites:
         if blueprint.get("requires_coast") and not tile["coastal"]:
@@ -448,8 +449,10 @@ def _best_site(
         x, y = _position(tile)
         efficiency = _efficiency(tile, blueprint.get("biome_efficiencies"))
         location, distance = locations.get((x, y), (0, 0)) if locations is not None else (1, 0)
-        productive = bool(blueprint["recipes"])
         if productive:
+            exact = tile.get("commute_multiplier")
+            if exact is not None:
+                location = exact
             efficiency *= location
         if efficiency > 0:
             # Passive effects do not depend on route productivity, so preserve productive land.

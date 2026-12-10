@@ -6,7 +6,7 @@ from statistics import mean
 import unittest
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
-from ml_brain.balancing.policies import PROFILES, make_agents
+from ml_brain.balancing.policies import PROFILES, _best_site, make_agents
 from ml_brain.balancing.runner import _capital_positions
 
 
@@ -24,6 +24,21 @@ class BalancingProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             make_agents(overrides={"balanced": {"reserve_turns": 0}})
 
+    def test_exact_commute_overrides_estimates_only_for_production(self):
+        near = {"position": {"x": 1, "y": 19}}
+        far = {"position": {"x": 2, "y": 19}}
+        estimates = {(1, 19): (0.2, 20), (2, 19): (1.0, 10)}
+        production = {"recipes": [{}]}
+        passive = {"recipes": []}
+
+        self.assertEqual(_best_site([near, far], production, set(), estimates), (far, 1.0))
+        near["commute_multiplier"] = 0.75
+        far["commute_multiplier"] = 0.0
+        self.assertEqual(_best_site([near, far], production, set(), estimates), (near, 0.75))
+        self.assertIsNone(_best_site([far], production, set(), estimates))
+        self.assertEqual(_best_site([near, far], passive, set(), estimates), (near, 1.0))
+        self.assertEqual(_best_site([near], production, set(), {}), (near, 0.75))
+
 
 class BalancingStrategyIntegrationTest(unittest.TestCase):
     @classmethod
@@ -37,7 +52,7 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
             cls.bridge = target / "debug" / executable
             if not cls.bridge.is_file():
                 raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
-    def run_profiles(self, scenario, first, second, *, turns=30, seed=2026):
+    def run_profiles(self, scenario, first, second, *, turns=30, seed=2026, legacy_tiles=False):
         assignments = AssignmentPolicy(nation={0: first, 1: second}, settlement={0: first, 1: second})
         path = SCENARIOS / f"{scenario}.toml"
         with DualRoleEnvironment(self.bridge, path) as environment:
@@ -53,6 +68,10 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
                     self.assertEqual(set(foreign), {"nation_id", "province_id", "settlement_id"})
             records = []
             for _ in range(turns):
+                if legacy_tiles:
+                    for observation in opening.settlement_observations.values():
+                        for tile in observation["territory"]:
+                            tile.pop("commute_multiplier", None)
                 turn = runner.run_turn(opening)
                 self.assertIsNotNone(turn.result, turn.failure)
                 self.assertFalse(any(choice.status not in {"submitted", "abstain"} for choice in turn.intent.choices))
@@ -77,7 +96,7 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
                 self.assertGreater(building["location_productivity"], 0)
 
     def test_expansion_after_bad_commute_can_support_a_bakery(self):
-        records = self.run_profiles("generated", "trade", "balanced", turns=80, seed=1504)
+        records = self.run_profiles("generated", "trade", "balanced", turns=80, seed=1504, legacy_tiles=True)
         settlements = records[-1].result.state.settlement_observations
         failures = [
             building

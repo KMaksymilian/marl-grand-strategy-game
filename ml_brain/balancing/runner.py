@@ -239,7 +239,7 @@ class _Statistics:
             self.economies[actor].record_turn(observation, closing.turn)
             inventory = observation["inventory"]
             stored = sum(inventory["stored"].values())
-            if min(*inventory["stored"].values(), 0) < 0:
+            if min(inventory["stored"].values(), default=0) < 0:
                 self.invariants.add("negative_inventory")
             if stored != inventory["stored_total"]:
                 self.invariants.add("inconsistent_inventory_total")

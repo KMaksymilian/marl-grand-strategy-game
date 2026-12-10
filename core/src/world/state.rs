@@ -43,7 +43,7 @@ use crate::world::{
     province::Province,
     province_graph::ProvinceGraph,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorldError {
@@ -139,6 +139,7 @@ pub struct World {
     territory: TerritoryManager,
     settlements: SettlementRegistry,
     province_settlements: HashMap<usize, SettlementId>,
+    construction_commutes: Mutex<HashMap<SettlementId, construction::ConstructionCommutes>>,
     /// Building types agents may construct or upgrade to.
     building_catalog: BuildingCatalog,
     base_trade_limits: Option<crate::buildings::passive::TradeLimitBonuses>,
@@ -406,6 +407,7 @@ impl World {
             territory: TerritoryManager::default(),
             settlements: SettlementRegistry::default(),
             province_settlements: HashMap::new(),
+            construction_commutes: Mutex::default(),
             building_catalog: BuildingCatalog::default(),
             base_trade_limits: None,
             happiness_rules: None,

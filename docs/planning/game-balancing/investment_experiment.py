@@ -80,14 +80,14 @@ class InvestmentTrail(runner._EconomyTrail):
         }
 
 
-def reserve_starts(bridge, generated_scenarios):
+def reserve_starts(bridge, generated_scenarios, seed_range=RESERVED_RANGE):
     accepted = []
     rejected = Counter()
     with (
         DualRoleEnvironment(bridge, generated_scenarios["base"]) as base,
         DualRoleEnvironment(bridge, generated_scenarios["candidate"]) as candidate,
     ):
-        for seed in RESERVED_RANGE:
+        for seed in seed_range:
             legal = True
             for label, environment in (("base", base), ("candidate", candidate)):
                 try:
@@ -105,7 +105,7 @@ def reserve_starts(bridge, generated_scenarios):
             if legal:
                 accepted.append(seed)
                 if len(accepted) == 4:
-                    return {"start": RESERVED_RANGE.start, "end": seed,
+                    return {"start": seed_range.start, "end": seed,
                             "accepted": accepted, "rejected": dict(rejected)}
     raise ValueError("could not find four legal starts in the reserved seed range")
 

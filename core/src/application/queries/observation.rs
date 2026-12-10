@@ -206,7 +206,7 @@ pub struct LastTurnObservation {
     pub production_tax: ResourceTotals,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TileObservation {
     pub position: Position,
@@ -219,6 +219,10 @@ pub struct TileObservation {
     pub occupancy: TileState,
     /// Basic ownership, terrain and vacancy checks. Check the blueprint's deposit separately.
     pub buildable: bool,
+    /// Location-only productivity from the settlement capital for a buildable tile.
+    /// Unreachable and over-budget routes yield Some(0.0). None means unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commute_multiplier: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

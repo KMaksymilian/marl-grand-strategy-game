@@ -25,6 +25,10 @@ impl World {
             return Err(WorldError::CapitalSiteProtected(position));
         }
         self.map.terrain[index] = terrain;
+        self.construction_commutes
+            .get_mut()
+            .expect("commute cache")
+            .clear();
         // Land and ocean decide which provinces border each other.
         self.rebuild_province_graph();
         Ok(())
@@ -58,6 +62,10 @@ impl World {
                 province.territory.retain(|tile| *tile != point);
             }
             self.map.territory[index] = province_id;
+            self.construction_commutes
+                .get_mut()
+                .expect("commute cache")
+                .clear();
         }
         let province = self
             .provinces

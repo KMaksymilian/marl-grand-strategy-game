@@ -40,6 +40,11 @@ def read_and_record():
         log.write(line)
 
 reader.readline()
+if mode == "commute_multiplier":
+    tiles = reset["response"]["result"]["settlement_observations"]["0"]["territory"]
+    tiles[0]["commute_multiplier"] = 0.0
+    tiles[1]["commute_multiplier"] = 0.75
+    tiles[2].pop("commute_multiplier", None)
 send(reset["response"])
 if mode == "blocked_write":
     time.sleep(60)
@@ -133,6 +138,13 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             self.assertEqual(result.nation_decisions[0].nation_id, 0)
             self.assertEqual(result.settlement_decisions[0].settlement_id, 0)
             self.assertEqual(result.settlement_decisions[0].results[0]["kind"], "order_caravan")
+
+    def test_decodes_optional_tile_commute_multiplier(self):
+        with self._environment("commute_multiplier") as env:
+            tiles = env.reset().settlement_observations[0]["territory"]
+            self.assertEqual(tiles[0]["commute_multiplier"], 0.0)
+            self.assertEqual(tiles[1]["commute_multiplier"], 0.75)
+            self.assertNotIn("commute_multiplier", tiles[2])
 
     def test_returned_observations_are_independent_of_reply_validation(self):
         """Verify that mutating returned observations does not change validation of the next reply."""

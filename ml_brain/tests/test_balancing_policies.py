@@ -8,6 +8,8 @@ import unittest
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
 from ml_brain.balancing.policies import PROFILES, _best_site, make_agents
 from ml_brain.balancing.runner import _capital_positions
+from ml_brain.contracts import DecisionContext
+from ml_brain.policies.codec import DecisionCodec
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,6 +40,64 @@ class BalancingProfileTest(unittest.TestCase):
         self.assertIsNone(_best_site([far], production, set(), estimates))
         self.assertEqual(_best_site([near, far], passive, set(), estimates), (near, 1.0))
         self.assertEqual(_best_site([near], production, set(), {}), (near, 0.75))
+
+    def test_staffing_duplicate_producers_preserves_valid_settlement_decision(self):
+        _, settlements = make_agents()
+        agent = settlements["balanced"]
+        actions = ("set_storage_order", "set_building_workers")
+        context = DecisionContext(92, 0, "settlement", actions, 0, 100.0)
+        codec = DecisionCodec()
+        order = {"type": "set_storage_order", "order": ["Clay", "Wood"]}
+        for need, clay_stock, workforce, first_capacity, first, second in (
+            (3, 9, 4, 10, 1, 0),  # The first worker oversupplies the remaining demand.
+            (750, 2_250, 4, 1, 1, 1),  # The second producer staffs only for residual demand.
+            (500, 9, 3, 2, 2, 1),  # The two producers hit the building and settlement caps.
+        ):
+            with self.subTest(need=need, workforce=workforce):
+                buildings = [
+                    {
+                        "building_id": building_id,
+                        "building_type": "clay_pit",
+                        "position": {"x": building_id, "y": 0},
+                        "active": True,
+                        "location_productivity": productivity,
+                        "max_workers": capacity,
+                        "requested_workers": requested,
+                        "selected_recipe_id": "default",
+                    }
+                    for building_id, capacity, requested, productivity in (
+                        (1, first_capacity, 0, 0.8), (2, 10, 2, 0.4),
+                    )
+                ]
+                observation = {
+                    "needs_per_turn": {"Clay": need},
+                    "inventory": {
+                        "stored": {"Clay": clay_stock},
+                        "capacity": 4_000,
+                        "stored_total": clay_stock,
+                        "storage_order": ["Wood", "Clay"],
+                    },
+                    "building_types": [{
+                        "building_type": "clay_pit",
+                        "recipes": [{"id": "default", "inputs": {}, "outputs": {"Clay": 1_000}}],
+                    }],
+                    "buildings": buildings,
+                    "territory": [],
+                    "workforce": {"available": workforce},
+                    "nation": {"tax_rate": 0.1},
+                    "last_turn": None,
+                    "projects": [],
+                    "next_project_id": None,
+                    "trade_partners": [],
+                }
+
+                decision = codec.validate(agent.decide(observation, context), "settlement", actions)
+
+                self.assertEqual(decision["actions"], [
+                    order,
+                    {"type": "set_building_workers", "building_id": 2, "workers": second},
+                    {"type": "set_building_workers", "building_id": 1, "workers": first},
+                ])
 
 
 class BalancingStrategyIntegrationTest(unittest.TestCase):

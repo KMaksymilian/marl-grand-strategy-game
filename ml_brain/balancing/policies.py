@@ -274,13 +274,14 @@ class SettlementHeuristic:
                         local_inputs[material] = max(0, local_inputs[material] - allocated)
                     reserve[material] = reserve.get(material, 0) + allocated
                 for material, units in recipe["outputs"].items():
-                    wanted[material] = wanted.get(material, 0) - units * yield_factor * workers / capacity
+                    planned = units * yield_factor * workers / capacity
+                    wanted[material] = max(0, wanted.get(material, 0) - planned)
             spare -= workers
             targets.append((building, workers))
             if workers:
                 switches.extend(_recipe_change(building, recipe))
         for building in passive:
-            workers = min(spare, building["requested_workers"])
+            workers = min(spare, building["max_workers"], building["requested_workers"])
             spare -= workers
             targets.append((building, workers))
         return _worker_changes(targets) + switches

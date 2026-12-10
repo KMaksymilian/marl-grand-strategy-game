@@ -7,6 +7,7 @@ import unittest
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
 from ml_brain.balancing.policies import PROFILES, make_agents
+from ml_brain.balancing.runner import _capital_positions
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,15 +37,16 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
             cls.bridge = target / "debug" / executable
             if not cls.bridge.is_file():
                 raise unittest.SkipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
-        cls.nations, cls.settlements = make_agents()
-
-    def run_profiles(self, scenario, first, second, *, turns=30):
+    def run_profiles(self, scenario, first, second, *, turns=30, seed=2026):
         assignments = AssignmentPolicy(nation={0: first, 1: second}, settlement={0: first, 1: second})
-        with DualRoleEnvironment(self.bridge, SCENARIOS / f"{scenario}.toml") as environment:
+        path = SCENARIOS / f"{scenario}.toml"
+        with DualRoleEnvironment(self.bridge, path) as environment:
+            opening = environment.reset(seed)
+            capitals = _capital_positions(path, opening.settlement_observations)
+            nations, settlements = make_agents(capital_positions=capitals)
             runner = EpisodeOrchestrator(
-                environment, assignments, nation_agents=self.nations, settlement_agents=self.settlements,
+                environment, assignments, nation_agents=nations, settlement_agents=settlements,
             )
-            opening = environment.reset(2026)
             for nation in opening.nation_observations.values():
                 for foreign in nation["foreign_settlements"]:
                     self.assertNotEqual(foreign["nation_id"], nation["nation_id"])
@@ -57,6 +59,22 @@ class BalancingStrategyIntegrationTest(unittest.TestCase):
                 opening = turn.result.state
                 records.append(turn)
         return records
+
+    def test_generated_settlements_staff_starters_and_save_for_own_construction(self):
+        records = self.run_profiles("generated", "balanced", "trade", turns=18, seed=401)
+
+        def produced(actor, material):
+            return sum(
+                record.result.state.settlement_observations[actor]["last_turn"]["produced"].get(material, 0)
+                for record in records
+            )
+
+        self.assertGreater(produced(0, "Wood"), 0)
+        self.assertGreater(produced(1, "Wood"), 0)
+        self.assertGreater(produced(1, "Limestone"), 0)
+        for observation in records[-1].result.state.settlement_observations.values():
+            for building in observation["buildings"]:
+                self.assertGreater(building["location_productivity"], 0)
 
     def test_essential_stock_budget_beats_controls_in_shortage(self):
         def needs(records):

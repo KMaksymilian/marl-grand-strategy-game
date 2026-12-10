@@ -3,6 +3,8 @@
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from functools import lru_cache
+from heapq import heappop, heappush
 from math import ceil, isfinite
 from pathlib import Path
 from random import Random
@@ -94,6 +96,7 @@ class PolicyRules:
     soldiers_per_unit: int
     units: Mapping[str, UnitType]
     decree_effects: Mapping[str, JsonObject]
+    productivity_costs: tuple[int, int]
 
     @classmethod
     def load(cls, directory: Path) -> "PolicyRules":
@@ -108,6 +111,7 @@ class PolicyRules:
             for entry in (resource["id"], *resource.get("aliases", ()))
         }
         units = read("units.toml")
+        productivity = read("configuration.toml")["economy"]["building_productivity"]
         return cls(
             frozenset(wire[r["id"]] for r in resources if r["category"] in {"raw_food", "processed_food"}),
             frozenset(wire[r["id"]] for r in resources if r["category"] == "construction_material"),
@@ -122,6 +126,7 @@ class PolicyRules:
                 for unit in units["units"]
             },
             {decree["id"]: decree.get("effects", {}) for decree in read("decrees.toml")["decrees"]},
+            (productivity["full_productivity_cost"], productivity["zero_productivity_cost"]),
         )
 
 
@@ -130,6 +135,8 @@ class Investment:
     action: Action
     cost: Mapping[str, int]
     score: float
+    bootstraps: bool
+    can_supply: bool
 
 
 def _choose(actions: list[Action], context: DecisionContext, randomized: bool) -> NationChoice:
@@ -147,6 +154,7 @@ class SettlementHeuristic:
     profile: Profile
     rules: PolicyRules
     name: str
+    capital_positions: Mapping[int, JsonObject] | None = None
 
     def decide(self, observation: SettlementObservation, context: DecisionContext) -> SettlementChoice:
         if self.name == "passive":
@@ -158,6 +166,7 @@ class SettlementHeuristic:
         buildings = _active_buildings(observation)
         target = _stock_targets(reserve, recipes, buildings)
         plan, passive = _production_plan(buildings, recipes, target, stock)
+        household = dict(reserve)
         staffing = self.staffing(observation, plan, passive, reserve)
         projects = observation["projects"]
         for project in projects:
@@ -169,6 +178,9 @@ class SettlementHeuristic:
             affordable = all(stock.get(m, 0) >= q + reserve.get(m, 0) for m, q in investment.cost.items())
             if affordable:
                 development.append(investment.action)
+            elif investment.can_supply:
+                reserve = household
+                staffing = self.staffing(observation, plan, passive, reserve, investment.cost)
             for material, quantity in investment.cost.items():
                 reserve[material] = reserve.get(material, 0) + quantity
         trade = []
@@ -189,6 +201,7 @@ class SettlementHeuristic:
     def staffing(
         self, observation: SettlementObservation, plan: list[tuple[JsonObject, JsonObject]],
         passive: list[JsonObject], reserve: dict[str, int],
+        construction: Mapping[str, int] | None = None,
     ) -> list[Action]:
         needs = observation["needs_per_turn"]
         stock = observation["inventory"]["stored"]
@@ -219,6 +232,12 @@ class SettlementHeuristic:
             material: max(0, amount + (reserve.get(material, amount) - stock.get(material, 0)) / 2)
             for material, amount in daily.items()
         }
+        for material, quantity in (construction or {}).items():
+            goal = reserve.get(material, 0) + quantity
+            wanted[material] = max(
+                wanted.get(material, 0),
+                daily.get(material, 0) + (goal - stock.get(material, 0)) / 2,
+            )
         inputs = {material: max(0, amount - needs.get(material, 0)) for material, amount in stock.items()}
         for project in observation["projects"]:
             for material, quantity in project["remaining_resources"].items():
@@ -231,9 +250,8 @@ class SettlementHeuristic:
             capacity = building["max_workers"]
             position = building["position"]
             tile = tiles.get((position["x"], position["y"]))
-            efficiencies = blueprints[building["building_type"]].get("biome_efficiencies")
-            biome_factor = _efficiency(tile, efficiencies) if tile else 1
-            yield_factor = biome_factor * building["location_productivity"] * (1 - observation["nation"]["tax_rate"])
+            blueprint = blueprints[building["building_type"]]
+            yield_factor = _existing_efficiency(building, blueprint, tile) * (1 - observation["nation"]["tax_rate"])
             workers = 0
             if capacity and yield_factor > 0:
                 benefit = max((wanted.get(m, 0) / q for m, q in recipe["outputs"].items() if q > 0), default=0)
@@ -273,16 +291,32 @@ class SettlementHeuristic:
         stock = observation["inventory"]["stored"]
         needs = observation["needs_per_turn"]
         workforce = observation["workforce"]
+        tiles = {_position(tile): tile for tile in observation["territory"]}
         potential: Counter[str] = Counter()
+        primary: Counter[str] = Counter()
+        kept = 1 - observation["nation"]["tax_rate"]
         for building, recipe in plan:
+            blueprint = blueprints[building["building_type"]]
+            efficiency = _existing_efficiency(building, blueprint, tiles.get(_position(building)))
             for material, units in recipe["outputs"].items():
-                potential[material] += units * building["location_productivity"]
+                potential[material] += units * efficiency
+                if not recipe["inputs"]:
+                    primary[material] += units * efficiency * kept
 
         sites = [tile for tile in observation["territory"] if tile["buildable"]]
         deposits = {tile.get("deposit") for tile in observation["territory"] if tile["elevation"] != "ocean"}
-        capital = next(
-            (b["position"] for b in observation["buildings"] if b["building_type"] == "capital"), None,
-        )
+        capital = (self.capital_positions or {}).get(observation["settlement_id"])
+        if capital is None:
+            capital = next(
+                (b["position"] for b in observation["buildings"] if b["building_type"] == "capital"), None,
+            )
+        locations = _location_estimates(
+            (capital["x"], capital["y"]),
+            tuple((x, y, tile["elevation"]) for (x, y), tile in tiles.items() if tile["elevation"] != "ocean"),
+            self.rules.productivity_costs,
+            frozenset(_position(b) for b in observation["buildings"] if b["location_productivity"] == 0),
+        ) if capital is not None else None
+        bootstrapping = not any(potential.values())
         candidates: list[Investment] = []
         for identifier, blueprint in sorted(blueprints.items()):
             rules = blueprint.get("passive_rules") or {}
@@ -300,12 +334,13 @@ class SettlementHeuristic:
             base_cost = blueprint["construction_resources"]
             if sum(needed + reserve.get(m, 0) for m, needed in base_cost.items()) > observation["inventory"]["capacity"]:
                 continue
-            site = _best_site(sites, blueprint, deposits, capital)
+            site = _best_site(sites, blueprint, deposits, locations)
             if site is None:
                 continue
             tile, efficiency = site
             # Compare expected useful output with local recurring demand and installed capacity.
             score = 0.0
+            starter = 0.0
             capacity = blueprint["max_workers"]
             if capacity and workforce["available"] > workforce["requested"]:
                 free = workforce["available"] - workforce["requested"]
@@ -315,6 +350,7 @@ class SettlementHeuristic:
                            for m, needed in inputs.items()):
                         continue
                     utility = 0.0
+                    household = 0.0
                     for material, units in recipe["outputs"].items():
                         demand = max(needs.get(material, 0), reserve.get(material, 0) / self.profile.reserve_turns)
                         if material in self.rules.building_materials:
@@ -322,7 +358,11 @@ class SettlementHeuristic:
                         if demand:
                             uncovered = max(0, demand - potential[material])
                             utility += min(uncovered, units) / demand
+                        if bootstrapping and not inputs and needs.get(material, 0) > 0:
+                            output = units * efficiency * min(capacity, free) / capacity
+                            household += min(1, output / needs[material])
                     score = max(score, utility * efficiency * min(capacity, free) / capacity)
+                    starter = max(starter, household)
             existing = observation["passive_building_effects"]
             for modifier in blueprint.get("stat_modifiers", ()):
                 stat = modifier["stat"]
@@ -341,17 +381,22 @@ class SettlementHeuristic:
             penalty = 1 + blueprint["construction_turns"] + cost / max(1, observation["population"])
             candidates.append(Investment(
                 {"type": "construct", "building_type": identifier, "position": tile["position"]},
-                base_cost, score / penalty,
+                base_cost, (starter or score) / penalty, starter > 0,
+                all(stock.get(m, 0) >= q + reserve.get(m, 0) or primary[m] > needs.get(m, 0)
+                    for m, q in base_cost.items()),
             ))
         affordable = [
             item for item in candidates
             if all(stock.get(m, 0) >= q + reserve.get(m, 0) for m, q in item.cost.items())
         ]
-        return max(affordable or candidates, key=lambda item: item.score, default=None)
+        attainable = [item for item in candidates if item.can_supply]
+        return max(affordable or attainable or candidates,
+                   key=lambda item: (item.bootstraps, item.score), default=None)
 
 
 def _best_site(
-    sites: list[JsonObject], blueprint: JsonObject, deposits: set[str | None], capital: JsonObject | None,
+    sites: list[JsonObject], blueprint: JsonObject, deposits: set[str | None],
+    locations: Mapping[tuple[int, int], tuple[float, int]] | None,
 ) -> tuple[JsonObject, float] | None:
     required = blueprint.get("required_deposit")
     if blueprint.get("requires_province_deposit") and (required is None or required not in deposits):
@@ -363,13 +408,59 @@ def _best_site(
             continue
         if local and tile.get("deposit") != required:
             continue
-        pos = tile["position"]
+        x, y = _position(tile)
         efficiency = _efficiency(tile, blueprint.get("biome_efficiencies"))
+        location, distance = locations.get((x, y), (0, 0)) if locations is not None else (1, 0)
+        productive = bool(blueprint["recipes"])
+        if productive:
+            efficiency *= location
         if efficiency > 0:
-            distance = abs(pos["x"] - capital["x"]) + abs(pos["y"] - capital["y"]) if capital else 0
-            candidates.append((-efficiency, distance, pos["y"], pos["x"], tile))
-    best = min(candidates, key=lambda item: item[:4], default=None)
-    return (best[4], -best[0]) if best else None
+            # Passive effects do not depend on route productivity, so preserve productive land.
+            rank = -location if productive else location
+            candidates.append((-efficiency, rank, distance, y, x, tile))
+    best = min(candidates, key=lambda item: item[:5], default=None)
+    return (best[5], -best[0]) if best else None
+
+
+def _position(item: JsonObject) -> tuple[int, int]:
+    return item["position"]["x"], item["position"]["y"]
+
+
+@lru_cache(maxsize=256)
+def _location_estimates(
+    capital: tuple[int, int], land: tuple[tuple[int, int, str], ...], thresholds: tuple[int, int],
+    blocked: frozenset[tuple[int, int]],
+) -> dict[tuple[int, int], tuple[float, int]]:
+    """Estimate yield within the capital's connected elevation band."""
+    elevation = {(x, y): level for x, y, level in land}
+    if capital not in elevation:
+        return dict.fromkeys(elevation, (1, 0))
+    full, zero = thresholds
+    # Existing zero-yield locations rule out paths through them. Raw slopes are unobserved.
+    level = elevation[capital]
+    reachable = {position for position, band in elevation.items() if band == level} - blocked
+    distances = {capital: 0}
+    pending = [(0, capital)]
+    while pending:
+        cost, pos = heappop(pending)
+        if cost != distances[pos]:
+            continue
+        x, y = pos
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            neighbor = x + dx, y + dy
+            if neighbor not in reachable:
+                continue
+            step = 14 if dx and dy else 10
+            new_cost = cost + step
+            if new_cost < distances.get(neighbor, zero):
+                distances[neighbor] = new_cost
+                heappush(pending, (new_cost, neighbor))
+    return {pos: (min(1, (zero - cost) / (zero - full)), cost) for pos, cost in distances.items()}
+
+
+def _existing_efficiency(building: JsonObject, blueprint: JsonObject, tile: JsonObject | None) -> float:
+    biome_factor = _efficiency(tile, blueprint.get("biome_efficiencies")) if tile else 1
+    return biome_factor * building["location_productivity"]
 
 
 def _efficiency(tile: JsonObject, efficiencies: dict[str, int] | None) -> float:
@@ -571,6 +662,8 @@ class NationHeuristic:
 def make_agents(
     rules_directory: Path | None = None,
     overrides: Mapping[str, Mapping[str, float | int]] | None = None,
+    *,
+    capital_positions: Mapping[int, JsonObject] | None = None,
 ) -> tuple[dict[str, NationAgent], dict[str, SettlementAgent]]:
     """Build fresh registries. Read the trial's rules wherever the observations omit them."""
     directory = Path(__file__).resolve().parents[2] if rules_directory is None else Path(rules_directory)
@@ -581,5 +674,5 @@ def make_agents(
     profiles = {name: replace(profile, **overrides.get(name, {})) for name, profile in _DEFAULTS.items()}
     return (
         {name: NationHeuristic(profile, rules, name) for name, profile in profiles.items()},
-        {name: SettlementHeuristic(profile, rules, name) for name, profile in profiles.items()},
+        {name: SettlementHeuristic(profile, rules, name, capital_positions) for name, profile in profiles.items()},
     )

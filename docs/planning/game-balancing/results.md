@@ -5,6 +5,9 @@ z regułami z `develop` z commita `c18c95b`. Jej przewaga dotyczy badanych
 scenariuszy i kryteriów. Na odłożonych mapach utrzymują się poważne niedobory.
 Konfiguracja nadaje się jako wersjonowany punkt odniesienia do kolejnych prób.
 
+Dalsze pomiary opisują [diagnoza startu](bootstrap-diagnosis.md) oraz
+[porównanie starej i poprawionej polityki](bootstrap-results.md).
+
 ## Zakres
 
 - Strojenie objęło mapy `development` i `shortage`, seedy 177 i 251 i dwie

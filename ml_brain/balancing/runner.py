@@ -9,6 +9,7 @@ from math import ceil, isfinite
 from pathlib import Path
 from statistics import mean
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+import tomllib
 
 from ..environment import DualRoleEnvironment
 from ..episodes.metrics import TurnEvaluator
@@ -70,6 +71,79 @@ def _seat_profiles(observations, roster: tuple[str, ...], rotation: int) -> dict
     }
 
 
+class _EconomyTrail:
+    def __init__(self, opening):
+        self.opening_buildable_tiles = sum(tile["buildable"] for tile in opening["territory"])
+        self.projects = {}
+        self.construction_rejections = Counter()
+        self.staffed_buildings = {}
+        self.first_produced_turn = {}
+        self.produced = Counter()
+
+    def record_decision(self, actions, results, turn):
+        for result in results:
+            action = actions[result["index"]]
+            outcome = result["outcome"]
+            effect = outcome.get("effect", {})
+            if action["type"] == "construct":
+                if outcome["status"] == "applied":
+                    self.projects[effect["project_id"]] = {
+                        "building_type": action["building_type"], "position": action["position"],
+                        "queued_turn": turn,
+                    }
+                else:
+                    self.construction_rejections[outcome["error"]["reason"]] += 1
+            elif effect.get("effect") == "project_canceled":
+                project = self.projects.get(effect["project_id"])
+                if project is not None:
+                    project["canceled_turn"] = turn
+
+    def record_turn(self, observation, turn):
+        report = observation["last_turn"]
+        for field in ("completed", "failed"):
+            for project_id in report[f"{field}_projects"]:
+                project = self.projects.get(project_id)
+                if project is not None:
+                    project[f"{field}_turn"] = turn
+        for building in observation["buildings"]:
+            workers = building["current_workers"]
+            if workers > 0:
+                staffing = self.staffed_buildings.setdefault(building["building_id"], {
+                    "building_type": building["building_type"], "position": building["position"],
+                    "first_staffed_turn": turn, "peak_workers": workers,
+                })
+                staffing["peak_workers"] = max(workers, staffing["peak_workers"])
+        for material, units in report["produced"].items():
+            if units > 0:
+                self.first_produced_turn.setdefault(material, turn)
+                self.produced[material] += units
+
+    def summary(self):
+        return {
+            "opening_buildable_tiles": self.opening_buildable_tiles,
+            "construction_projects": {str(key): value for key, value in self.projects.items()},
+            "construction_rejections": dict(self.construction_rejections),
+            "staffed_buildings": {str(key): value for key, value in self.staffed_buildings.items()},
+            "first_production_turn": min(self.first_produced_turn.values(), default=None),
+            "first_produced_turn": self.first_produced_turn,
+            "produced": dict(self.produced),
+        }
+
+
+def _capital_positions(scenario: Path, observations) -> dict:
+    with scenario.open("rb") as stream:
+        starts = {row["province"]: row for row in tomllib.load(stream).get("settlements", ())}
+    capitals = {}
+    for actor, observation in observations.items():
+        capital = starts[observation["province_id"]].get("capital")
+        if capital is None:
+            # The domain chooses the first non-ocean tile in row-major province order.
+            land = (tile["position"] for tile in observation["territory"] if tile["elevation"] != "ocean")
+            capital = min(land, key=lambda position: (position["y"], position["x"]))
+        capitals[actor] = capital
+    return capitals
+
+
 class _Statistics:
     def __init__(self, opening, assignments, basket: dict | None):
         self.basket = basket if basket is not None else {
@@ -90,6 +164,9 @@ class _Statistics:
         self.shortages = Counter()
         self.longest_shortage = 0
         self.evaluator = TurnEvaluator()
+        self.economies = {
+            actor: _EconomyTrail(observation) for actor, observation in opening.settlement_observations.items()
+        }
 
     def collect(self, record):
         result = record.result
@@ -148,12 +225,18 @@ class _Statistics:
                     self.effects[effect["effect"]] += 1
                 else:
                     self.totals["rejected:" + outcome["error"]["reason"]] += 1
+        submitted = {decision.settlement_id: decision.actions for decision in record.intent.request.settlement_decisions}
+        for decision in result.settlement_decisions:
+            self.economies[decision.settlement_id].record_decision(
+                submitted[decision.settlement_id], decision.results, closing.turn,
+            )
         for observation in closing.nation_observations.values():
             report = observation["last_turn"]
             # A battle can appear for multiple participants.
             self.totals["battle_participations"] += len(report["military"]["battles"])
             self.totals["diplomatic_events"] += len(report["diplomacy"])
-        for observation in closing.settlement_observations.values():
+        for actor, observation in closing.settlement_observations.items():
+            self.economies[actor].record_turn(observation, closing.turn)
             inventory = observation["inventory"]
             stored = sum(inventory["stored"].values())
             if min(*inventory["stored"].values(), 0) < 0:
@@ -197,6 +280,7 @@ class _Statistics:
             },
             "effects": dict(self.effects),
             "invariants": sorted(self.invariants),
+            "economy_by_settlement": {str(actor): trail.summary() for actor, trail in self.economies.items()},
         }
 
 
@@ -244,9 +328,10 @@ class Experiment:
         with TemporaryDirectory(dir=self.output) as directory:
             scenario = Path(directory) / "scenario.toml"
             materialize_scenario(case.scenario, scenario, rules, turn_limit=case.turns)
-            nations, settlements = make_agents(rules)
             with DualRoleEnvironment(self.bridge, scenario) as environment:
                 opening = environment.reset(case.seed)
+                capitals = _capital_positions(scenario, opening.settlement_observations)
+                nations, settlements = make_agents(rules, capital_positions=capitals)
                 assignments = AssignmentPolicy(
                     _seat_profiles(opening.nation_observations, case.nation, case.rotation),
                     _seat_profiles(opening.settlement_observations, case.settlement, case.rotation),

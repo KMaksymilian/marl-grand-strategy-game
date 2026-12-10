@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from ml_brain.balancing.parameters import rules_digest
-from ml_brain.balancing.runner import Case, Experiment
+from ml_brain.balancing.runner import Case, Experiment, _EconomyTrail
 from ml_brain.balancing.search import _case_matrices, _front
 from ml_brain.balancing.tournament import tournament
 
@@ -15,6 +15,37 @@ BRIDGE = ROOT / "target" / "debug" / ("simulation_bridge.exe" if os.name == "nt"
 
 
 class BalancingExperimentTests(unittest.TestCase):
+    def test_economy_trail_separates_completion_staffing_and_production(self):
+        trail = _EconomyTrail({"territory": [{"buildable": True}, {"buildable": False}]})
+        position = {"x": 1, "y": 2}
+        trail.record_decision(
+            [{"type": "construct", "building_type": "bakery", "position": position}],
+            [{"index": 0, "outcome": {"status": "applied", "effect": {
+                "effect": "project_queued", "project_id": 4,
+            }}}], 1,
+        )
+        building = {"building_id": 1, "building_type": "bakery", "position": position, "current_workers": 0}
+        trail.record_turn({"buildings": [building], "last_turn": {
+            "completed_projects": [4], "failed_projects": [], "produced": {},
+        }}, 3)
+        self.assertIsNone(trail.summary()["first_production_turn"])
+        self.assertEqual(trail.summary()["staffed_buildings"], {})
+        for turn, staff, produced in ((4, 2, {}), (5, 3, {"Bread": 11}), (6, 2, {"Bread": 4})):
+            trail.record_turn({"buildings": [{**building, "current_workers": staff}], "last_turn": {
+                "completed_projects": [], "failed_projects": [], "produced": produced,
+            }}, turn)
+        summary = trail.summary()
+        self.assertEqual(summary["opening_buildable_tiles"], 1)
+        self.assertEqual(summary["construction_projects"]["4"], {
+            "building_type": "bakery", "position": position, "queued_turn": 1, "completed_turn": 3,
+        })
+        self.assertEqual(summary["staffed_buildings"]["1"], {
+            "building_type": "bakery", "position": position, "first_staffed_turn": 4, "peak_workers": 3,
+        })
+        self.assertEqual(summary["first_production_turn"], 5)
+        self.assertEqual(summary["first_produced_turn"], {"Bread": 5})
+        self.assertEqual(summary["produced"], {"Bread": 15})
+
     def test_splits_use_distinct_maps_seeds_rosters_and_rotated_seats(self):
         scenarios = [SCENARIOS / f"{name}.toml" for name in ("development", "shortage", "asymmetric", "recovery")]
         search, controls, holdout = _case_matrices(scenarios, 10, 30, [100, 200], [300, 400])

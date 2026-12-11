@@ -56,6 +56,7 @@ struct ScenarioConfig {
     seed: u64,
     turn_limit: u64,
     rules_directory: PathBuf,
+    settlement_start: Option<PathBuf>,
     map: MapConfig,
     settlements: Vec<SettlementConfig>,
     #[serde(default)]
@@ -75,6 +76,13 @@ enum MapConfig {
         height: usize,
         province_count: usize,
     },
+    Continental {
+        width: usize,
+        height: usize,
+        province_columns: usize,
+        province_rows: usize,
+        seed: u64,
+    },
 }
 
 #[derive(Deserialize)]
@@ -86,7 +94,7 @@ struct SettlementConfig {
     gold: Option<u32>,
     nation_starting_gold: Option<u32>,
     join_nation_of_settlement: Option<SettlementId>,
-    start: RawStart,
+    start: Option<RawStart>,
     #[serde(default)]
     buildings: Vec<BuildingConfig>,
 }
@@ -159,6 +167,15 @@ impl ScenarioConfig {
         let needs = Arc::new(load_rule(&rules, "settlement_needs.toml", |path| {
             NeedRegistry::load(path, &resources)
         })?);
+        let shared_start = self
+            .settlement_start
+            .as_deref()
+            .map(|name| {
+                load_rule(&rules, name, |path| {
+                    SettlementStart::load(path, &resources, Arc::clone(&needs))
+                })
+            })
+            .transpose()?;
         let buildings = load_rule(&rules, "buildings.toml", |path| {
             BuildingCatalog::load(path, &resources)
         })?;
@@ -211,12 +228,18 @@ impl ScenarioConfig {
                 })?),
                 None => None,
             };
-            let mut raw_start = settlement.start;
+            let mut start = match settlement.start {
+                Some(raw) => SettlementStart::from_config(raw, &resources, Arc::clone(&needs))
+                    .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?,
+                None => shared_start.clone().ok_or_else(|| {
+                    ScenarioError(format!(
+                        "settlement {number}: expected a start table or a scenario settlement_start file"
+                    ))
+                })?,
+            };
             if let Some(gold) = settlement.gold {
-                raw_start.gold = gold;
+                start.gold = gold;
             }
-            let start = SettlementStart::from_config(raw_start, &resources, Arc::clone(&needs))
-                .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
             let id = world
                 .found_settlement_with_owner(
                     settlement.province,
@@ -280,7 +303,7 @@ impl ScenarioConfig {
 
 fn load_rule<T, E: std::fmt::Display>(
     directory: &Path,
-    name: &str,
+    name: impl AsRef<Path>,
     load: impl FnOnce(&Path) -> Result<T, E>,
 ) -> Result<T, ScenarioError> {
     let path = directory.join(name);
@@ -337,15 +360,9 @@ impl MapConfig {
                         "province_count must fit the generated map".into(),
                     ));
                 }
-                let mut rng = StdRng::seed_from_u64(seed);
                 Ok(WorldBuilder::generate_with_resources(
                     WorldDimensions { width, height },
-                    SeedConfig {
-                        points_seed_option: Some(seed),
-                        borders_seed_option: Some(rng.random()),
-                        elevation_seed_option: Some(rng.random()),
-                        moisture_seed_option: Some(rng.random()),
-                    },
+                    map_seeds(seed),
                     NoiseConfig::default(),
                     WarpConfig::default(),
                     ElevationTuningFineConfig::default(),
@@ -356,7 +373,40 @@ impl MapConfig {
                     resources,
                 ))
             }
+            Self::Continental {
+                width,
+                height,
+                province_columns,
+                province_rows,
+                seed,
+            } => {
+                map_area(width, height)?;
+                if !(1..=width).contains(&province_columns)
+                    || !(1..=height).contains(&province_rows)
+                {
+                    return Err(ScenarioError(
+                        "province_columns and province_rows must fit the continental map".into(),
+                    ));
+                }
+                Ok(WorldBuilder::generate_continental(
+                    WorldDimensions { width, height },
+                    map_seeds(seed),
+                    province_columns,
+                    province_rows,
+                    resources,
+                ))
+            }
         }
+    }
+}
+
+fn map_seeds(seed: u64) -> SeedConfig {
+    let mut rng = StdRng::seed_from_u64(seed);
+    SeedConfig {
+        points_seed_option: Some(seed),
+        borders_seed_option: Some(rng.random()),
+        elevation_seed_option: Some(rng.random()),
+        moisture_seed_option: Some(rng.random()),
     }
 }
 
@@ -470,6 +520,36 @@ mod tests {
             simulation.settlement(SettlementId(1)).unwrap().gold(),
             5_000
         );
+    }
+
+    #[test]
+    fn shared_settlement_start_allows_inline_and_gold_overrides() {
+        let source = REFERENCE.replace(
+            "rules_directory = \"..\"",
+            "rules_directory = \"..\"\nsettlement_start = \"settlement_start.toml\"",
+        );
+        let mut config: ScenarioConfig = toml::from_str(&source).unwrap();
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        config.settlements[1].start = None;
+        config.settlements[1].gold = Some(25);
+        let simulation = config.build(&base).unwrap().simulation;
+        let inline = simulation.settlement(SettlementId(0)).unwrap();
+        let shared = simulation.settlement(SettlementId(1)).unwrap();
+        assert_eq!(inline.population(), 80);
+        assert_eq!(shared.population(), 100);
+        assert_eq!(shared.gold(), 25);
+    }
+
+    #[test]
+    fn settlement_without_either_start_source_fails_with_its_number() {
+        let mut config: ScenarioConfig = toml::from_str(REFERENCE).unwrap();
+        config.settlements[1].start = None;
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        let error = config
+            .build(&base)
+            .err()
+            .expect("missing settlement profile");
+        assert!(error.to_string().contains("settlement 2:"), "{error}");
     }
 
     #[test]

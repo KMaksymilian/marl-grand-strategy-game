@@ -1,0 +1,113 @@
+# Shared five-nation training scenario for settlement and nation policies.
+seed = 2026
+turn_limit = 100
+rules_directory = ".."
+settlement_start = "settlement_start.toml"
+
+[map]
+kind = "continental"
+seed = 2112
+width = 30
+height = 32
+province_columns = 5
+province_rows = 4
+
+# Nation 1
+[[settlements]]
+province = 5
+capital = { x = 2, y = 11 }
+
+[[settlements]]
+province = 0
+capital = { x = 2, y = 3 }
+join_nation_of_settlement = 0
+
+[[settlements]]
+province = 6
+capital = { x = 8, y = 11 }
+join_nation_of_settlement = 0
+
+[[settlements]]
+province = 10
+capital = { x = 2, y = 19 }
+join_nation_of_settlement = 0
+
+# Nation 2
+[[settlements]]
+province = 2
+capital = { x = 14, y = 3 }
+
+[[settlements]]
+province = 1
+capital = { x = 8, y = 3 }
+join_nation_of_settlement = 4
+
+[[settlements]]
+province = 3
+capital = { x = 20, y = 3 }
+join_nation_of_settlement = 4
+
+[[settlements]]
+province = 7
+capital = { x = 14, y = 11 }
+join_nation_of_settlement = 4
+
+# Nation 3
+[[settlements]]
+province = 9
+capital = { x = 26, y = 11 }
+
+[[settlements]]
+province = 4
+capital = { x = 26, y = 3 }
+join_nation_of_settlement = 8
+
+[[settlements]]
+province = 8
+capital = { x = 20, y = 11 }
+join_nation_of_settlement = 8
+
+[[settlements]]
+province = 14
+capital = { x = 26, y = 19 }
+join_nation_of_settlement = 8
+
+# Nation 4
+[[settlements]]
+province = 11
+capital = { x = 8, y = 19 }
+
+[[settlements]]
+province = 12
+capital = { x = 14, y = 19 }
+join_nation_of_settlement = 12
+
+[[settlements]]
+province = 15
+capital = { x = 2, y = 27 }
+join_nation_of_settlement = 12
+
+[[settlements]]
+province = 16
+capital = { x = 8, y = 27 }
+join_nation_of_settlement = 12
+
+# Nation 5
+[[settlements]]
+province = 18
+capital = { x = 20, y = 27 }
+
+[[settlements]]
+province = 13
+capital = { x = 20, y = 19 }
+join_nation_of_settlement = 16
+
+[[settlements]]
+province = 17
+capital = { x = 14, y = 27 }
+join_nation_of_settlement = 16
+
+[[settlements]]
+province = 19
+capital = { x = 26, y = 27 }
+join_nation_of_settlement = 16

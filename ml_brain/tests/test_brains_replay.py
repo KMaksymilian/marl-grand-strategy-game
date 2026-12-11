@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
 from ml_brain.environment import _decode_step
-from ml_brain.episodes.journal import EpisodeJournal
+from ml_brain.episodes.journal import EpisodeJournal, _scenario_inputs
 from ml_brain.episodes.replay import EpisodeReplay, ReplayMismatch
 
 
@@ -45,6 +45,21 @@ class MarketAgent:
 def records(directory):
     """Load the recorded JSONL events from the episode artifact."""
     return [json.loads(line) for line in (directory / "turns.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+class ScenarioInputsTest(unittest.TestCase):
+    def test_hashes_settlement_start_profile_from_the_rules_directory(self):
+        """Record the digest of the selected profile alongside the existing rule files."""
+        with tempfile.TemporaryDirectory() as temporary:
+            scenario = Path(temporary) / "scenario.toml"
+            scenario.write_text(
+                f"rules_directory = {json.dumps(ROOT.as_posix())}\n"
+                'settlement_start = "settlement_start.toml"\n',
+                encoding="utf-8",
+            )
+            _, inputs = _scenario_inputs(scenario)
+        profile = (ROOT / "settlement_start.toml").read_bytes()
+        self.assertEqual(inputs["rules_sha256"]["settlement_start.toml"], hashlib.sha256(profile).hexdigest())
 
 
 class EpisodeReplayTest(unittest.TestCase):
@@ -94,6 +109,26 @@ class EpisodeReplayTest(unittest.TestCase):
         """Run the fixture episode through the real bridge and return its summary."""
         with DualRoleEnvironment(self.bridge, self.scenario) as environment:
             return self.orchestrator(environment).run_episode(SEED)
+
+    def test_replays_with_multi_digit_settlement_ids(self):
+        source = (ROOT / "scenarios" / "continental-training.toml").read_text(encoding="utf-8")
+        self.scenario.write_text(
+            source.replace('rules_directory = ".."', f"rules_directory = {json.dumps(ROOT.as_posix())}")
+            .replace("turn_limit = 100", "turn_limit = 1"),
+            encoding="utf-8",
+        )
+        self.journal = EpisodeJournal(
+            self.destination,
+            binary_path=self.bridge,
+            scenario_path=self.scenario,
+            revision="test",
+            scenario_seed=SEED,
+            policy_seed=17,
+            assignments=self.assignments,
+        )
+        self.assertTrue(self.run_episode().completed)
+        replay = EpisodeReplay(self.destination, binary_path=self.bridge).run()
+        self.assertEqual(replay.confirmed_turns, 1)
 
     def test_journal_rejects_mismatched_live_provenance_before_reset(self):
         """Verify that provenance mismatches are rejected before reset or artifact publication."""

@@ -4,9 +4,10 @@ import os
 from pathlib import Path
 from statistics import mean
 import unittest
+from unittest.mock import patch
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
-from ml_brain.balancing.policies import PROFILES, _best_site, make_agents
+from ml_brain.balancing.policies import PROFILES, Investment, _best_site, make_agents
 from ml_brain.balancing.runner import _capital_positions
 from ml_brain.contracts import DecisionContext
 from ml_brain.policies.codec import DecisionCodec
@@ -98,6 +99,54 @@ class BalancingProfileTest(unittest.TestCase):
                     {"type": "set_building_workers", "building_id": 2, "workers": second},
                     {"type": "set_building_workers", "building_id": 1, "workers": first},
                 ])
+
+    def test_stale_sale_refresh_preserves_scheduled_plantation(self):
+        _, settlements = make_agents()
+        agent = settlements["balanced"]
+        allowed = ("set_storage_order", "set_building_workers", "construct", "publish_market_offers")
+        context = DecisionContext(21, 0, "settlement", allowed, 0, 100.0)
+        observation = {
+            "turn": 21,
+            "needs_per_turn": {"Grain": 7_500, "Wood": 2_000},
+            "inventory": {
+                "stored": {"Grain": 6_526, "Wood": 26_666},
+                "stored_total": 33_192,
+                "capacity": 130_000,
+            },
+            "building_types": [],
+            "buildings": [],
+            "projects": [],
+            "gold": 0,
+            "trade_partners": [{"settlement_id": 1, "trade_allowed": True}],
+            "trade": {
+                "market_offers": [
+                    {"resource": "Grain", "side": "sell", "units": 5_626, "price_per_unit": 2},
+                ],
+                "known_markets": [],
+                "caravans_in_transit": 0,
+                "caravans_returning": 0,
+            },
+        }
+        plantation = {"type": "construct", "building_type": "plantation", "position": {"x": 27, "y": 20}}
+        investment = Investment(plantation, {"Wood": 20_000}, 1, False, True)
+        release = {"type": "set_building_workers", "building_id": 0, "workers": 0}
+        assign = {"type": "set_building_workers", "building_id": 2, "workers": 25}
+        discretionary = {"type": "set_building_workers", "building_id": 3, "workers": 1}
+        refresh = {
+            "type": "publish_market_offers",
+            "offers": [{"resource": "Wood", "side": "sell", "units": 666, "price_per_unit": 2}],
+        }
+        for storage_order, staffing in (
+            (["Wood", "Grain"], [release, assign]),
+            (["Grain", "Wood"], [release, assign, discretionary]),
+        ):
+            with self.subTest(storage_order=storage_order):
+                observation["inventory"]["storage_order"] = storage_order
+                with patch.object(type(agent), "staffing", return_value=staffing), patch.object(
+                    type(agent), "investment", return_value=investment,
+                ):
+                    decision = DecisionCodec().validate(agent.decide(observation, context), "settlement", allowed)
+                self.assertEqual(decision["actions"], [release, assign, plantation, refresh])
 
 
 class BalancingStrategyIntegrationTest(unittest.TestCase):

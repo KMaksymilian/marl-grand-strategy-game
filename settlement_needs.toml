@@ -2,15 +2,15 @@
 
 [[tiers]]
 min_population = 1
-inventory_units_per_resident_per_turn = { wood = 8, bread = 9 }
+inventory_units_per_resident_per_turn = { wood = 10, bread = 10 }
 
 [[tiers]]
 min_population = 250
-inventory_units_per_resident_per_turn = { meat = 8 }
+inventory_units_per_resident_per_turn = { meat = 10 }
 
 [[tiers]]
 min_population = 500
-inventory_units_per_resident_per_turn = { fish = 9, beer = 5 }
+inventory_units_per_resident_per_turn = { fish = 10, beer = 5 }
 
 [[tiers]]
 min_population = 750
@@ -22,8 +22,8 @@ inventory_units_per_resident_per_turn = { dates = 5, tools = 5 }
 
 [[tiers]]
 min_population = 1200
-inventory_units_per_resident_per_turn = { smoked_fish = 6 }
+inventory_units_per_resident_per_turn = { smoked_fish = 5 }
 
 [[tiers]]
 min_population = 1450
-inventory_units_per_resident_per_turn = { date_syrup = 6 }
+inventory_units_per_resident_per_turn = { date_syrup = 5 }

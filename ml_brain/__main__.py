@@ -12,7 +12,7 @@ import tomllib
 
 from .policies.agents import NationModelAgent, SettlementModelAgent
 from .policies.assignment import AssignmentPolicy
-from .contracts import JsonObject
+from .contracts import DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, JsonObject, _uint
 from .environment import BridgeError, DualRoleEnvironment
 from .episodes.evaluation import MetricSelection, PairedExperimentRunner
 from .episodes.journal import EpisodeJournal
@@ -109,6 +109,7 @@ class _Runtime:
     agents: dict
     roles: dict
     backends: dict
+    command_limit: int | None
 
     @classmethod
     def from_config(cls, config):
@@ -120,6 +121,13 @@ class _Runtime:
             for key in ("actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s")
         }
         backends = _validate_backends(config.get("backends", {}))
+        command_limit = None
+        if "decision_contract" in config:
+            decision = _options(config["decision_contract"], {"command_limit"}, "decision_contract")
+            try:
+                command_limit = _uint(decision.get("command_limit", DEFAULT_COMMAND_LIMIT), 32)
+            except ValueError as error:
+                raise ValueError("decision_contract.command_limit must be an unsigned 32-bit integer") from error
         agents = _table(config["agents"], "agents")
         roles = {}
         for key, spec in agents.items():
@@ -139,7 +147,7 @@ class _Runtime:
             if kind == "model" and spec.get("backend") not in backends:
                 raise ValueError(f"{name} must select a configured backend")
             roles[key] = role
-        return cls(**timeouts, agents=agents, roles=roles, backends=backends)
+        return cls(**timeouts, agents=agents, roles=roles, backends=backends, command_limit=command_limit)
 
     def validate(self, assignments):
         """Check that every assignment points to an agent configured for the correct role."""
@@ -186,6 +194,16 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
     if destination.exists():
         raise FileExistsError(destination)
     agents = runtime.selected_agents(assignments)
+    execution = {
+        "variant": variant, "agents": agents,
+        "actor_timeout_s": runtime.actor_timeout_s,
+        "turn_decision_timeout_s": runtime.turn_decision_timeout_s,
+        "bridge_timeout_s": runtime.bridge_timeout_s,
+    }
+    if runtime.command_limit is not None:
+        execution["decision_contract"] = {
+            "version": DECISION_CONTRACT_VERSION, "command_limit": runtime.command_limit,
+        }
     with ExitStack() as cleanup:
         backends = runtime.build_backends(agents, cleanup)
         registries = runtime.build_agents(agents, backends)
@@ -194,15 +212,12 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
             scenario_seed=seed, policy_seed=policy_seed, assignments=assignments,
             expected_turn_limit=horizon,
             backends={key: backend.identity() for key, backend in backends.items()},
-            execution={
-                "variant": variant, "agents": agents,
-                "actor_timeout_s": runtime.actor_timeout_s,
-                "turn_decision_timeout_s": runtime.turn_decision_timeout_s,
-                "bridge_timeout_s": runtime.bridge_timeout_s,
-            },
+            execution=execution,
         )
         environment = cleanup.enter_context(
-            DualRoleEnvironment(bridge, scenario, timeout_s=runtime.bridge_timeout_s)
+            DualRoleEnvironment(
+                bridge, scenario, timeout_s=runtime.bridge_timeout_s, command_limit=runtime.command_limit,
+            )
         )
         summary = EpisodeOrchestrator(
             environment, assignments, nation_agents=registries["nation"],
@@ -219,6 +234,7 @@ def _run(args, config, runtime):
     _options(config, {
         "version", "scenario", "scenario_seed", "policy_seed", "expected_turn_limit", "variant",
         "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
+        "decision_contract",
     }, "run configuration")
     scenario = Path(config["scenario"])
     seed, policy_seed = config["scenario_seed"], config["policy_seed"]
@@ -271,6 +287,7 @@ def _compare(args, config, runtime):
     _options(config, {
         "version", "policy_seed", "baseline_id", "seeds", "scenarios", "alternative", "metrics",
         "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
+        "decision_contract",
     }, "compare configuration")
     experiment = PairedExperimentRunner.from_config(config, directory=args.config.resolve().parent, revision=args.revision)
     metrics = _metric_selections(config)

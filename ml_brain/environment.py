@@ -11,6 +11,7 @@ from time import monotonic
 from typing import Any
 
 from .contracts import (
+    DECISION_CONTRACT_VERSION,
     JsonObject,
     NationDecision,
     SettlementDecision,
@@ -174,10 +175,12 @@ class DualRoleEnvironment:
         scenario_path: str | Path,
         *,
         timeout_s: float = 30,
+        command_limit: int | None = None,
     ) -> None:
         """Start the Rust bridge for the scenario and initialize serialized access to the session."""
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
+        self._command_limit = None if command_limit is None else _uint(command_limit, 32)
         self._source_paths = (Path(binary_path).resolve(), Path(scenario_path).resolve())
         try:
             self._process = subprocess.Popen(
@@ -281,6 +284,10 @@ class DualRoleEnvironment:
         command: JsonObject = {"op": "reset"}
         if seed is not None:
             command["seed"] = _uint(seed)
+        if self._command_limit is not None:
+            command["decision_contract"] = {
+                "version": DECISION_CONTRACT_VERSION, "command_limit": self._command_limit,
+            }
         with self._lock:
             self._ensure_open()
             turn = self._state.turn if self._state is not None else None
@@ -288,12 +295,15 @@ class DualRoleEnvironment:
                 state = _decode_state(_result_or_rejection(self._exchange(_json_line(command)), turn))
                 if state.turn != 0:
                     raise ValueError("reset did not return the initial turn")
+                opening = _OpeningState.from_state(state)
+                if opening.command_limit != self._command_limit:
+                    raise ValueError("reset did not return the requested decision contract")
             except StepRejected as error:
                 raise BridgeError(str(error)) from error
             except (OSError, EOFError, ValueError, KeyError, TypeError, RecursionError) as error:
                 self._stop(abort=True)
                 raise BridgeError(f"could not confirm Rust reset: {error}") from error
-            self._state = _OpeningState.from_state(state)
+            self._state = opening
             return state
 
     def step(self, request: TurnRequest) -> TurnResponse:

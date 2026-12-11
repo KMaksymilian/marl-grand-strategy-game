@@ -15,7 +15,7 @@ from .policies.rl import RLAgent
 from .backends.base import ModelReply
 from .policies.codec import DecisionCodec, InvalidChoiceError
 from .contracts import (
-    Action, DecisionContext, JsonObject, NationDecision, NationObservation, Role,
+    DEFAULT_COMMAND_LIMIT, Action, DecisionContext, JsonObject, NationDecision, NationObservation, Role,
     SettlementDecision, SettlementObservation, TurnRequest, TurnResponse, TurnState,
 )
 from .environment import StepOutcomeUnknown, StepRejected, serialize_step_request
@@ -247,7 +247,15 @@ class EpisodeOrchestrator:
             action_types = opening.settlement_action_types
             observation = deepcopy(opening.settlement_observations[entity_id])
 
-        context = DecisionContext(opening.turn, entity_id, role, action_types, binding.policy_seed, deadline)
+        contract = opening.decision_contract
+        candidates = None
+        if contract is not None:
+            candidates = contract.nations[entity_id] if role == "nation" else contract.settlements[entity_id]
+        context = DecisionContext(
+            opening.turn, entity_id, role, action_types, binding.policy_seed, deadline,
+            command_limit=contract.command_limit if contract is not None else DEFAULT_COMMAND_LIMIT,
+            candidates=deepcopy(candidates),
+        )
         return self._invoke_agent(agent, observation, context, started)
 
     def _invoke_agent(
@@ -294,7 +302,9 @@ class EpisodeOrchestrator:
         self, choice: object, context: DecisionContext,
     ) -> tuple[ChoiceStatus, tuple[Action, ...]]:
         """Validate a choice against the role's action types and classify it for the turn record."""
-        normalized = self._codec.validate(choice, context.role, context.allowed_action_types)
+        normalized = self._codec.validate(
+            choice, context.role, context.allowed_action_types, command_limit=context.command_limit,
+        )
         if normalized["kind"] == "actions":
             return "submitted", tuple(normalized["actions"])
         return "abstain", ()

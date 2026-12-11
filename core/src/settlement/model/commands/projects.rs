@@ -41,9 +41,7 @@ impl Settlement {
         cost: ProjectCost,
         space: &mut impl ConstructionSpace,
     ) -> Result<(), ProjectError> {
-        self.validate_project_materials(&definition, &cost)?;
-        self.validate_new_building_rules(&definition)
-            .map_err(ProjectError::BuildingRule)?;
+        self.construction_capacity(&definition, &cost)?;
         space
             .evaluate_site(position, definition.site_requirements())
             .map_err(ProjectError::Territory)?;
@@ -77,6 +75,17 @@ impl Settlement {
                 .expect("new reservation is unchanged");
             ProjectError::DuplicateProject(id)
         })
+    }
+
+    /// Validate the blueprint and report free places in its shared limit group.
+    pub(crate) fn construction_capacity(
+        &self,
+        definition: &BuildingDefinition,
+        cost: &ProjectCost,
+    ) -> Result<Option<u32>, ProjectError> {
+        self.validate_project_materials(definition, cost)?;
+        self.new_building_capacity(definition)
+            .map_err(ProjectError::BuildingRule)
     }
 
     // Request upgrading existing building

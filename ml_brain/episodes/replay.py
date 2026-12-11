@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
-from ..contracts import JsonObject, _object, _uint
+from ..contracts import DECISION_CONTRACT_VERSION, JsonObject, _object, _uint
 from ..environment import BridgeError, BridgeStartupError, DualRoleEnvironment, _decode_request, _json_line, _load_json
 from .journal import _ARTIFACT_FILES, _FORMAT_VERSIONS, _file_sha256, _scenario_inputs, _sha256
 
@@ -67,6 +67,30 @@ def _record_data(record: JsonObject, key: str, turn: int) -> JsonObject:
         return _object(record[key])
     except (ValueError, KeyError) as error:
         raise ReplayMismatch(f"turn {turn}.{key}: missing or invalid record") from error
+
+
+def _opening_state(reset: JsonObject | None) -> tuple[JsonObject, int | None]:
+    """Recover the recorded opening and optional reset configuration."""
+    if reset is None or reset.get("kind") != "reset":
+        raise ReplayMismatch("turn 0: missing reset record")
+    _require_turn(reset, 0)
+    state = _record_data(reset, "state", 0)
+    contract = state.get("decision_contract")
+    if contract is None:
+        return state, None
+    try:
+        contract = _object(contract)
+        if _uint(contract["version"], 32) != DECISION_CONTRACT_VERSION:
+            raise ValueError("unsupported decision contract version")
+        return state, _uint(contract["command_limit"], 32)
+    except (ValueError, KeyError) as error:
+        raise ReplayMismatch(f"turn 0.state.decision_contract: {error}") from error
+
+
+def _match_legacy_state(expected: JsonObject, actual: JsonObject) -> None:
+    """Allow older journals to omit the absent opt-in field."""
+    if "decision_contract" not in expected and actual.get("decision_contract") is None:
+        actual.pop("decision_contract", None)
 
 
 def _require_turn(record: JsonObject, turn: int) -> None:
@@ -160,8 +184,13 @@ class EpisodeReplay:
             raise ReplayMismatch("manifest.scenario: missing scenario path") from error
         self._verify_inputs(manifest, scenario)
         try:
-            with DualRoleEnvironment(self._binary, scenario, timeout_s=self._timeout_s) as bridge:
-                report = self._replay(bridge, manifest, mode, complete)
+            records = _records(self._artifact / "turns.jsonl", partial=not complete)
+            opening, command_limit = _opening_state(next(records, None))
+            with DualRoleEnvironment(
+                self._binary, scenario, timeout_s=self._timeout_s, command_limit=command_limit,
+            ) as bridge:
+                self._reset(bridge, opening, manifest)
+                report = self._replay(bridge, manifest, mode, complete, records)
         except (BridgeStartupError, OSError) as error:
             raise ReplayMismatch(f"cannot read the episode or start Rust: {error}") from error
         if complete:
@@ -170,11 +199,10 @@ class EpisodeReplay:
 
     def _replay(
         self, bridge: DualRoleEnvironment, manifest: JsonObject, mode: ReplayMode, complete: bool,
+        records: Iterator[JsonObject],
     ) -> ReplayReport:
-        """Verify the reset and sequentially replay confirmed turns until the recorded episode ends."""
+        """Sequentially replay confirmed turns until the recorded episode ends."""
         horizon = manifest["horizon"]
-        records = _records(self._artifact / "turns.jsonl", partial=not complete)
-        self._reset(bridge, next(records, None), manifest)
 
         confirmed = 0
         pending = None
@@ -207,16 +235,15 @@ class EpisodeReplay:
         )
 
     @staticmethod
-    def _reset(bridge: DualRoleEnvironment, reset: JsonObject | None, manifest: JsonObject) -> None:
+    def _reset(bridge: DualRoleEnvironment, opening: JsonObject, manifest: JsonObject) -> None:
         """Reset the bridge with the recorded seed and compare its opening state with the reset event."""
-        if reset is None or reset.get("kind") != "reset":
-            raise ReplayMismatch("turn 0: missing reset record")
-        _require_turn(reset, 0)
         try:
             state = bridge.reset(seed=manifest["reset_seed"])
         except (BridgeError, TimeoutError) as error:
             raise ReplayMismatch(f"turn 0.reset: {error}") from error
-        _compare(_record_data(reset, "state", 0), _load_json(_json_line(asdict(state))), "turn 0.state")
+        actual = _load_json(_json_line(asdict(state)))
+        _match_legacy_state(opening, actual)
+        _compare(opening, actual, "turn 0.state")
 
     @staticmethod
     def _confirm(
@@ -231,4 +258,7 @@ class EpisodeReplay:
             result = bridge.step_serialized(payload)
         except BridgeError as error:
             raise ReplayMismatch(f"turn {turn}.request: {error}") from error
-        _compare(expected, _load_json(_json_line(asdict(result))), f"turn {turn}.result")
+        actual = _load_json(_json_line(asdict(result)))
+        if isinstance(expected.get("state"), dict):
+            _match_legacy_state(expected["state"], actual["state"])
+        _compare(expected, actual, f"turn {turn}.result")

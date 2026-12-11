@@ -33,6 +33,7 @@ zawierają komplet ustawień referencyjnych.
 | `actor_timeout_s` | Dodatni, skończony limit czasu pojedynczej decyzji w sekundach. |
 | `turn_decision_timeout_s` | Dodatni, skończony wspólny limit zbierania decyzji dla tury w sekundach. |
 | `bridge_timeout_s` | Dodatni, skończony limit pojedynczej wymiany z Rustem w sekundach. |
+| `[decision_contract]` | Włącza kontrakt kandydatów V1. Opcjonalne `command_limit` to limit komend na aktora i turę, domyślnie 4. Wartość 0 pozwala na abstencję. |
 | `[agents.<klucz>]` | Wybiera typ decydenta. Klucz służy do przypisań. |
 | `[assignment.nation]`, `[assignment.settlement]` | Mapy dziesiętnych ID aktorów na klucze agentów, osobne dla każdej roli. |
 | `[assignment.defaults]` | Opcjonalne klucze `nation` i `settlement` dla aktorów bez jawnego przypisania. |
@@ -41,6 +42,12 @@ Dla `run` podaj `scenario` jako ścieżkę bezwzględną lub względną od
 katalogu roboczego, `scenario_seed` jako nieujemną liczbę całkowitą z
 zakresu 64 bitów i `expected_turn_limit` zgodny z `turn_limit` scenariusza.
 Opcjonalne `variant` domyślnie ma wartość `baseline`.
+
+Sekcja `[decision_contract]` działa w `run` i `compare`. V1 udostępnia
+politykom modelowym wybór typu i pola budowy dla osady oraz odbiorcy i kwoty
+subsydium w złocie dla państwa. Runner zapisuje wersję i limit w dzienniku,
+a `replay` przywraca je przy resecie. Przykład ustawienia limitu 5 znajduje
+się w opisie kontraktu. [Kontrakt decyzji V1](../../architecture/implementation/turn_contract.md#decision-candidates-v1)
 
 Dla `compare` podaj co najmniej jedno `[[scenarios]]` z polami `id`,
 `path` i `expected_turn_limit` oraz `[seeds]` z rozłącznymi, niepustymi

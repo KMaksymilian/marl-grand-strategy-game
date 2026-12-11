@@ -7,6 +7,8 @@ from typing import Any, Literal, NotRequired, TypedDict, cast
 JsonObject = dict[str, Any]
 Action = Mapping[str, Any]
 Role = Literal["nation", "settlement"]
+DECISION_CONTRACT_VERSION = 1
+DEFAULT_COMMAND_LIMIT = 4
 
 
 class OwnedSettlementObservation(TypedDict):
@@ -85,6 +87,34 @@ NationChoice = ActionsChoice | AbstainChoice
 SettlementChoice = ActionsChoice | AbstainChoice
 
 
+class ConstructionGroup(TypedDict):
+    building_type: str
+    sites: list[int]
+    limit_group: NotRequired[str | None]
+
+
+class SettlementCandidates(TypedDict):
+    construct: list[ConstructionGroup]
+    construction_limits: dict[str, int]
+
+
+class SubsidyCandidates(TypedDict):
+    settlement_ids: list[int]
+    gold_max: int
+
+
+class NationCandidates(TypedDict):
+    subsidize: SubsidyCandidates | None
+
+
+@dataclass(frozen=True)
+class DecisionContract:
+    version: int
+    command_limit: int
+    nations: dict[int, NationCandidates]
+    settlements: dict[int, SettlementCandidates]
+
+
 @dataclass(frozen=True)
 class DecisionContext:
     turn: int
@@ -93,6 +123,8 @@ class DecisionContext:
     allowed_action_types: tuple[str, ...]
     policy_seed: int
     deadline: float
+    command_limit: int = DEFAULT_COMMAND_LIMIT
+    candidates: NationCandidates | SettlementCandidates | None = None
 
 
 @dataclass(frozen=True)
@@ -162,6 +194,7 @@ class TurnState:
     settlement_observations: dict[int, SettlementObservation]
     nation_action_types: tuple[str, ...]
     settlement_action_types: tuple[str, ...]
+    decision_contract: DecisionContract | None = None
 
 
 @dataclass(frozen=True)
@@ -182,6 +215,7 @@ class _OpeningState:
     settlement_owners: dict[int, int]
     nation_action_types: tuple[str, ...]
     settlement_action_types: tuple[str, ...]
+    command_limit: int | None
 
     @classmethod
     def from_state(cls, state: TurnState) -> "_OpeningState":
@@ -196,6 +230,7 @@ class _OpeningState:
             },
             state.nation_action_types,
             state.settlement_action_types,
+            state.decision_contract.command_limit if state.decision_contract is not None else None,
         )
 
 
@@ -242,10 +277,84 @@ def _action_types(value: Any) -> tuple[str, ...]:
     return tuple(types)
 
 
+def _ordered_ids(value: Any, bits: int) -> list[int]:
+    ids = [_uint(item, bits) for item in _array(value)]
+    if not ids or ids != sorted(set(ids)):
+        raise ValueError("candidate IDs must be nonempty and strictly increasing")
+    return ids
+
+
+def _decode_nation_candidates(value: Any, observation: JsonObject) -> NationCandidates:
+    candidates = _object(value)
+    if candidates.keys() != {"subsidize"}:
+        raise ValueError("unexpected nation candidate fields")
+    if candidates["subsidize"] is not None:
+        subsidy = _object(candidates["subsidize"])
+        if subsidy.keys() != {"settlement_ids", "gold_max"}:
+            raise ValueError("unexpected subsidy candidate fields")
+        ids = _ordered_ids(subsidy["settlement_ids"], 32)
+        owned = {_uint(_object(row)["settlement_id"], 32) for row in observation["settlements"]}
+        amount = _uint(subsidy["gold_max"], 32)
+        if not set(ids) <= owned or amount == 0 or amount != min(observation["treasury"], 2**32 - 1):
+            raise ValueError("subsidy candidates do not match the nation observation")
+    return cast(NationCandidates, candidates)
+
+
+def _decode_settlement_candidates(value: Any, observation: JsonObject) -> SettlementCandidates:
+    candidates = _object(value)
+    if candidates.keys() != {"construct", "construction_limits"}:
+        raise ValueError("unexpected settlement candidate fields")
+    limits = _object(candidates["construction_limits"])
+    for group, capacity in limits.items():
+        if not group or _uint(capacity, 32) == 0:
+            raise ValueError("construction group capacity must be positive")
+    types = {row["building_type"] for row in _array(observation["building_types"])}
+    territory_size = len(_array(observation["territory"]))
+    previous_type = ""
+    for row in _array(candidates["construct"]):
+        construction = _object(row)
+        if construction.keys() - {"building_type", "sites", "limit_group"}:
+            raise ValueError("unexpected construction candidate fields")
+        kind = construction["building_type"]
+        if not isinstance(kind, str) or kind <= previous_type or kind not in types:
+            raise ValueError("construction types must be distinct, ordered, and observed")
+        previous_type = kind
+        sites = _ordered_ids(construction["sites"], 64)
+        if sites[-1] >= territory_size:
+            raise ValueError("construction site is outside the observed territory")
+        group = construction.get("limit_group")
+        if group is not None and (not isinstance(group, str) or group not in limits):
+            raise ValueError("construction group capacity is missing")
+    return cast(SettlementCandidates, candidates)
+
+
+def _decode_decision_contract(
+    value: Any, nations: dict[int, JsonObject], settlements: dict[int, JsonObject],
+) -> DecisionContract:
+    contract = _object(value)
+    if contract.keys() != {"version", "command_limit", "nations", "settlements"}:
+        raise ValueError("unexpected decision contract fields")
+    version = _uint(contract["version"], 32)
+    if version != DECISION_CONTRACT_VERSION:
+        raise ValueError("unsupported decision contract version")
+    nation_candidates = _object(contract["nations"])
+    settlement_candidates = _object(contract["settlements"])
+    if nation_candidates.keys() != {str(actor) for actor in nations} or settlement_candidates.keys() != {
+        str(actor) for actor in settlements
+    }:
+        raise ValueError("candidate actors do not match the opening observations")
+    return DecisionContract(
+        version,
+        _uint(contract["command_limit"], 32),
+        {actor: _decode_nation_candidates(nation_candidates[str(actor)], row) for actor, row in nations.items()},
+        {actor: _decode_settlement_candidates(settlement_candidates[str(actor)], row) for actor, row in settlements.items()},
+    )
+
+
 def _decode_state(value: Any) -> TurnState:
     """Validate a bridge state payload and assemble typed observations for both roles."""
     state = _object(value)
-    if state.keys() != {
+    if state.keys() - {"decision_contract"} != {
         "turn", "turn_limit", "episode_ended", "nation_observations",
         "settlement_observations", "nation_action_types", "settlement_action_types",
     }:
@@ -270,6 +379,8 @@ def _decode_state(value: Any) -> TurnState:
         cast(dict[int, SettlementObservation], settlements),
         _action_types(state["nation_action_types"]),
         _action_types(state["settlement_action_types"]),
+        _decode_decision_contract(state["decision_contract"], nations, settlements)
+        if "decision_contract" in state else None,
     )
 
 
@@ -340,6 +451,7 @@ def _decode_step(
     """Validate the next turn, action outcomes, and lifecycle and return the confirmed response."""
     response = _object(value)
     state = _decode_state(response["state"])
+    closing = _OpeningState.from_state(state)
     if (
         request.turn != opening.turn
         or opening.turn >= opening.turn_limit
@@ -347,6 +459,7 @@ def _decode_step(
         or state.turn_limit != opening.turn_limit
         or state.nation_action_types != opening.nation_action_types
         or state.settlement_action_types != opening.settlement_action_types
+        or closing.command_limit != opening.command_limit
     ):
         raise ValueError("step returned an unexpected closing state")
     nations = _result_items(
@@ -361,7 +474,6 @@ def _decode_step(
         [(row.settlement_id, row.actions) for row in request.settlement_decisions],
         opening.settlement_owners.keys(),
     )
-    closing = _OpeningState.from_state(state)
     result = TurnResponse(
         state,
         tuple(NationDecisionResult(actor_id, results) for actor_id, results in nations),

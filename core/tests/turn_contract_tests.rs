@@ -1,8 +1,11 @@
 use serde_json::{Value, json};
 use simulation_core::application::scenario::Scenario;
 use simulation_core::application::turn_contract::{
-    OwnerChange, TurnErrorCode, TurnRequest, observe, step,
+    OwnerChange, TurnErrorCode, TurnRequest, observe, observe_with_contract, step,
+    step_with_contract,
 };
+use simulation_core::buildings::passive::{BuildingPlacementLimit, PassiveBuildingRules};
+use simulation_core::buildings::{catalog::BuildingCatalog, definition::BuildingDefinition};
 use simulation_core::ids::{NationId, SettlementId};
 use simulation_core::military::UnitTypeId;
 use simulation_core::settlement::Settlement;
@@ -10,6 +13,7 @@ use simulation_core::settlement::observation::SettlementObservation;
 use simulation_core::simulation::{
     NationAction, NationActionEffect, NationActionOutcome, NationDecision, Simulation,
 };
+use simulation_core::spatial::site::SiteRequirements;
 use simulation_core::world::{Map, Province, World, terrain::area::Area};
 use std::path::Path;
 use std::sync::Arc;
@@ -263,6 +267,77 @@ fn simulation() -> Simulation {
     seller.deposit_gold(17);
     world.add_settlement(20, seller).unwrap();
     Simulation::new(world).unwrap()
+}
+
+#[test]
+fn construction_choices_group_only_sites_that_satisfy_each_blueprint() {
+    let settlement_id = SettlementId(1);
+    let land = Area::new(0.5, 0.5);
+    let ocean = Area::new(0.1, 0.5);
+    let mut world = World::new(
+        Map::new(4, 1, vec![ocean, land, land, land], vec![10; 4]),
+        vec![Province::new(10)],
+    );
+    world
+        .add_settlement(10, Settlement::new(settlement_id, 100, 5, Arc::default()))
+        .unwrap();
+    let farm = BuildingDefinition::new("farm", "Farm", 1, 0, vec![], Default::default()).unwrap();
+    let mill = BuildingDefinition::new("mill", "Mill", 1, 0, vec![], Default::default())
+        .unwrap()
+        .with_site_requirements(SiteRequirements::default().requiring_coast())
+        .with_passive_rules(PassiveBuildingRules {
+            limit: Some(BuildingPlacementLimit {
+                group: "mills".into(),
+                maximum: 1,
+            }),
+            ..PassiveBuildingRules::default()
+        });
+    let mut catalog = BuildingCatalog::default();
+    catalog.register(mill);
+    catalog.register(farm);
+    world.set_building_catalog(catalog);
+    let mut simulation = Simulation::new(world).unwrap();
+    let contract = serde_json::from_value(json!({"version": 1})).unwrap();
+    let opening =
+        || serde_json::to_value(observe_with_contract(&simulation, 1, Some(contract))).unwrap();
+    let observed = opening();
+    assert_eq!(observed, opening());
+    assert_eq!(observed["decision_contract"]["command_limit"], 4);
+    assert_eq!(
+        observed["decision_contract"]["settlements"]["1"],
+        json!({
+            "construct": [
+                {"building_type": "farm", "sites": [1, 2, 3], "limit_group": null},
+                {"building_type": "mill", "sites": [1], "limit_group": "mills"}
+            ],
+            "construction_limits": {"mills": 1}
+        })
+    );
+    let request = serde_json::from_value(json!({
+        "turn": 0,
+        "nation_decisions": [],
+        "settlement_decisions": [{"settlement_id": 1, "actions": [
+            {"type": "construct", "building_type": "mill", "position": {"x": 2, "y": 0}},
+            {"type": "construct", "building_type": "farm", "position": {"x": 2, "y": 0}},
+            {"type": "construct", "building_type": "mill", "position": {"x": 1, "y": 0}}
+        ]}]
+    }))
+    .unwrap();
+    let result = step_with_contract(&mut simulation, 1, request, Some(contract)).unwrap();
+    let outcomes: Vec<_> = result.settlement_decisions[0]
+        .results
+        .iter()
+        .map(|result| result.is_applied())
+        .collect();
+    assert_eq!(outcomes, [false, true, true]);
+    let closing = serde_json::to_value(result.state).unwrap();
+    assert_eq!(
+        closing["decision_contract"]["settlements"]["1"],
+        json!({
+            "construct": [{"building_type": "farm", "sites": [3], "limit_group": null}],
+            "construction_limits": {}
+        })
+    );
 }
 
 #[test]

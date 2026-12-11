@@ -1,0 +1,387 @@
+{
+  "bridge_sha256": "08051f60a1399cf94ec23d891b5c7a94f64f7d02f9dfae58f5093ecba014d3cd",
+  "depletion": {
+    "base": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "forest-85": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "forest-93": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "grass-90": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "input-40": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 3
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 3
+      }
+    },
+    "mix-137": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 3
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 3
+      }
+    },
+    "mix-150": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 3
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 3
+      }
+    },
+    "mix-output": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "output-53": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "saved": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "yield-115": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "yield-137": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    },
+    "yield-150": {
+      "forest": {
+        "Bread": 4,
+        "Grain": 2
+      },
+      "grassland": {
+        "Bread": 4,
+        "Grain": 2
+      }
+    }
+  },
+  "finalist": "mix-150",
+  "rules": {
+    "base": "ea59113845683cafa63b5a43cbef1469e633c94964ca816d16026b284fc7a139",
+    "forest-85": "7a346b056bfd11a415f96c13cf4c140bd98cfa58ab1b0234cc45c03a676c526c",
+    "forest-93": "e9b7552ea9d9e2a44717968f85ec5dd8639f982cf0311f259fea50fe39fa31a8",
+    "grass-90": "f6ce2adbd5c34d2f66f208f06ad63de7895e8afcad3d2d412c8bcaffd5bad22f",
+    "input-40": "61ce86074af76dbd7373056fcae358002b7d046181d07d74009dea00e6f06c1a",
+    "mix-137": "7d82782358d54b3e99ebba34b5bb1f7bcac6132cc25b72f2df224bfd7173fedb",
+    "mix-150": "6925787fc981c20d6cc5f7bc76786377179894ddf21e0b0279ab3c783859a3ee",
+    "mix-output": "e401961da7f9217aa4a1a1b86201e435cb3e05d07faf6d07938fd3aee31ea7fc",
+    "output-53": "715d59f80efeee812f9c81d2879d28804b4aeb66bc55db9c29a64a54db5e3b0d",
+    "saved": "6ed93aac16f87a929717c812977585b8f28b2bcbc8961f6e50c3b572ca326f81",
+    "yield-115": "7cb9c49434ed1fcd742957e28fb24a628e3588d8199f02a8515e1f5e4b8d4209",
+    "yield-137": "a9cb1dc671fb49a59ae89d32259509a0b1813497c86349d6bee7f07af0830f7d",
+    "yield-150": "f0a911ac3496e25694eca84c5eae54f94de8533e0d30b7cf4b21c2319c61be83"
+  },
+  "summary": {
+    "base": {
+      "forest": {
+        "Bread": 0.727706498951782,
+        "Grain": 0.45125366876310274,
+        "final_population": 150,
+        "food": 0.5894800838574423,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.9353474823137744,
+        "Grain": 0.5986960743515051,
+        "final_population": 152,
+        "food": 0.7670217783326397,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "forest-85": {
+      "forest": {
+        "Bread": 0.8122493887530562,
+        "Grain": 0.6191143710948112,
+        "final_population": 155,
+        "food": 0.7156818799239337,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8319475164011246,
+        "Grain": 0.6947428928459857,
+        "final_population": 173,
+        "food": 0.7633452046235552,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "forest-93": {
+      "forest": {
+        "Bread": 0.8175348837209302,
+        "Grain": 0.6583772609819122,
+        "final_population": 164,
+        "food": 0.7379560723514211,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8319475164011246,
+        "Grain": 0.6947428928459857,
+        "final_population": 173,
+        "food": 0.7633452046235552,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "grass-90": {
+      "forest": {
+        "Bread": 0.7475905118601748,
+        "Grain": 0.5539187127202109,
+        "final_population": 152,
+        "food": 0.6507546122901928,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8108869223205506,
+        "Grain": 0.6420609636184857,
+        "final_population": 161,
+        "food": 0.7264739429695182,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "input-40": {
+      "forest": {
+        "Bread": 0.8039082834125181,
+        "Grain": 0.6002341114094883,
+        "final_population": 153,
+        "food": 0.7020711974110032,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8612916136074222,
+        "Grain": 0.7409617367048693,
+        "final_population": 185,
+        "food": 0.8011266751561458,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "mix-137": {
+      "forest": {
+        "Bread": 0.8554301369863013,
+        "Grain": 0.7326538812785388,
+        "final_population": 183,
+        "food": 0.7940420091324201,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.9179415456338533,
+        "Grain": 0.8069451915605762,
+        "final_population": 195,
+        "food": 0.8624433685972148,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "mix-150": {
+      "forest": {
+        "Bread": 0.9057127487896719,
+        "Grain": 0.7944629729245114,
+        "final_population": 195,
+        "food": 0.8500878608570916,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.9881740370898716,
+        "Grain": 0.8847194484070375,
+        "final_population": 207,
+        "food": 0.9364467427484546,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "mix-output": {
+      "forest": {
+        "Bread": 1.0,
+        "Grain": 0.7580399927940912,
+        "final_population": 191,
+        "food": 0.8790199963970455,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 1.0,
+        "Grain": 0.8125484599833511,
+        "final_population": 205,
+        "food": 0.9062742299916755,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "output-53": {
+      "forest": {
+        "Bread": 0.9216063254265502,
+        "Grain": 0.5539187127202109,
+        "final_population": 152,
+        "food": 0.7377625190733805,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 1.0,
+        "Grain": 0.6947428928459857,
+        "final_population": 173,
+        "food": 0.8473714464229929,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "saved": {
+      "forest": {
+        "Bread": 0.7475905118601748,
+        "Grain": 0.5539187127202109,
+        "final_population": 152,
+        "food": 0.6507546122901928,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8319475164011246,
+        "Grain": 0.6947428928459857,
+        "final_population": 173,
+        "food": 0.7633452046235552,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "yield-115": {
+      "forest": {
+        "Bread": 0.7007127882599581,
+        "Grain": 0.512114605171209,
+        "final_population": 151,
+        "food": 0.6064136967155835,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8151323987538941,
+        "Grain": 0.6528608515057113,
+        "final_population": 163,
+        "food": 0.7339966251298027,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "yield-137": {
+      "forest": {
+        "Bread": 0.8135746982937995,
+        "Grain": 0.6070772645304481,
+        "final_population": 152,
+        "food": 0.7103259814121238,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.8630705093347834,
+        "Grain": 0.747121019877953,
+        "final_population": 187,
+        "food": 0.8050957646063681,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    },
+    "yield-150": {
+      "forest": {
+        "Bread": 0.8108869223205506,
+        "Grain": 0.6420609636184857,
+        "final_population": 161,
+        "food": 0.7264739429695182,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      },
+      "grassland": {
+        "Bread": 0.9225988902810095,
+        "Grain": 0.8147151124634568,
+        "final_population": 197,
+        "food": 0.8686570013722332,
+        "food_loss_share": 0.0,
+        "nonfood": 1
+      }
+    }
+  }
+}

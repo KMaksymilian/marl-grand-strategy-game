@@ -1,0 +1,1739 @@
+{
+  "accepted": false,
+  "groups": {
+    "asymmetric": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": -0.18826441335338268,
+              "Grain": 0.2604839096118165,
+              "basket": -0.10466794727669229,
+              "food": 0.03610974812921691,
+              "nonfood": -0.12136990552584766
+            },
+            "tail": {
+              "Bread": -0.20594322072815996,
+              "Grain": 0.2717302030722852,
+              "basket": -0.1339032620320848,
+              "food": 0.03289349117206264,
+              "nonfood": -0.14744155844155826
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.03410248908115005,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.03341469695407262,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.12136990552584766,
+              "pass": false
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.12520600713012503,
+              "pass": false
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.4169648225829978,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.4105763517528223,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.03018027403333845,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.03341469695407262,
+              "rotation": 0,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.03018027403333845,
+              "rotation": 0,
+              "seed": 31001
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": -0.12970605798403306,
+              "Grain": 0.1650009638398683,
+              "basket": -0.10643769064501207,
+              "food": 0.017647452927917584,
+              "nonfood": -0.12128728520499203
+            },
+            "tail": {
+              "Bread": -0.1548916217013424,
+              "Grain": 0.17741631432130112,
+              "basket": -0.1348566785502085,
+              "food": 0.011262346309979354,
+              "nonfood": -0.14744155844155826
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.03410248908115005,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.01628481890550615,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.12128728520499203,
+              "pass": false
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.1250900916730331,
+              "pass": false
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.2635637628915126,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.263437998935604,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.01125717392839154,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.01628481890550615,
+              "rotation": 1,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.01125717392839154,
+              "rotation": 0,
+              "seed": 31001
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 4,
+          "final_population": 1676.5,
+          "full": {
+            "Bread": 0.4834956160638377,
+            "Grain": 0.6678347036701786,
+            "basket": 0.4131565833234342,
+            "food": 0.5756651598670082,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 9455372.5,
+            "net_Grain": 52636060.5,
+            "nonfood": 0.2899824166030063,
+            "population_mean": 1574.3490000000002,
+            "trade_units": 4500,
+            "trades": 4.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 408,
+            "Grain": 0,
+            "basket": 498,
+            "fixed_Bread": 0,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 1035,
+          "tail": {
+            "Bread": 0.4266262412785837,
+            "Grain": 0.636583441554206,
+            "basket": 0.4064284808873037,
+            "food": 0.5316048414163947,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 1788050,
+            "net_Grain": 10546900,
+            "nonfood": 0.2857142857142854,
+            "population_mean": 1676.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "finalist": {
+          "any_bread": 4,
+          "final_population": 2375.5,
+          "full": {
+            "Bread": 0.295231202710455,
+            "Grain": 0.9283186132819952,
+            "basket": 0.3084886360467419,
+            "food": 0.6117749079962251,
+            "food_loss_share": 0.03410248908115005,
+            "lost": 10695400.5,
+            "lost_Bread": 3413072,
+            "lost_Grain": 0,
+            "net_Bread": 11394780,
+            "net_Grain": 88673422,
+            "nonfood": 0.16861251107715863,
+            "population_mean": 2176.623,
+            "trade_units": 2672,
+            "trades": 5.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 424,
+            "Grain": 0,
+            "basket": 498,
+            "fixed_Bread": 416,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 1003,
+          "tail": {
+            "Bread": 0.22068302055042371,
+            "Grain": 0.9083136446264911,
+            "basket": 0.2725252188552189,
+            "food": 0.5644983325884574,
+            "food_loss_share": 0.04414081958403836,
+            "lost": 2683001.5,
+            "lost_Bread": 920501.5,
+            "lost_Grain": 0,
+            "net_Bread": 2230900,
+            "net_Grain": 18622678,
+            "nonfood": 0.13827272727272716,
+            "population_mean": 2375.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "saved": {
+          "any_bread": 4,
+          "final_population": 1880,
+          "full": {
+            "Bread": 0.42493726069448806,
+            "Grain": 0.7633176494421269,
+            "basket": 0.414926326691754,
+            "food": 0.5941274550683076,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 9322228.5,
+            "net_Grain": 65438234.5,
+            "nonfood": 0.2898997962821507,
+            "population_mean": 1764.094,
+            "trade_units": 14100.5,
+            "trades": 15
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 442,
+            "Grain": 0,
+            "basket": 498,
+            "fixed_Bread": 0,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 1009,
+          "tail": {
+            "Bread": 0.3755746422517661,
+            "Grain": 0.73089733030519,
+            "basket": 0.4073818974054274,
+            "food": 0.5532359862784781,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 1765200,
+            "net_Grain": 13183700,
+            "nonfood": 0.2857142857142854,
+            "population_mean": 1880.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        }
+      },
+      "pairs": 4
+    },
+    "development": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": -0.0490073983658081,
+              "Grain": 0.02790939297812317,
+              "basket": 0.005555717592590048,
+              "food": -0.01054900269384243,
+              "nonfood": 0.0008784722222222041
+            },
+            "tail": {
+              "Bread": -0.04531210804045123,
+              "Grain": 0.01632559798252675,
+              "basket": 0.005754629629631913,
+              "food": -0.014493255028962232,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.02081451222245556,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": 0.0008784722222222041,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": 0.0007634259259258203,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.1513692817933585,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.061505832449629,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.025717682812062492,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": -0.02081451222245556,
+              "rotation": 1,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": -0.025717682812062492,
+              "rotation": 1,
+              "seed": 31001
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": -0.0143810195508257,
+              "Grain": 0.03760556349686267,
+              "basket": 0.013302638888886553,
+              "food": 0.011612271973018506,
+              "nonfood": 0.000444444444444414
+            },
+            "tail": {
+              "Bread": -0.014495252803879921,
+              "Grain": 0.032648074593837284,
+              "basket": 0.015736111111112283,
+              "food": 0.009076410894978681,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.010091658277389892,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": 0.000444444444444414,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": 0.00038888888888877204,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.155577135184386,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.1349206349206349,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.007643784786641905,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.010091658277389892,
+              "rotation": 1,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.007643784786641905,
+              "rotation": 1,
+              "seed": 31001
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 4,
+          "final_population": 942,
+          "full": {
+            "Bread": 0.29682087348690367,
+            "Grain": 0.6485330350347392,
+            "basket": 0.8615553356481482,
+            "food": 0.47267695426082146,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2999024.5,
+            "net_Grain": 23642405,
+            "nonfood": 0.7517255787037037,
+            "population_mean": 829.201,
+            "trade_units": 1092,
+            "trades": 7
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 437,
+            "Grain": 407,
+            "basket": 0,
+            "fixed_Bread": 0,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.2418466625270605,
+            "Grain": 0.6223414694249516,
+            "basket": 0.8574074074074063,
+            "food": 0.4320940659760061,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 569550,
+            "net_Grain": 5118800,
+            "nonfood": 0.75,
+            "population_mean": 942.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "finalist": {
+          "any_bread": 4,
+          "final_population": 1084.5,
+          "full": {
+            "Bread": 0.24781347512109553,
+            "Grain": 0.6764424280128625,
+            "basket": 0.8671110532407383,
+            "food": 0.462127951566979,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2877526.5,
+            "net_Grain": 27679559,
+            "nonfood": 0.752604050925926,
+            "population_mean": 956.268,
+            "trade_units": 5278.5,
+            "trades": 25.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 425,
+            "Grain": 0,
+            "basket": 0,
+            "fixed_Bread": 0,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.19653455448660928,
+            "Grain": 0.6386670674074784,
+            "basket": 0.8631620370370383,
+            "food": 0.4176008109470438,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 531230,
+            "net_Grain": 5923150,
+            "nonfood": 0.75,
+            "population_mean": 1084.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "saved": {
+          "any_bread": 4,
+          "final_population": 937.5,
+          "full": {
+            "Bread": 0.26219449467192124,
+            "Grain": 0.6388368645159997,
+            "basket": 0.8538084143518518,
+            "food": 0.4505156795939605,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2658269.5,
+            "net_Grain": 23721128,
+            "nonfood": 0.7521596064814815,
+            "population_mean": 834.8040000000001,
+            "trade_units": 2626,
+            "trades": 18.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 442,
+            "Grain": 0,
+            "basket": 0,
+            "fixed_Bread": 0,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.2110298072904892,
+            "Grain": 0.606018992813641,
+            "basket": 0.847425925925926,
+            "food": 0.40852440005206514,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 493690,
+            "net_Grain": 5027450,
+            "nonfood": 0.75,
+            "population_mean": 937.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        }
+      },
+      "pairs": 4
+    },
+    "feasible": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": 0.20709279052832694,
+              "Grain": 0.08942569642077,
+              "basket": -0.08773210841049443,
+              "food": 0.14825924347454847,
+              "nonfood": -0.20168211805555517
+            },
+            "tail": {
+              "Bread": 0.024048776538267334,
+              "Grain": -0.11695193062131176,
+              "basket": -0.11778238088348786,
+              "food": -0.04645157704152221,
+              "nonfood": -0.21026381655092607
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_Bread_mean": {
+              "minimum": 0,
+              "observed": 0.20709279052832694,
+              "pass": true
+            },
+            "full_Grain_mean": {
+              "minimum": 0,
+              "observed": 0.08942569642077,
+              "pass": true
+            },
+            "full_food_mean": {
+              "minimum": 0.03,
+              "observed": 0.14825924347454847,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.06708916926337638,
+              "pass": false
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.20168211805555517,
+              "pass": false
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.4721990740740684,
+              "pass": false
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 0.8792348284317854,
+              "pass": false
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 0.4206008583690987,
+              "pass": false
+            },
+            "tail_Bread_mean": {
+              "minimum": 0,
+              "observed": 0.024048776538267334,
+              "pass": true
+            },
+            "tail_Grain_mean": {
+              "minimum": 0,
+              "observed": -0.11695193062131176,
+              "pass": false
+            },
+            "tail_food_mean": {
+              "minimum": 0.03,
+              "observed": -0.04645157704152221,
+              "pass": false
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.37138659217877096,
+              "pass": false
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": -0.06708916926337638,
+              "rotation": 0,
+              "seed": 30142
+            },
+            "tail": {
+              "delta": -0.37138659217877096,
+              "rotation": 0,
+              "seed": 30023
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": 0.18168858857521822,
+              "Grain": 0.16014630225225104,
+              "basket": -0.08234174527391837,
+              "food": 0.17091744541373463,
+              "nonfood": -0.162812919560184
+            },
+            "tail": {
+              "Bread": 0.009976479508906174,
+              "Grain": -0.0033854646551403408,
+              "basket": -0.09399611062885842,
+              "food": 0.003295507426882911,
+              "nonfood": -0.17204318576388902
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_Bread_mean": {
+              "minimum": 0,
+              "observed": 0.18168858857521822,
+              "pass": true
+            },
+            "full_Grain_mean": {
+              "minimum": 0,
+              "observed": 0.16014630225225104,
+              "pass": true
+            },
+            "full_food_mean": {
+              "minimum": 0.03,
+              "observed": 0.17091744541373463,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.10185260028018556,
+              "pass": false
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.162812919560184,
+              "pass": false
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.4229627314814783,
+              "pass": false
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 0.848492997220317,
+              "pass": false
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 0.494949494949495,
+              "pass": false
+            },
+            "tail_Bread_mean": {
+              "minimum": 0,
+              "observed": 0.009976479508906174,
+              "pass": true
+            },
+            "tail_Grain_mean": {
+              "minimum": 0,
+              "observed": -0.0033854646551403408,
+              "pass": false
+            },
+            "tail_food_mean": {
+              "minimum": 0.03,
+              "observed": 0.003295507426882911,
+              "pass": false
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.10566050883801792,
+              "pass": false
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": -0.10185260028018556,
+              "rotation": 0,
+              "seed": 30142
+            },
+            "tail": {
+              "delta": -0.10566050883801792,
+              "rotation": 0,
+              "seed": 30142
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 11,
+          "final_population": 373.8125,
+          "full": {
+            "Bread": 0.17953578509300153,
+            "Grain": 0.43397492617396416,
+            "basket": 0.3993686487268525,
+            "food": 0.30675535563348283,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 701902,
+            "net_Grain": 5593755.375,
+            "nonfood": 0.48047149884259266,
+            "population_mean": 319.505625,
+            "trade_units": 28183.25,
+            "trades": 77
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 12,
+          "longest": {
+            "Bread": 452,
+            "Grain": 353,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 196,
+          "tail": {
+            "Bread": 0.15979682584137078,
+            "Grain": 0.4590707949101725,
+            "basket": 0.4298977092978395,
+            "food": 0.30943381037577167,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 162405.0625,
+            "net_Grain": 1438803.6875,
+            "nonfood": 0.4794871238425926,
+            "population_mean": 373.635625,
+            "trade_units": 5047.625,
+            "trades": 17.5
+          }
+        },
+        "finalist": {
+          "any_bread": 15,
+          "final_population": 362.625,
+          "full": {
+            "Bread": 0.38662857562132846,
+            "Grain": 0.5234006225947342,
+            "basket": 0.31163654031635807,
+            "food": 0.4550145991080313,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 859370.0625,
+            "net_Grain": 5926225.0625,
+            "nonfood": 0.27878938078703747,
+            "population_mean": 315.105375,
+            "trade_units": 32580.5625,
+            "trades": 63.8125
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 11,
+          "longest": {
+            "Bread": 476,
+            "Grain": 334,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 98,
+          "tail": {
+            "Bread": 0.1838456023796381,
+            "Grain": 0.34211886428886074,
+            "basket": 0.31211532841435163,
+            "food": 0.2629822333342494,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 170572.125,
+            "net_Grain": 1359689.0625,
+            "nonfood": 0.26922330729166655,
+            "population_mean": 362.946875,
+            "trade_units": 5267.375,
+            "trades": 14.625
+          }
+        },
+        "saved": {
+          "any_bread": 8,
+          "final_population": 393.4375,
+          "full": {
+            "Bread": 0.20493998704611024,
+            "Grain": 0.3632543203424831,
+            "basket": 0.3939782855902765,
+            "food": 0.28409715369429667,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 860927,
+            "net_Grain": 6348801.3125,
+            "nonfood": 0.4416023003472215,
+            "population_mean": 341.4855,
+            "trade_units": 11068.375,
+            "trades": 25.4375
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 12,
+          "longest": {
+            "Bread": 436,
+            "Grain": 8,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 196,
+          "tail": {
+            "Bread": 0.17386912287073195,
+            "Grain": 0.34550432894400107,
+            "basket": 0.40611143904321,
+            "food": 0.2596867259073665,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 180037,
+            "net_Grain": 1507132.25,
+            "nonfood": 0.4412664930555556,
+            "population_mean": 393.635,
+            "trade_units": 903.375,
+            "trades": 4.3125
+          }
+        }
+      },
+      "pairs": 16
+    },
+    "no_plantation": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": 0.0,
+              "Grain": 0.0,
+              "basket": -2.893518518433391e-07,
+              "food": 0.0,
+              "nonfood": -5.787037036797393e-07
+            },
+            "tail": {
+              "Bread": 0.0,
+              "Grain": 0.0,
+              "basket": 0.0,
+              "food": 0.0,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.0,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -5.787037036797393e-07,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -1.3888888888424766e-06,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.0,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.0,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.0,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.0,
+              "rotation": 0,
+              "seed": 30000
+            },
+            "tail": {
+              "delta": 0.0,
+              "rotation": 0,
+              "seed": 30000
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": 0.0,
+              "Grain": 0.0,
+              "basket": 0.0,
+              "food": 0.0,
+              "nonfood": 0.0
+            },
+            "tail": {
+              "Bread": 0.0,
+              "Grain": 0.0,
+              "basket": 0.0,
+              "food": 0.0,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.0,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": 0.0,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": 0.0,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.0,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.0,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.0,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.0,
+              "rotation": 0,
+              "seed": 30000
+            },
+            "tail": {
+              "delta": 0.0,
+              "rotation": 0,
+              "seed": 30000
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 0,
+          "final_population": 123,
+          "full": {
+            "Bread": 0.20795609337317592,
+            "Grain": 0.15754249497967873,
+            "basket": 0.06830397376543208,
+            "food": 0.18274929417642732,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.12957708333333331,
+            "population_mean": 128.747,
+            "trade_units": 3573,
+            "trades": 12.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 0,
+          "longest": {
+            "Bread": 7,
+            "Grain": 8,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 98,
+          "tail": {
+            "Bread": 0.0,
+            "Grain": 0.0,
+            "basket": 0.05728587962962959,
+            "food": 0.0,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.11457175925925918,
+            "population_mean": 123.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "finalist": {
+          "any_bread": 0,
+          "final_population": 123,
+          "full": {
+            "Bread": 0.20795609337317592,
+            "Grain": 0.15754249497967873,
+            "basket": 0.06830368441358024,
+            "food": 0.18274929417642732,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.12957650462962964,
+            "population_mean": 128.705,
+            "trade_units": 3570.5,
+            "trades": 22.75
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 0,
+          "longest": {
+            "Bread": 7,
+            "Grain": 8,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 98,
+          "tail": {
+            "Bread": 0.0,
+            "Grain": 0.0,
+            "basket": 0.05728587962962959,
+            "food": 0.0,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.11457175925925918,
+            "population_mean": 123.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "saved": {
+          "any_bread": 0,
+          "final_population": 123,
+          "full": {
+            "Bread": 0.20795609337317592,
+            "Grain": 0.15754249497967873,
+            "basket": 0.06830368441358024,
+            "food": 0.18274929417642732,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.12957650462962964,
+            "population_mean": 128.705,
+            "trade_units": 3570.5,
+            "trades": 22.75
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 0,
+          "longest": {
+            "Bread": 7,
+            "Grain": 8,
+            "basket": 494,
+            "fixed_Bread": 496,
+            "fixed_Grain": 497
+          },
+          "minimum_population": 98,
+          "tail": {
+            "Bread": 0.0,
+            "Grain": 0.0,
+            "basket": 0.05728587962962959,
+            "food": 0.0,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 0,
+            "net_Grain": 0,
+            "nonfood": 0.11457175925925918,
+            "population_mean": 123.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        }
+      },
+      "pairs": 8
+    },
+    "recovery": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": -0.04863835708513084,
+              "Grain": 0.10640212578668107,
+              "basket": 0.002953903755301135,
+              "food": 0.028881884350775155,
+              "nonfood": -0.00345005498533546
+            },
+            "tail": {
+              "Bread": -0.05226539032487218,
+              "Grain": 0.09864197242334888,
+              "basket": 0.0029046615347008142,
+              "food": 0.023188291049238363,
+              "nonfood": -0.002671370967742004
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.01729518083585113,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.00345005498533546,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.0061224279081101285,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.1840678919207834,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.1582381729200653,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.012539864347708929,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.01729518083585113,
+              "rotation": 0,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.012539864347708929,
+              "rotation": 0,
+              "seed": 31001
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": -0.037265076919943185,
+              "Grain": 0.049932518753824706,
+              "basket": 0.011763692876350929,
+              "food": 0.006333720916940788,
+              "nonfood": -0.0013302022238498301
+            },
+            "tail": {
+              "Bread": -0.04442390094498447,
+              "Grain": 0.04291490315334834,
+              "basket": 0.012807917888562836,
+              "food": -0.0007544988958180232,
+              "nonfood": -0.002016129032258507
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.004402049752540993,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.0013302022238498301,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.0026516373411505922,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.2159441360472287,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.2136752136752136,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": -0.0016601153230353383,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.004402049752540993,
+              "rotation": 0,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": -0.0016601153230353383,
+              "rotation": 0,
+              "seed": 31001
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 4,
+          "final_population": 599.5,
+          "full": {
+            "Bread": 0.42751577670313945,
+            "Grain": 0.6205493001055251,
+            "basket": 0.8481947161127414,
+            "food": 0.5240325384043323,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2885198.5,
+            "net_Grain": 16348974.5,
+            "nonfood": 0.7522481060606061,
+            "population_mean": 557.2819999999999,
+            "trade_units": 5388.5,
+            "trades": 8
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 440,
+            "Grain": 0,
+            "basket": 0,
+            "fixed_Bread": 8,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 256,
+          "tail": {
+            "Bread": 0.3700386873709001,
+            "Grain": 0.5853610735913382,
+            "basket": 0.8410852883675466,
+            "food": 0.47769988048111917,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 554121.5,
+            "net_Grain": 3346900,
+            "nonfood": 0.75,
+            "population_mean": 599.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "finalist": {
+          "any_bread": 4,
+          "final_population": 709.5,
+          "full": {
+            "Bread": 0.3788774196180086,
+            "Grain": 0.7269514258922062,
+            "basket": 0.8511486198680425,
+            "food": 0.5529144227551074,
+            "food_loss_share": 0.0,
+            "lost": 39.5,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2962622.5,
+            "net_Grain": 20724469,
+            "nonfood": 0.7487980510752705,
+            "population_mean": 648.938,
+            "trade_units": 9834.5,
+            "trades": 12.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 437,
+            "Grain": 0,
+            "basket": 0,
+            "fixed_Bread": 9,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 256,
+          "tail": {
+            "Bread": 0.31777329704602797,
+            "Grain": 0.6840030460146871,
+            "basket": 0.8439899499022474,
+            "food": 0.5008881715303575,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 563650,
+            "net_Grain": 4303200,
+            "nonfood": 0.747328629032258,
+            "population_mean": 709.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "saved": {
+          "any_bread": 4,
+          "final_population": 583.5,
+          "full": {
+            "Bread": 0.41614249653795177,
+            "Grain": 0.6770189071383814,
+            "basket": 0.8393849269916915,
+            "food": 0.5465807018381665,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2738751,
+            "net_Grain": 17519702,
+            "nonfood": 0.7501282532991205,
+            "population_mean": 546.777,
+            "trade_units": 6137.5,
+            "trades": 8
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 435,
+            "Grain": 0,
+            "basket": 0,
+            "fixed_Bread": 8,
+            "fixed_Grain": 0
+          },
+          "minimum_population": 256,
+          "tail": {
+            "Bread": 0.3621971979910124,
+            "Grain": 0.6410881428613388,
+            "basket": 0.8311820320136845,
+            "food": 0.5016426704261756,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 528350,
+            "net_Grain": 3586100,
+            "nonfood": 0.7493447580645165,
+            "population_mean": 583.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        }
+      },
+      "pairs": 4
+    },
+    "shortage": {
+      "comparisons": {
+        "base": {
+          "deltas": {
+            "full": {
+              "Bread": -0.10391174873905243,
+              "Grain": 0.12399339436122087,
+              "basket": 0.012248750000011577,
+              "food": 0.010040822811084205,
+              "nonfood": -0.000785185185185111
+            },
+            "tail": {
+              "Bread": -0.10609633164231376,
+              "Grain": 0.11469936359580937,
+              "basket": 0.01426388888888902,
+              "food": 0.004301515976747827,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.00944765174530976,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.000785185185185111,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.0016046296296294837,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.6290173498404208,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.627062706270627,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.0035863774482884914,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.00944765174530976,
+              "rotation": 1,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.0035863774482884914,
+              "rotation": 1,
+              "seed": 31001
+            }
+          }
+        },
+        "saved": {
+          "deltas": {
+            "full": {
+              "Bread": -0.0282204968343249,
+              "Grain": 0.08690487872486236,
+              "basket": 0.02624844135802512,
+              "food": 0.029342190945268715,
+              "nonfood": -0.0008023148148149084
+            },
+            "tail": {
+              "Bread": -0.029587762763471748,
+              "Grain": 0.08193216536424319,
+              "basket": 0.03181087962962975,
+              "food": 0.026172201300385722,
+              "nonfood": 0.0
+            }
+          },
+          "gates": {
+            "food_loss_share_mean": {
+              "minimum": -0.05,
+              "observed": -0.0,
+              "pass": true
+            },
+            "full_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.027962890106286054,
+              "pass": true
+            },
+            "nonfood_mean": {
+              "minimum": -0.02,
+              "observed": -0.0008023148148149084,
+              "pass": true
+            },
+            "nonfood_worst": {
+              "minimum": -0.05,
+              "observed": -0.0016138888888889147,
+              "pass": true
+            },
+            "population_mean": {
+              "minimum": 0.95,
+              "observed": 1.3315363881401616,
+              "pass": true
+            },
+            "population_worst": {
+              "minimum": 0.9,
+              "observed": 1.3288409703504043,
+              "pass": true
+            },
+            "tail_food_worst": {
+              "minimum": -0.05,
+              "observed": 0.02501432764300693,
+              "pass": true
+            }
+          },
+          "weakest": {
+            "full": {
+              "delta": 0.027962890106286054,
+              "rotation": 1,
+              "seed": 31001
+            },
+            "tail": {
+              "delta": 0.02501432764300693,
+              "rotation": 1,
+              "seed": 31001
+            }
+          }
+        }
+      },
+      "means": {
+        "base": {
+          "any_bread": 4,
+          "final_population": 606.5,
+          "full": {
+            "Bread": 0.35355796635200243,
+            "Grain": 0.5060626102063502,
+            "basket": 0.9709287499999919,
+            "food": 0.42981028827917633,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2454499.5,
+            "net_Grain": 14419800,
+            "nonfood": 0.9995245370370369,
+            "population_mean": 569.037,
+            "trade_units": 205.5,
+            "trades": 1.5
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 438,
+            "Grain": 410,
+            "basket": 1,
+            "fixed_Bread": 1,
+            "fixed_Grain": 2
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.30707379798935414,
+            "Grain": 0.4773071952994311,
+            "basket": 0.9655555555555555,
+            "food": 0.3921904966443926,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 465600,
+            "net_Grain": 2925000,
+            "nonfood": 1.0,
+            "population_mean": 606.5,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "finalist": {
+          "any_bread": 4,
+          "final_population": 988,
+          "full": {
+            "Bread": 0.24964621761294997,
+            "Grain": 0.6300560045675712,
+            "basket": 0.9831775000000034,
+            "food": 0.43985111109026054,
+            "food_loss_share": 0.0,
+            "lost": 13913.5,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2706898,
+            "net_Grain": 25142097,
+            "nonfood": 0.9987393518518519,
+            "population_mean": 888.6859999999999,
+            "trade_units": 115,
+            "trades": 3
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 429,
+            "Grain": 1,
+            "basket": 0,
+            "fixed_Bread": 1,
+            "fixed_Grain": 1
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.2009774663470404,
+            "Grain": 0.5920065588952405,
+            "basket": 0.9798194444444446,
+            "food": 0.3964920126211404,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 496410,
+            "net_Grain": 5265000,
+            "nonfood": 1.0,
+            "population_mean": 988.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        },
+        "saved": {
+          "any_bread": 4,
+          "final_population": 742,
+          "full": {
+            "Bread": 0.27786671444727484,
+            "Grain": 0.5431511258427087,
+            "basket": 0.9569290586419783,
+            "food": 0.41050892014499185,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 2316043,
+            "net_Grain": 17913642,
+            "nonfood": 0.9995416666666668,
+            "population_mean": 684.232,
+            "trade_units": 265.5,
+            "trades": 3
+          },
+          "invalid_choices": 0,
+          "joint_tail_100": 8,
+          "longest": {
+            "Bread": 442,
+            "Grain": 1,
+            "basket": 1,
+            "fixed_Bread": 1,
+            "fixed_Grain": 1
+          },
+          "minimum_population": 216,
+          "tail": {
+            "Bread": 0.23056522911051214,
+            "Grain": 0.5100743935309973,
+            "basket": 0.9480085648148148,
+            "food": 0.3703198113207547,
+            "food_loss_share": 0.0,
+            "lost": 0,
+            "lost_Bread": 0,
+            "lost_Grain": 0,
+            "net_Bread": 427704,
+            "net_Grain": 3656400,
+            "nonfood": 1.0,
+            "population_mean": 742.0,
+            "trade_units": 0,
+            "trades": 0
+          }
+        }
+      },
+      "pairs": 4
+    }
+  }
+}

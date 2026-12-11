@@ -21,9 +21,5 @@ min_population = 900
 inventory_units_per_resident_per_turn = { dates = 5, tools = 5 }
 
 [[tiers]]
-min_population = 1200
-inventory_units_per_resident_per_turn = { smoked_fish = 5 }
-
-[[tiers]]
-min_population = 1450
-inventory_units_per_resident_per_turn = { date_syrup = 5 }
+min_population = 1000
+inventory_units_per_resident_per_turn = { smoked_fish = 5, date_syrup = 5 }

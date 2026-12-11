@@ -1,0 +1,985 @@
+{
+  "attempts": {
+    "base_capital_failure": 4060,
+    "base_reset": 4199,
+    "saved_reset": 12
+  },
+  "authored_seeds": [
+    35001,
+    35007
+  ],
+  "seed_range": [
+    34000,
+    35000
+  ],
+  "selected": [
+    {
+      "group": "no_plantation",
+      "opening_sites": {
+        "base": {
+          "1": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 2,
+              "logging_camp": 2,
+              "plantation": 2
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 15,
+              "logging_camp": 0,
+              "plantation": 0
+            }
+          }
+        },
+        "saved": {
+          "1": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 2,
+              "logging_camp": 2,
+              "plantation": 2
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 15,
+              "logging_camp": 0,
+              "plantation": 0
+            }
+          }
+        }
+      },
+      "provinces": [
+        1,
+        3
+      ],
+      "seed": 34017
+    },
+    {
+      "group": "no_plantation",
+      "opening_sites": {
+        "base": {
+          "0": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 1,
+              "logging_camp": 1,
+              "plantation": 1
+            }
+          },
+          "2": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 36,
+              "logging_camp": 36,
+              "plantation": 0
+            }
+          }
+        },
+        "saved": {
+          "0": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 1,
+              "logging_camp": 1,
+              "plantation": 1
+            }
+          },
+          "2": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 36,
+              "logging_camp": 36,
+              "plantation": 0
+            }
+          }
+        }
+      },
+      "provinces": [
+        0,
+        2
+      ],
+      "seed": 34021
+    },
+    {
+      "group": "no_plantation",
+      "opening_sites": {
+        "base": {
+          "1": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 5,
+              "logging_camp": 5,
+              "plantation": 0
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 5,
+              "logging_camp": 5,
+              "plantation": 0
+            }
+          }
+        },
+        "saved": {
+          "1": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 5,
+              "logging_camp": 5,
+              "plantation": 0
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 5,
+              "logging_camp": 5,
+              "plantation": 0
+            }
+          }
+        }
+      },
+      "provinces": [
+        1,
+        3
+      ],
+      "seed": 34033
+    },
+    {
+      "group": "no_plantation",
+      "opening_sites": {
+        "base": {
+          "2": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 2,
+              "logging_camp": 2,
+              "plantation": 2
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 12,
+              "logging_camp": 12,
+              "plantation": 0
+            }
+          }
+        },
+        "saved": {
+          "2": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 2,
+              "logging_camp": 2,
+              "plantation": 2
+            }
+          },
+          "3": {
+            "distinct_chain": null,
+            "productive_sites": {
+              "bakery": 12,
+              "logging_camp": 12,
+              "plantation": 0
+            }
+          }
+        }
+      },
+      "provinces": [
+        2,
+        3
+      ],
+      "seed": 34040
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "0": {
+            "distinct_chain": [
+              [
+                21,
+                25
+              ],
+              [
+                21,
+                26
+              ],
+              [
+                21,
+                27
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                21,
+                14
+              ],
+              [
+                21,
+                15
+              ],
+              [
+                22,
+                15
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        },
+        "saved": {
+          "0": {
+            "distinct_chain": [
+              [
+                21,
+                25
+              ],
+              [
+                21,
+                26
+              ],
+              [
+                21,
+                27
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                21,
+                14
+              ],
+              [
+                21,
+                15
+              ],
+              [
+                22,
+                15
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        }
+      },
+      "provinces": [
+        0,
+        5
+      ],
+      "seed": 34044
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "1": {
+            "distinct_chain": [
+              [
+                20,
+                18
+              ],
+              [
+                21,
+                18
+              ],
+              [
+                22,
+                18
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 16,
+              "logging_camp": 16,
+              "plantation": 16
+            }
+          },
+          "3": {
+            "distinct_chain": [
+              [
+                27,
+                15
+              ],
+              [
+                25,
+                16
+              ],
+              [
+                26,
+                16
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        },
+        "saved": {
+          "1": {
+            "distinct_chain": [
+              [
+                20,
+                18
+              ],
+              [
+                21,
+                18
+              ],
+              [
+                22,
+                18
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 16,
+              "logging_camp": 16,
+              "plantation": 16
+            }
+          },
+          "3": {
+            "distinct_chain": [
+              [
+                27,
+                15
+              ],
+              [
+                25,
+                16
+              ],
+              [
+                26,
+                16
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        }
+      },
+      "provinces": [
+        1,
+        3
+      ],
+      "seed": 34070
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "1": {
+            "distinct_chain": [
+              [
+                20,
+                8
+              ],
+              [
+                20,
+                11
+              ],
+              [
+                21,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 10,
+              "logging_camp": 10,
+              "plantation": 1
+            }
+          },
+          "4": {
+            "distinct_chain": [
+              [
+                18,
+                10
+              ],
+              [
+                15,
+                12
+              ],
+              [
+                17,
+                11
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 3
+            }
+          }
+        },
+        "saved": {
+          "1": {
+            "distinct_chain": [
+              [
+                20,
+                8
+              ],
+              [
+                20,
+                11
+              ],
+              [
+                21,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 10,
+              "logging_camp": 10,
+              "plantation": 1
+            }
+          },
+          "4": {
+            "distinct_chain": [
+              [
+                18,
+                10
+              ],
+              [
+                15,
+                12
+              ],
+              [
+                17,
+                11
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 3
+            }
+          }
+        }
+      },
+      "provinces": [
+        1,
+        4
+      ],
+      "seed": 34175
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "3": {
+            "distinct_chain": [
+              [
+                13,
+                24
+              ],
+              [
+                14,
+                24
+              ],
+              [
+                13,
+                25
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 6
+            }
+          },
+          "4": {
+            "distinct_chain": [
+              [
+                21,
+                16
+              ],
+              [
+                22,
+                16
+              ],
+              [
+                22,
+                17
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 10,
+              "logging_camp": 10,
+              "plantation": 10
+            }
+          }
+        },
+        "saved": {
+          "3": {
+            "distinct_chain": [
+              [
+                13,
+                24
+              ],
+              [
+                14,
+                24
+              ],
+              [
+                13,
+                25
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 6
+            }
+          },
+          "4": {
+            "distinct_chain": [
+              [
+                21,
+                16
+              ],
+              [
+                22,
+                16
+              ],
+              [
+                22,
+                17
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 10,
+              "logging_camp": 10,
+              "plantation": 10
+            }
+          }
+        }
+      },
+      "provinces": [
+        3,
+        4
+      ],
+      "seed": 34179
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "3": {
+            "distinct_chain": [
+              [
+                20,
+                19
+              ],
+              [
+                18,
+                20
+              ],
+              [
+                19,
+                20
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                23,
+                7
+              ],
+              [
+                23,
+                8
+              ],
+              [
+                24,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        },
+        "saved": {
+          "3": {
+            "distinct_chain": [
+              [
+                20,
+                19
+              ],
+              [
+                18,
+                20
+              ],
+              [
+                19,
+                20
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                23,
+                7
+              ],
+              [
+                23,
+                8
+              ],
+              [
+                24,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        }
+      },
+      "provinces": [
+        3,
+        5
+      ],
+      "seed": 34239
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "2": {
+            "distinct_chain": [
+              [
+                15,
+                18
+              ],
+              [
+                16,
+                18
+              ],
+              [
+                17,
+                18
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 7,
+              "logging_camp": 7,
+              "plantation": 7
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                18,
+                18
+              ],
+              [
+                19,
+                19
+              ],
+              [
+                20,
+                19
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 4,
+              "logging_camp": 4,
+              "plantation": 4
+            }
+          }
+        },
+        "saved": {
+          "2": {
+            "distinct_chain": [
+              [
+                15,
+                18
+              ],
+              [
+                16,
+                18
+              ],
+              [
+                17,
+                18
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 7,
+              "logging_camp": 7,
+              "plantation": 7
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                18,
+                18
+              ],
+              [
+                19,
+                19
+              ],
+              [
+                20,
+                19
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 4,
+              "logging_camp": 4,
+              "plantation": 4
+            }
+          }
+        }
+      },
+      "provinces": [
+        2,
+        5
+      ],
+      "seed": 34262
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "1": {
+            "distinct_chain": [
+              [
+                12,
+                7
+              ],
+              [
+                12,
+                8
+              ],
+              [
+                13,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 60,
+              "logging_camp": 60,
+              "plantation": 60
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                11,
+                2
+              ],
+              [
+                10,
+                3
+              ],
+              [
+                9,
+                4
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        },
+        "saved": {
+          "1": {
+            "distinct_chain": [
+              [
+                12,
+                7
+              ],
+              [
+                12,
+                8
+              ],
+              [
+                13,
+                8
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 60,
+              "logging_camp": 60,
+              "plantation": 60
+            }
+          },
+          "5": {
+            "distinct_chain": [
+              [
+                11,
+                2
+              ],
+              [
+                10,
+                3
+              ],
+              [
+                9,
+                4
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 3,
+              "logging_camp": 3,
+              "plantation": 3
+            }
+          }
+        }
+      },
+      "provinces": [
+        1,
+        5
+      ],
+      "seed": 34266
+    },
+    {
+      "group": "feasible",
+      "opening_sites": {
+        "base": {
+          "2": {
+            "distinct_chain": [
+              [
+                27,
+                19
+              ],
+              [
+                27,
+                20
+              ],
+              [
+                27,
+                21
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 7,
+              "logging_camp": 7,
+              "plantation": 7
+            }
+          },
+          "3": {
+            "distinct_chain": [
+              [
+                23,
+                26
+              ],
+              [
+                18,
+                27
+              ],
+              [
+                19,
+                27
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 6
+            }
+          }
+        },
+        "saved": {
+          "2": {
+            "distinct_chain": [
+              [
+                27,
+                19
+              ],
+              [
+                27,
+                20
+              ],
+              [
+                27,
+                21
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 7,
+              "logging_camp": 7,
+              "plantation": 7
+            }
+          },
+          "3": {
+            "distinct_chain": [
+              [
+                23,
+                26
+              ],
+              [
+                18,
+                27
+              ],
+              [
+                19,
+                27
+              ]
+            ],
+            "productive_sites": {
+              "bakery": 6,
+              "logging_camp": 6,
+              "plantation": 6
+            }
+          }
+        }
+      },
+      "provinces": [
+        2,
+        3
+      ],
+      "seed": 34284
+    }
+  ]
+}

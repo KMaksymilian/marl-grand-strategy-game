@@ -1,0 +1,127 @@
+{
+  "criteria": [
+    {
+      "name": "tail.fixed_food.mean",
+      "metric": "tail.fixed_food",
+      "aggregation": "mean",
+      "minimum": 0,
+      "groups": [
+        "feasible"
+      ]
+    },
+    {
+      "name": "tail.basket.mean",
+      "metric": "tail.basket",
+      "aggregation": "mean",
+      "minimum": 0,
+      "groups": [
+        "feasible"
+      ]
+    },
+    {
+      "name": "tail.net_food.mean",
+      "metric": "tail.net_food",
+      "aggregation": "mean",
+      "minimum": 0,
+      "groups": [
+        "feasible"
+      ]
+    },
+    {
+      "name": "tail.fixed_food.min",
+      "metric": "tail.fixed_food",
+      "aggregation": "min",
+      "minimum": -0.05,
+      "groups": [
+        "feasible"
+      ]
+    },
+    {
+      "name": "full.basket.mean",
+      "metric": "full.basket",
+      "aggregation": "mean",
+      "minimum": -0.02
+    },
+    {
+      "name": "full.basket.min",
+      "metric": "full.basket",
+      "aggregation": "min",
+      "minimum": -0.05
+    },
+    {
+      "name": "full.nonfood.mean",
+      "metric": "full.nonfood",
+      "aggregation": "mean",
+      "minimum": -0.02
+    },
+    {
+      "name": "full.nonfood.min",
+      "metric": "full.nonfood",
+      "aggregation": "min",
+      "minimum": -0.05
+    },
+    {
+      "name": "full.food_loss_share.mean",
+      "metric": "full.food_loss_share",
+      "aggregation": "mean",
+      "maximum": 0.05
+    },
+    {
+      "name": "tail.basket.min",
+      "metric": "tail.basket",
+      "aggregation": "min",
+      "minimum": -0.05
+    },
+    {
+      "name": "tail.nonfood.mean",
+      "metric": "tail.nonfood",
+      "aggregation": "mean",
+      "minimum": -0.02
+    },
+    {
+      "name": "tail.nonfood.min",
+      "metric": "tail.nonfood",
+      "aggregation": "min",
+      "minimum": -0.05
+    },
+    {
+      "name": "tail.food_loss_share.mean",
+      "metric": "tail.food_loss_share",
+      "aggregation": "mean",
+      "maximum": 0.05
+    },
+    {
+      "name": "tail.basket.mean.controls",
+      "metric": "tail.basket",
+      "aggregation": "mean",
+      "minimum": -0.02,
+      "groups": [
+        "no_plantation",
+        "development",
+        "shortage",
+        "asymmetric",
+        "recovery"
+      ]
+    },
+    {
+      "name": "final_population.mean",
+      "metric": "final_population",
+      "aggregation": "mean",
+      "minimum": 0.95,
+      "comparison": "ratio"
+    },
+    {
+      "name": "final_population.min",
+      "metric": "final_population",
+      "aggregation": "min",
+      "minimum": 0.9,
+      "comparison": "ratio"
+    },
+    {
+      "name": "invalid_choices.max",
+      "metric": "invalid_choices",
+      "aggregation": "max",
+      "maximum": 0
+    }
+  ]
+}

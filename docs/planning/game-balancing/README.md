@@ -5,8 +5,10 @@ Gałąź `feature/game-balancing` rozpoczyna się od `develop` w rewizji
 państw i osad, mierzy skutki zmian reguł oraz sprawdza kandydata na
 odłożonych scenariuszach.
 
-Zobacz [wyniki eksperymentów](results.md) i
-[wersjonowaną konfigurację kandydującą](configuration.json).
+Obowiązują bazowe reguły gry. [Raport po wdrożeniu](final-balance-results.md)
+opisuje wybór, zmiany i ograniczenia. [Pierwsza seria](results.md)
+zachowuje wyniki historyczne, a [nadpisania kandydata](configuration.json)
+pozwalają ją odtworzyć.
 Odtworzenie awarii startu i pomiary poprawionej polityki opisują
 [diagnoza mapy generowanej](bootstrap-diagnosis.md) oraz
 [porównanie polityk](bootstrap-results.md). Kolejna iteracja obejmuje

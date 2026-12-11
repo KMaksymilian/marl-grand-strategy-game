@@ -11,13 +11,10 @@ This document describes the implemented local resource economy of one settlement
 The [resource catalog](resource_catalog.md) defines materials and food classes.
 Recipes, population needs and projects specify how much of each material they use.
 
-The engine uses integer inventory units. **100 inventory units equal one
-displayed material unit.** Loaders multiply whole displayed quantities by 100
-with checked arithmetic. This applies to starting stock and capacity, building
-costs and recipes, and military equipment and food upkeep. Settlement need
-tiers use the explicit `inventory_units_per_resident_per_turn` field directly.
-For example, `wood = 20` in a need tier requests 0.20 displayed wood per
-resident each turn.
+Configuration, commands, stock, reports and the UI use the same whole material
+units. A need tier with `wood = 10` in
+`inventory_units_per_resident_per_turn` requests 10 wood per resident each
+turn. Each unit fulfilled consumes one wood from the warehouse.
 
 Gold is a separate whole currency. A trade price is whole gold per inventory
 unit, so trading 250 inventory units at a price of 3 transfers 750 gold. People,
@@ -81,14 +78,17 @@ opening gold + credited trade receipts + credited regular income
     = closing gold + market and caravan reservations
 ```
 
-The liquid gold balance has capacity `u64::MAX`. Regular income reports both
-what was earned and what fit. Trade reports distinguish credits from overflow.
+The liquid gold balance has capacity `u64::MAX`. Recurring income reports the
+gross amount, the gold tax and the net income credited to the settlement. The
+owning nation receives the tax in its treasury. Its report records credited tax
+and any overflow. Trade reports distinguish credits from overflow.
 A subsidy checks that the request is funded and debits only the amount admitted
 by the receiving settlement. A treasury deposit reports the amount it credited.
 Army upkeep records paid gold and the materials withdrawn from national stock.
-Production tax and the army gold upkeep multiplier normalize rates to six
-decimal places before multiplying. The tax floors the product for each
-material. Gold upkeep rounds up to the next whole coin when needed.
+Taxes and the army gold upkeep multiplier normalize rates to six decimal
+places before multiplying. The effective tax rate applies to every material's
+gross production and to recurring gold income, rounding each levy down. Gold
+upkeep rounds up to the next whole coin when needed.
 
 
 ## 3. Demand Recipients

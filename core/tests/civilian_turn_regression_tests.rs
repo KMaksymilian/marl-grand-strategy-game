@@ -46,7 +46,7 @@ fn two_settlement_world() -> World {
             needs_per_capita: HashMap::from([(material("stone"), 1)]),
         },
     ]));
-    let mut buyer = Settlement::new(BUYER, 2_000, 99, needs);
+    let mut buyer = Settlement::new(BUYER, 2_000, 91, needs);
     buyer.deposit(material("wood"), 1_000);
     buyer.deposit_gold(BUYER_OPENING_GOLD);
     world
@@ -201,13 +201,14 @@ fn produced_goods_traded_by_caravan_meet_a_new_need_and_restore_growth() {
     );
     let happiness = buyer_report.happiness.as_ref().unwrap();
     assert_eq!(happiness.score, 100.0);
-    assert_eq!(happiness.demographics.closing_population, 102);
-    assert_eq!(simulation.settlement(BUYER).unwrap().population(), 102);
+    assert_eq!(happiness.demographics.closing_population, 110);
+    assert_eq!(simulation.settlement(BUYER).unwrap().population(), 110);
 
     let turns = [production, departure, market, delivery, consumption];
     for turn in &turns {
         for report in turn.settlements.values() {
             assert!(report.inventory.is_balanced(), "turn {}", turn.turn);
+            assert!(report.is_gold_balanced(), "turn {}", turn.turn);
         }
     }
     let regular_income = |id| {

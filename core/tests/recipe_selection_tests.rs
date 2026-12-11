@@ -131,7 +131,7 @@ fn the_agent_can_choose_a_recipe_and_staff_it_in_the_same_decision() {
         bundled_catalog(),
         &[("builder", 0.0)],
         &[("stone_bricks", 2_500), ("bricks", 2_500)],
-        25,
+        50,
     );
     queue(
         &mut simulation,
@@ -139,7 +139,7 @@ fn the_agent_can_choose_a_recipe_and_staff_it_in_the_same_decision() {
             select(FIRST, "mixed"),
             SettlementAction::SetBuildingWorkers {
                 building_id: FIRST,
-                workers: 25,
+                workers: 50,
             },
         ],
     );
@@ -165,7 +165,7 @@ fn selected_recipe_persists_and_never_falls_back_to_another_recipe() {
         bundled_catalog(),
         &[("builder", 1.0)],
         &[("stone_bricks", 2_101), ("bricks", 5_000)],
-        25,
+        50,
     );
     // Load the command through the agent-facing JSON contract.
     let decision = SettlementDecision::from_json(
@@ -233,7 +233,7 @@ fn invalid_choice_leaves_state_unchanged_and_each_builder_has_its_own_recipe() {
         bundled_catalog(),
         &[("builder", 1.0), ("builder", 1.0)],
         &[("stone_bricks", 5_000), ("bricks", 5_000)],
-        50,
+        100,
     );
     queue(
         &mut simulation,
@@ -345,7 +345,7 @@ fn tiers_are_metadata_and_full_turn_amounts_scale_by_staff_and_actual_inputs() {
     assert_eq!(larger.max_workers(), 80);
     assert_eq!(larger.construction_cost().turn_cost, 2);
 
-    let mut simulation = scenario(catalog, &[("workshop", 0.5)], &[("wood", 5_301)], 40);
+    let mut simulation = scenario(catalog, &[("workshop", 0.5)], &[("wood", 57)], 40);
     assert_eq!(
         simulation.observe(OWNER).unwrap().buildings[0]
             .selected_recipe_id
@@ -354,14 +354,14 @@ fn tiers_are_metadata_and_full_turn_amounts_scale_by_staff_and_actual_inputs() {
     );
     let first = step(&mut simulation);
     let inventory = &first.settlements[&OWNER].inventory;
-    assert_eq!(amount(&inventory.production_consumed, "wood"), 5_000);
-    assert_eq!(amount(&inventory.produced, "planks"), 1_550);
-    assert_eq!(amount(&inventory.closing_stock, "wood"), 301);
+    assert_eq!(amount(&inventory.production_consumed, "wood"), 50);
+    assert_eq!(amount(&inventory.produced, "planks"), 15);
+    assert_eq!(amount(&inventory.closing_stock, "wood"), 7);
 
     let second = step(&mut simulation);
     let inventory = &second.settlements[&OWNER].inventory;
-    assert_eq!(amount(&inventory.production_consumed, "wood"), 301);
-    assert_eq!(amount(&inventory.produced, "planks"), 93);
+    assert_eq!(amount(&inventory.production_consumed, "wood"), 7);
+    assert_eq!(amount(&inventory.produced, "planks"), 2);
 }
 
 #[test]
@@ -443,13 +443,13 @@ behaviors = [
     assert_eq!(observation.building_types[0].stat_modifiers.len(), 1);
     assert_eq!(
         observation.building_types[0].stat_modifiers[0].base_amount,
-        2_000
+        20
     );
     assert_eq!(
         amount(
             &step(&mut simulation).settlements[&OWNER].inventory.produced,
             "wood"
         ),
-        1_200
+        12
     );
 }

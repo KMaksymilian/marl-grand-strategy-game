@@ -71,13 +71,14 @@ impl World {
         &mut self,
         id: SettlementId,
         happiness: Option<HappinessOutcome>,
+        effective_tax_rate: f32,
         report: &mut TurnReport,
     ) {
         if let (Some(rules), Some(happiness)) = (&self.happiness_rules, happiness) {
             self.settlements
                 .get_mut(id)
                 .expect("registered settlement")
-                .finish_happiness_turn(rules, happiness, report);
+                .finish_happiness_turn(rules, happiness, effective_tax_rate, report);
         }
     }
 }

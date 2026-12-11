@@ -192,7 +192,12 @@ impl TurnReport {
 pub struct HappinessTurnReport {
     pub score: f64,
     pub demographics: crate::settlement::happiness::DemographicOutcome,
+    /// Recurring gold income before tax.
     pub gold_income: u64,
+    /// Whole gold levied on recurring income.
+    #[serde(default)]
+    pub gold_tax: u64,
+    /// After-tax income that fit the settlement's balance.
     pub gold_credited: u64,
 }
 

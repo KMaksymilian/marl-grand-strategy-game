@@ -39,16 +39,20 @@ fn founding_loads_explicit_product_stock_and_validates_storage_capacity() {
     let mut world = world();
     let id = world.found_settlement(1, None, &profile).unwrap();
     let settlement = world.settlement(id).unwrap();
-    assert_eq!(settlement.population(), 1_000);
-    assert_eq!(settlement.inventory().capacity(), 1_000_000);
-    assert_eq!(settlement.inventory().amount(material("wood")), 60_000);
-    assert_eq!(settlement.inventory().amount(material("stone")), 30_000);
-    assert_eq!(settlement.inventory().amount(material("grain")), 175_000);
-    assert_eq!(settlement.inventory().amount(material("dates")), 50_000);
-    assert_eq!(settlement.inventory().total_amount(), 590_000);
+    assert_eq!(settlement.population(), 100);
+    assert_eq!(settlement.gold(), 5_000);
+    let owner = world.settlement_owner(id).unwrap();
+    assert_eq!(world.nation(owner).unwrap().treasury(), 0);
+    assert_eq!(settlement.inventory().capacity(), 100_000);
+    assert_eq!(settlement.inventory().amount(material("wood")), 10_000);
+    assert_eq!(settlement.inventory().amount(material("stone")), 5_000);
+    assert_eq!(settlement.inventory().amount(material("grain")), 10_000);
+    assert_eq!(settlement.inventory().amount(material("bread")), 5_000);
+    assert_eq!(settlement.inventory().amount(material("meat")), 2_000);
+    assert_eq!(settlement.inventory().total_amount(), 32_000);
     assert!(
         SettlementStart::from_toml(
-            &include_str!("../../settlement_start.toml").replace("10000", "5899"),
+            &include_str!("../../settlement_start.toml").replace("100000", "31999"),
             resources,
             needs(),
         )
@@ -62,36 +66,36 @@ fn population_thresholds_unlock_products_and_earlier_needs_accumulate() {
     for (population, expected) in [
         (0, 0),
         (1, 1),
-        (99, 1),
-        (100, 2),
-        (249, 2),
-        (250, 3),
-        (499, 3),
-        (500, 4),
+        (199, 1),
+        (200, 2),
+        (399, 2),
+        (400, 3),
+        (599, 3),
+        (600, 4),
         (799, 4),
         (800, 5),
     ] {
         assert_eq!(registry.get_active_tiers(population).count(), expected);
     }
     let lower = Settlement::new(SettlementId(1), 100_000, 99, registry.clone());
-    assert_eq!(lower.needs_per_turn().len(), 1);
-    assert_eq!(lower.needs_per_turn()[&material("wood")], 1_980);
-    let settlement = Settlement::new(SettlementId(1), 100_000, 120, registry.clone());
+    assert_eq!(lower.needs_per_turn().len(), 2);
+    assert_eq!(lower.needs_per_turn()[&material("wood")], 990);
+    let settlement = Settlement::new(SettlementId(1), 100_000, 200, registry.clone());
     let demand = settlement.needs_per_turn();
-    assert_eq!(demand[&material("grain")], 9_000);
-    assert_eq!(demand[&material("bread")], 3_000);
-    assert_eq!(demand[&material("wood")], 2_400);
-    assert_eq!(demand[&material("beer")], 600);
+    assert_eq!(demand[&material("meat")], 2_000);
+    assert_eq!(demand[&material("bread")], 2_000);
+    assert_eq!(demand[&material("wood")], 2_000);
+    assert_eq!(demand[&material("beer")], 1_000);
     assert!(!demand.contains_key(&material("fish")));
     let higher = Settlement::new(SettlementId(2), 100_000, 800, registry);
     let demand = higher.needs_per_turn();
     for (resource, units) in [
-        ("wood", 16_000),
+        ("wood", 8_000),
         ("beer", 4_000),
         ("tools", 4_000),
-        ("furniture", 2_400),
-        ("grain", 60_000),
-        ("bread", 20_000),
+        ("furniture", 4_000),
+        ("meat", 8_000),
+        ("bread", 8_000),
         ("fish", 8_000),
         ("smoked_fish", 4_000),
     ] {
@@ -105,9 +109,9 @@ fn configured_product_needs_validate_thresholds_products_and_rates() {
     let resources = ResourceCatalog::standard();
     let configured = include_str!("../../settlement_needs.toml");
     for invalid in [
-        configured.replace("min_population = 250", "min_population = 100"),
-        configured.replace("wood = 20", "wood = 0"),
-        configured.replace("wood = 20", "unknown_product = 20"),
+        configured.replace("min_population = 400", "min_population = 200"),
+        configured.replace("wood = 10", "wood = 0"),
+        configured.replace("wood = 10", "unknown_product = 10"),
         configured.replace("inventory_units_per_resident_per_turn", "materials"),
         format!("food_units_per_person = 100\n{configured}"),
     ] {
@@ -209,7 +213,7 @@ fn a_settlement_founded_in_a_nation_joins_it_at_its_own_capital() {
         vec![first, second]
     );
     assert_eq!(world.settlement(second).unwrap().capital(), Some(capital));
-    assert_eq!(world.settlement(second).unwrap().population(), 1_000);
+    assert_eq!(world.settlement(second).unwrap().population(), 100);
     // A nation that does not exist is refused.
     let missing = simulation_core::ids::NationId(9);
     assert!(

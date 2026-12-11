@@ -1,0 +1,46 @@
+{
+  "fresh": [
+    22003,
+    22095,
+    22128,
+    22151,
+    22165,
+    22187,
+    22205,
+    22247
+  ],
+  "reset_scan": [
+    {
+      "accepted": [
+        22003,
+        22095,
+        22128,
+        22151
+      ],
+      "end": 22151,
+      "rejected": {
+        "base:province_1": 131,
+        "base:province_3": 17,
+        "candidate:province_1": 131,
+        "candidate:province_3": 17
+      },
+      "start": 22000
+    },
+    {
+      "accepted": [
+        22165,
+        22187,
+        22205,
+        22247
+      ],
+      "end": 22247,
+      "rejected": {
+        "base:province_1": 76,
+        "base:province_3": 16,
+        "candidate:province_1": 76,
+        "candidate:province_3": 16
+      },
+      "start": 22152
+    }
+  ]
+}

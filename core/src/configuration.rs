@@ -1,6 +1,5 @@
 use crate::buildings::passive::TradeLimitBonuses;
 use crate::buildings::productivity::{InvalidTravelCosts, TravelCostEfficiencyPolicy};
-use crate::economy::material_units_from_display;
 use serde::Deserialize;
 use std::fmt;
 use std::path::Path;
@@ -22,8 +21,6 @@ pub enum ConfigurationError {
     Read(std::io::Error),
     Parse(toml::de::Error),
     InvalidTravelCosts(InvalidTravelCosts),
-    TradeCapacityOverflow,
-    NationalStockCapacityOverflow,
 }
 
 impl fmt::Display for ConfigurationError {
@@ -35,16 +32,6 @@ impl fmt::Display for ConfigurationError {
                 f,
                 "economy.building_productivity.full_productivity_cost must be smaller than zero_productivity_cost"
             ),
-            Self::TradeCapacityOverflow => {
-                write!(
-                    f,
-                    "economy.trade_limits material capacity exceeds the material unit limit"
-                )
-            }
-            Self::NationalStockCapacityOverflow => write!(
-                f,
-                "economy.national_stock_capacity_per_settlement exceeds the material unit limit"
-            ),
         }
     }
 }
@@ -54,9 +41,7 @@ impl std::error::Error for ConfigurationError {
         match self {
             Self::Read(error) => Some(error),
             Self::Parse(error) => Some(error),
-            Self::InvalidTravelCosts(_)
-            | Self::TradeCapacityOverflow
-            | Self::NationalStockCapacityOverflow => None,
+            Self::InvalidTravelCosts(_) => None,
         }
     }
 }
@@ -99,23 +84,10 @@ impl Configuration {
         Ok(Self {
             economy: EconomyConfiguration {
                 building_productivity: policy,
-                trade_limits: raw
-                    .economy
-                    .trade_limits
-                    .map(|limits| {
-                        limits
-                            .into_material_units()
-                            .ok_or(ConfigurationError::TradeCapacityOverflow)
-                    })
-                    .transpose()?,
+                trade_limits: raw.economy.trade_limits,
                 national_stock_capacity_per_settlement: raw
                     .economy
-                    .national_stock_capacity_per_settlement
-                    .map(|capacity| {
-                        material_units_from_display(capacity)
-                            .ok_or(ConfigurationError::NationalStockCapacityOverflow)
-                    })
-                    .transpose()?,
+                    .national_stock_capacity_per_settlement,
             },
         })
     }
@@ -132,40 +104,31 @@ mod tests {
         assert!(policy.full_productivity_cost() < policy.zero_productivity_cost());
         let limits = config.economy.trade_limits.unwrap();
         assert_eq!((limits.caravan_slots, limits.offer_slots), (2, 4));
-        assert_eq!(
-            (limits.caravan_cargo, limits.open_offer_units),
-            (40_000, 80_000)
-        );
+        assert_eq!((limits.caravan_cargo, limits.open_offer_units), (400, 800));
         assert_eq!(
             config.economy.national_stock_capacity_per_settlement,
-            Some(50_000)
+            Some(500)
         );
     }
 
     #[test]
-    fn trade_capacity_must_fit_the_material_unit_scale() {
+    fn trade_and_stock_capacities_can_use_the_full_inventory_quantity_range() {
         let source = include_str!("../../configuration.toml");
-        for (from, to) in [
-            ("caravan_cargo = 400", "caravan_cargo = 42949673"),
-            ("open_offer_units = 800", "open_offer_units = 42949673"),
-        ] {
-            assert!(matches!(
-                Configuration::from_toml(&source.replace(from, to)),
-                Err(ConfigurationError::TradeCapacityOverflow)
-            ));
-        }
-    }
-
-    #[test]
-    fn national_stock_capacity_must_fit_the_material_unit_scale() {
-        let source = include_str!("../../configuration.toml").replace(
-            "national_stock_capacity_per_settlement = 500",
-            "national_stock_capacity_per_settlement = 42949673",
+        let source = source
+            .replace("caravan_cargo = 400", "caravan_cargo = 4294967295")
+            .replace("open_offer_units = 800", "open_offer_units = 4294967295")
+            .replace(
+                "national_stock_capacity_per_settlement = 500",
+                "national_stock_capacity_per_settlement = 4294967295",
+            );
+        let config = Configuration::from_toml(&source).unwrap();
+        let limits = config.economy.trade_limits.unwrap();
+        assert_eq!(limits.caravan_cargo, u32::MAX);
+        assert_eq!(limits.open_offer_units, u32::MAX);
+        assert_eq!(
+            config.economy.national_stock_capacity_per_settlement,
+            Some(u32::MAX)
         );
-        assert!(matches!(
-            Configuration::from_toml(&source),
-            Err(ConfigurationError::NationalStockCapacityOverflow)
-        ));
     }
 
     #[test]

@@ -4,9 +4,7 @@ use crate::buildings::definition::{
 };
 use crate::buildings::effects::StatType;
 use crate::buildings::passive::{BuildingUpgradeRule, PassiveBuildingRules};
-use crate::economy::{
-    ResourceCatalog, ResourceType, cost::ProjectCost, material_units_from_display,
-};
+use crate::economy::{ResourceCatalog, ResourceType, cost::ProjectCost};
 use crate::spatial::site::{RawCondition, SiteFactKind, SiteRequirements};
 use crate::world::terrain::biome::Biome;
 use serde::Deserialize;
@@ -239,28 +237,11 @@ impl RawBehavior {
                 stat,
                 base_amount,
                 per_worker_amount,
-            } => {
-                let (base_amount, per_worker_amount) = match stat {
-                    StatType::InventoryCapacity
-                    | StatType::CaravanCargo
-                    | StatType::OpenOfferUnits => {
-                        let convert = |amount| {
-                            material_units_from_display(amount).ok_or_else(|| {
-                                BuildingCatalogError::Invalid(format!(
-                                    "{building}: {stat:?} exceeds the material unit limit"
-                                ))
-                            })
-                        };
-                        (convert(base_amount)?, convert(per_worker_amount)?)
-                    }
-                    _ => (base_amount, per_worker_amount),
-                };
-                Ok(BuildingBehavior::StatModifier {
-                    stat,
-                    base_amount,
-                    per_worker_amount,
-                })
-            }
+            } => Ok(BuildingBehavior::StatModifier {
+                stat,
+                base_amount,
+                per_worker_amount,
+            }),
         }
     }
 }
@@ -288,11 +269,6 @@ fn materials(
     for (id, amount) in raw {
         let resource = resources.resolve(&id).ok_or_else(|| {
             BuildingCatalogError::Invalid(format!("{building}: unknown material {id:?}"))
-        })?;
-        let amount = material_units_from_display(amount).ok_or_else(|| {
-            BuildingCatalogError::Invalid(format!(
-                "{building}: quantity for {id:?} exceeds the material unit limit"
-            ))
         })?;
         if amount == 0 || result.insert(resource, amount).is_some() {
             return Err(BuildingCatalogError::Invalid(format!(

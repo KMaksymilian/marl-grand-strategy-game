@@ -1,0 +1,36 @@
+--- a/ml_brain/balancing/policies.py
++++ b/ml_brain/balancing/policies.py
+@@ -196,7 +196,32 @@
+             material not in needs, material not in target, material not in self.rules.food,
+         ))
+         order = [] if preferred == storage else [{"type": "set_storage_order", "order": preferred}]
+-        return _choose(order + staffing + secondary, context, self.name == "random")
++        actions = order + staffing + secondary
++        if self.name != "random" and len(actions) > MAX_ACTIONS and trade:
++            market_update = trade[0]
++            eligible = [action for action in actions if action["type"] in context.allowed_action_types]
++            if (
++                market_update["type"] in {"publish_market_offers", "clear_market_offers"}
++                and market_update in eligible[MAX_ACTIONS:]
++                and any(
++                    offer["side"] == "sell"
++                    and min(offer["units"], stock.get(offer["resource"], 0))
++                    > max(0, stock.get(offer["resource"], 0) - needs.get(offer["resource"], 0))
++                    for offer in observation["trade"]["market_offers"]
++                )
++            ):
++                # Defer the storage order before dropping a staffing change.
++                # Keep any plantation already scheduled and preserve releases before assignments.
++                scheduled = eligible[:MAX_ACTIONS]
++                if order and order[0] in scheduled:
++                    scheduled.remove(order[0])
++                else:
++                    for index in reversed(range(len(scheduled))):
++                        if scheduled[index].get("building_type") != "plantation":
++                            scheduled.pop(index)
++                            break
++                actions = scheduled + [market_update]
++        return _choose(actions, context, self.name == "random")
+ 
+     def staffing(
+         self, observation: SettlementObservation, plan: list[tuple[JsonObject, JsonObject]],

@@ -73,19 +73,20 @@ fn unmet_needs_lower_happiness_and_income_uses_opening_population() {
 
     assert_eq!(settlement.consumption.satisfaction_percent, 0.25);
     assert_eq!(happiness.score, 25.0);
-    assert_eq!(happiness.gold_income, 500);
-    assert_eq!(happiness.gold_credited, 500);
+    assert_eq!(happiness.gold_income, 25_000);
+    assert_eq!(happiness.gold_tax, 2_500);
+    assert_eq!(happiness.gold_credited, 22_500);
     assert_eq!(happiness.demographics.opening_population, 1_000);
     assert_eq!(happiness.demographics.closing_population, 980);
     assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 980);
     assert_eq!(score(simulation.world(), CAPITAL), 25.0);
     assert_eq!(
         simulation.settlement(CAPITAL).unwrap().gold(),
-        u64::from(u32::MAX) + 500
+        u64::from(u32::MAX) + 22_500
     );
     assert_eq!(
         simulation.world().nation(HOME_NATION).unwrap().treasury(),
-        0
+        2_500
     );
 }
 
@@ -103,9 +104,9 @@ fn partially_fulfilled_needs_can_grow_population_in_the_same_turn() {
 
     assert_eq!(report.consumption.satisfaction_percent, 0.6);
     assert_eq!(happiness.score, 65.0);
-    assert_eq!(happiness.demographics.grew, 2);
-    assert_eq!(happiness.demographics.closing_population, 202);
-    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 202);
+    assert_eq!(happiness.demographics.grew, 10);
+    assert_eq!(happiness.demographics.closing_population, 210);
+    assert_eq!(simulation.settlement(CAPITAL).unwrap().population(), 210);
     assert!(report.inventory.is_balanced());
 }
 

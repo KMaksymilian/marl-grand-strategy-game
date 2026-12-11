@@ -1,0 +1,51 @@
+{
+  "diagnosis": [
+    1504,
+    1511,
+    1592
+  ],
+  "holdout": [
+    20027,
+    20032,
+    20165,
+    20178,
+    20188,
+    20201,
+    20207,
+    20231
+  ],
+  "reset_scan": [
+    {
+      "accepted": [
+        20027,
+        20032,
+        20165,
+        20178
+      ],
+      "end": 20178,
+      "rejected": {
+        "base:province_1": 141,
+        "base:province_3": 34,
+        "candidate:province_1": 141,
+        "candidate:province_3": 34
+      },
+      "start": 20000
+    },
+    {
+      "accepted": [
+        20188,
+        20201,
+        20207,
+        20231
+      ],
+      "end": 20231,
+      "rejected": {
+        "base:province_1": 43,
+        "base:province_3": 6,
+        "candidate:province_1": 43,
+        "candidate:province_3": 6
+      },
+      "start": 20179
+    }
+  ]
+}

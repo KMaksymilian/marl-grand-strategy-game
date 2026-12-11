@@ -106,15 +106,15 @@ fn passive_warehouse_and_market_stack_and_demolition_preserves_stock() {
 
     let mut world = advance(world);
     let settlement = world.settlement(OWNER).unwrap();
-    assert_eq!(settlement.inventory().capacity(), 400_100);
-    assert_eq!(settlement.pending_inventory().capacity(), 400_100);
+    assert_eq!(settlement.inventory().capacity(), 200_100);
+    assert_eq!(settlement.pending_inventory().capacity(), 200_100);
     assert_eq!(
         settlement.trade_limit_bonuses(),
         TradeLimitBonuses {
             caravan_slots: 4,
             offer_slots: 8,
-            caravan_cargo: 80_000,
-            open_offer_units: 160_000,
+            caravan_cargo: 40_000,
+            open_offer_units: 80_000,
         }
     );
     let stored = settlement.inventory().amount(material("wood"));
@@ -137,8 +137,8 @@ fn passive_warehouse_and_market_stack_and_demolition_preserves_stock() {
         TradeLimitBonuses {
             caravan_slots: 2,
             offer_slots: 4,
-            caravan_cargo: 40_000,
-            open_offer_units: 80_000
+            caravan_cargo: 20_000,
+            open_offer_units: 40_000
         }
     );
 
@@ -237,9 +237,9 @@ fn walls_upgrade_one_level_at_a_time_and_replace_the_defense_bonus() {
     let level_two = catalog.get_blueprint("wall_2").unwrap();
     let level_three = catalog.get_blueprint("wall_3").unwrap();
     for (wall, turns, cost) in [
-        (&level_one, 3, 20_000),
-        (&level_two, 5, 40_000),
-        (&level_three, 8, 80_000),
+        (&level_one, 3, 4_000),
+        (&level_two, 5, 8_000),
+        (&level_three, 8, 16_000),
     ] {
         assert_eq!(wall.construction_cost().turn_cost, turns);
         assert_eq!(
@@ -348,7 +348,7 @@ fn configured_market_capacity_is_enforced_and_demolition_trims_funded_offers() {
         price_per_unit: 1,
     };
     let offers = || SettlementAction::PublishMarketOffers {
-        offers: vec![sell("wood", 90_000)],
+        offers: vec![sell("wood", 900)],
     };
     let caravan = |units| SettlementAction::OrderCaravan {
         receiver_id: trading_partner,
@@ -357,7 +357,7 @@ fn configured_market_capacity_is_enforced_and_demolition_trims_funded_offers() {
     simulation
         .queue_decision(SettlementDecision::new(
             OWNER,
-            vec![offers(), caravan(50_000), caravan(30_001)],
+            vec![offers(), caravan(20_400), caravan(20_401)],
         ))
         .unwrap();
     let report = simulation.step().unwrap();
@@ -372,7 +372,7 @@ fn configured_market_capacity_is_enforced_and_demolition_trims_funded_offers() {
     );
     assert_eq!(
         report.settlements[&OWNER].trade.market_reserved[&material("wood")],
-        90_000
+        900
     );
 
     simulation
@@ -396,7 +396,7 @@ fn configured_market_capacity_is_enforced_and_demolition_trims_funded_offers() {
     );
     assert_eq!(
         report.settlements[&OWNER].trade.market_reserved[&material("wood")],
-        80_000
+        800
     );
     assert_eq!(
         simulation.observe(OWNER).unwrap().trade.limits,
@@ -417,7 +417,7 @@ fn demolished_market_funds_offers_in_agent_publication_order() {
         world.set_base_trade_limits(configuration.economy.trade_limits);
         let mut settlement = Settlement::new(OWNER, 200_000, 1, Arc::default());
         for resource in resources {
-            settlement.deposit(material(resource), 45_000);
+            settlement.deposit(material(resource), 450);
         }
         world.add_settlement_at(1, position(0), settlement).unwrap();
         world
@@ -431,7 +431,7 @@ fn demolished_market_funds_offers_in_agent_publication_order() {
             .map(|resource| OfferSpec {
                 resource: material(resource),
                 side: OfferSide::Sell,
-                units: 45_000,
+                units: 450,
                 price_per_unit: 1,
             })
             .to_vec();
@@ -461,8 +461,8 @@ fn demolished_market_funds_offers_in_agent_publication_order() {
         let report = simulation.step().unwrap();
         assert!(report.decisions[0].results[0].is_applied());
         let reserved = &report.settlements[&OWNER].trade.market_reserved;
-        assert_eq!(reserved[&material(resources[0])], 45_000);
-        assert_eq!(reserved[&material(resources[1])], 35_000);
+        assert_eq!(reserved[&material(resources[0])], 450);
+        assert_eq!(reserved[&material(resources[1])], 350);
         assert!(!reserved.contains_key(&material(resources[2])));
         assert_eq!(
             simulation.observe(OWNER).unwrap().trade.market_offers,
@@ -479,8 +479,8 @@ fn agent_construction_uses_configured_cost_and_turns() {
     );
     world.set_building_catalog(catalog());
     let mut settlement = Settlement::new(OWNER, 100_000, 1, Arc::default());
-    settlement.deposit(material("wood"), 20_000);
-    settlement.deposit(material("stone"), 15_000);
+    settlement.deposit(material("wood"), 2_000);
+    settlement.deposit(material("stone"), 1_500);
     world.add_settlement_at(1, position(0), settlement).unwrap();
     let mut simulation = Simulation::new(world).unwrap();
     simulation
@@ -496,11 +496,11 @@ fn agent_construction_uses_configured_cost_and_turns() {
     assert!(first.decisions[0].results[0].is_applied());
     assert_eq!(
         first.settlements[&OWNER].inventory.project_consumed[&material("wood")],
-        20_000
+        2_000
     );
     assert_eq!(
         first.settlements[&OWNER].inventory.project_consumed[&material("stone")],
-        15_000
+        1_500
     );
     assert_eq!(
         simulation.observe(OWNER).unwrap().inventory.capacity,
@@ -514,7 +514,7 @@ fn agent_construction_uses_configured_cost_and_turns() {
     simulation.step().unwrap();
     assert_eq!(
         simulation.observe(OWNER).unwrap().inventory.capacity,
-        300_000
+        200_000
     );
 }
 
@@ -544,25 +544,19 @@ behaviors = [
         .add_building(OWNER, building, &mut PathFinder::new(8, 1))
         .unwrap();
     let settlement = world.settlement(OWNER).unwrap();
-    assert_eq!(settlement.inventory().capacity(), 2_100);
+    assert_eq!(settlement.inventory().capacity(), 120);
     assert_eq!(settlement.monument_happiness_bonus(), 3);
     let mut simulation = Simulation::new(world).unwrap();
     let report = simulation.step().unwrap();
     assert!(report.settlements[&OWNER].inventory.is_balanced());
     assert_eq!(
         report.settlements[&OWNER].inventory.produced[&material("wood")],
-        1_200
+        12
     );
     let observation = simulation.observe(OWNER).unwrap();
     assert_eq!(observation.building_types[0].stat_modifiers.len(), 2);
-    assert_eq!(
-        observation.passive_building_effects.warehouse_capacity,
-        3_000
-    );
+    assert_eq!(observation.passive_building_effects.warehouse_capacity, 30);
     assert_eq!(observation.passive_building_effects.happiness, 5);
     let world = simulation.into_world();
-    assert_eq!(
-        world.settlement(OWNER).unwrap().inventory().capacity(),
-        3_100
-    );
+    assert_eq!(world.settlement(OWNER).unwrap().inventory().capacity(), 130);
 }

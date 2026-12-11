@@ -4,7 +4,6 @@
 //! settlement on return. Observed absence differs from an unobserved province.
 mod common;
 use common::material;
-use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
 use simulation_core::intelligence::{TroopSighting, TroopSource};
 use simulation_core::military::UnitTypeId;
@@ -25,12 +24,6 @@ const FIRST: NationId = NationId(0);
 const SECOND: NationId = NationId(1);
 const THIRD: NationId = NationId(2);
 
-/// Material quantities are stored in integer material units; the TOML files
-/// and these tests speak in display units (1 display unit = 100 units).
-fn units(display: u32) -> u32 {
-    display * MATERIAL_UNITS_PER_DISPLAY_UNIT
-}
-
 /// Provinces in a row: 10 | 20 | 30 | 40 | 50. A founds nation 0 in 10, B
 /// nation 1 in 40 and C nation 2 in 50, 5000 people each; 20 and 30 have no
 /// settlement. Every nation holds gold and 500 grain for its armies.
@@ -42,17 +35,17 @@ fn simulation() -> Simulation {
             .map(Province::new)
             .collect(),
     );
-    // As in configuration.toml: 500 display units of national stock per settlement.
-    world.set_national_stock_capacity_per_settlement(units(500));
+    // As in configuration.toml: 500 material units of national stock per settlement.
+    world.set_national_stock_capacity_per_settlement(500);
     for (id, province) in [(A, 10), (B, 40), (C, 50)] {
-        let mut settlement = Settlement::new(id, units(100), 5_000, Arc::default());
-        settlement.deposit(material("grain"), units(50));
+        let mut settlement = Settlement::new(id, 100, 5_000, Arc::default());
+        settlement.deposit(material("grain"), 50);
         world.add_settlement(province, settlement).unwrap();
     }
     for nation in [FIRST, SECOND, THIRD] {
         world.deposit_nation_gold(nation, 10_000).unwrap();
         world
-            .deposit_nation_resource(nation, material("grain"), units(500))
+            .deposit_nation_resource(nation, material("grain"), 500)
             .unwrap();
     }
     Simulation::new(world).unwrap()
@@ -246,7 +239,7 @@ fn a_caravan_sees_its_route_and_tells_its_settlement_on_return() {
                 offers: vec![OfferSpec {
                     resource: material("grain"),
                     side: OfferSide::Sell,
-                    units: units(5),
+                    units: 5,
                     price_per_unit: 1,
                 }],
             }],

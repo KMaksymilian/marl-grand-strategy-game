@@ -45,7 +45,7 @@ fn scenario() -> World {
     )
     .unwrap();
     world.set_building_catalog(buildings);
-    let mut settlement = Settlement::new(OWNER, 500_000, 25, Arc::default());
+    let mut settlement = Settlement::new(OWNER, 500_000, 50, Arc::default());
     for resource in ["wood", "stone", "clay", "limestone"] {
         settlement.deposit(material(resource), 100_000);
     }
@@ -104,7 +104,7 @@ fn waterfront_requires_an_owned_land_coast_and_plantation_rejects_desert() {
     assert!(results[3].is_applied());
     assert!(matches!(
         simulation.world().tile_at(COAST).unwrap().occupancy(),
-        TileOccupancy::Construction(_)
+        TileOccupancy::Building(_)
     ));
 }
 
@@ -143,14 +143,14 @@ fn mine_uses_the_selected_ore_anywhere_on_land_in_its_own_province() {
             OWNER,
             vec![SettlementAction::SetBuildingWorkers {
                 building_id,
-                workers: 25,
+                workers: 50,
             }],
         ))
         .unwrap();
     let turn = simulation.step().unwrap();
     assert_eq!(
         turn.settlements[&OWNER].inventory.produced[&material("iron_ore")],
-        10_000
+        5_000
     );
 
     let mut world = simulation.into_world();

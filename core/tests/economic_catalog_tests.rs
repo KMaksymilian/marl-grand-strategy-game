@@ -40,7 +40,7 @@ fn produce(buildings: &[(&str, Area)], stock: &[(&str, u32)]) -> InventoryTurnRe
     let mut settlement = Settlement::new(
         SETTLEMENT,
         1_000_000,
-        25 * buildings.len() as u32,
+        50 * buildings.len() as u32,
         Arc::default(),
     );
     for &(id, quantity) in stock {
@@ -90,10 +90,10 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
         }
         let tier_index = usize::from(blueprint.tier() - 1);
         counts[tier_index] += 1;
-        assert_eq!(blueprint.max_workers(), 25, "{id}");
+        assert_eq!(blueprint.max_workers(), 50, "{id}");
         assert_eq!(
             blueprint.construction_cost().turn_cost,
-            [3, 5, 8][tier_index],
+            [1, 3, 5][tier_index],
             "{id}"
         );
     }
@@ -102,11 +102,11 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
     let plantation = catalog.get_blueprint("plantation").unwrap();
     assert_eq!(
         plantation.construction_cost().needed_resources[&material("wood")],
-        20_000
+        2_000
     );
     let mine = catalog.get_blueprint("mine_iron_ore").unwrap();
     assert_eq!(mine.required_deposit(), Some(material("iron_ore")));
-    assert_eq!(mine.recipes()[0].outputs, [(material("iron_ore"), 10_000)]);
+    assert_eq!(mine.recipes()[0].outputs, [(material("iron_ore"), 5_000)]);
 
     let sawmill = catalog.get_blueprint("sawmill").unwrap();
     assert_eq!(sawmill.recipes()[0].inputs, [(material("wood"), 15_000)]);
@@ -131,39 +131,30 @@ fn economic_blueprints_define_staff_cost_and_full_turn_recipes() {
 }
 
 #[test]
-fn configured_material_quantities_must_fit_the_material_unit_scale() {
-    let source = include_str!("../../buildings.toml");
-    for quantity in [
-        "wood = 200",
-        "grain = 100",
-        "base_amount = 2000",
-        "base_amount = 400",
-        "base_amount = 800",
-        "base_amount = 2000, per_worker_amount = 0",
-    ] {
-        let (prefix, _) = quantity.rsplit_once(" = ").unwrap();
-        let invalid = format!("{prefix} = 42949673");
-        let result = BuildingCatalog::from_toml(
-            &source.replacen(quantity, &invalid, 1),
-            ResourceCatalog::standard(),
-        );
-        assert!(
-            result
-                .err()
-                .is_some_and(|error| error.to_string().contains("material unit limit")),
-            "{invalid}"
-        );
-    }
+fn configured_material_quantities_use_inventory_units_directly() {
+    let source = include_str!("../../buildings.toml")
+        .replacen("wood = 2000", "wood = 4294967295", 1)
+        .replacen("grain = 5000", "grain = 4294967295", 1);
+    let catalog = BuildingCatalog::from_toml(&source, ResourceCatalog::standard()).unwrap();
+    let plantation = catalog.get_blueprint("plantation").unwrap();
+    assert_eq!(
+        plantation.construction_cost().needed_resources[&material("wood")],
+        u32::MAX
+    );
+    assert_eq!(
+        plantation.recipes()[0].outputs,
+        [(material("grain"), u32::MAX)]
+    );
 }
 
 #[test]
 fn plantations_use_their_tile_efficiency_and_production_totals_add_up() {
     for (sites, expected) in [
-        (vec![("plantation", GRASSLAND)], 10_000),
-        (vec![("plantation", FOREST)], 7_500),
+        (vec![("plantation", GRASSLAND)], 5_000),
+        (vec![("plantation", FOREST)], 3_750),
         (
             vec![("plantation", GRASSLAND), ("plantation", FOREST)],
-            17_500,
+            8_750,
         ),
     ] {
         let report = produce(&sites, &[]);

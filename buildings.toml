@@ -1,5 +1,5 @@
-# Economic building defaults. Material costs and capacities use display units.
-# Recipe quantities use display units per fully staffed turn.
+# Economic building defaults. Material costs and capacities use material units.
+# Recipe quantities use material units per fully staffed turn.
 # Each building defines its own staffing and construction time; tier is metadata.
 # Omitted biomes in an efficiency table forbid placement.
 
@@ -7,13 +7,13 @@
 id = "plantation"
 name = "Plantation"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000 }
 biome_efficiencies = { grassland = 100, forest = 75, rainforest = 25, hills = 50, taiga = 25 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { grain = 100 } },
+        { id = "default", outputs = { grain = 5000 } },
     ] },
 ]
 
@@ -21,13 +21,13 @@ behaviors = [
 id = "ranch"
 name = "Ranch"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 100, stone = 200 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 1000, stone = 2000 }
 biome_efficiencies = { desert = 25, grassland = 75, forest = 50, rainforest = 25, hills = 100, taiga = 75, tundra = 25 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { cattle = 100 } },
+        { id = "default", outputs = { cattle = 5000 } },
     ] },
 ]
 
@@ -35,13 +35,13 @@ behaviors = [
 id = "waterfront"
 name = "Waterfront"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200, stone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000, stone = 1000 }
 site_requirements = [{ fact = "tile.coastal", op = "eq", value = true }]
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { fish = 100 } },
+        { id = "default", outputs = { fish = 5000 } },
     ] },
 ]
 
@@ -49,13 +49,13 @@ behaviors = [
 id = "date_dryer"
 name = "Date Dryer"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000 }
 biome_efficiencies = { desert = 100 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { dates = 100 } },
+        { id = "default", outputs = { dates = 5000 } },
     ] },
 ]
 
@@ -63,13 +63,13 @@ behaviors = [
 id = "logging_camp"
 name = "Logging Camp"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 250 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2500 }
 biome_efficiencies = { forest = 100, rainforest = 100, hills = 25, taiga = 100, tundra = 50 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { wood = 100 } },
+        { id = "default", outputs = { wood = 5000 } },
     ] },
 ]
 
@@ -77,13 +77,13 @@ behaviors = [
 id = "quarry"
 name = "Quarry"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 400 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 4000 }
 biome_efficiencies = { desert = 25, hills = 75, taiga = 50, tundra = 75, snow = 100 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { stone = 100 } },
+        { id = "default", outputs = { stone = 5000 } },
     ] },
 ]
 
@@ -91,13 +91,13 @@ behaviors = [
 id = "clay_pit"
 name = "Clay Pit"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 150, stone = 150 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 1500, stone = 1500 }
 biome_efficiencies = { desert = 25, grassland = 100, forest = 75, rainforest = 100, hills = 50, taiga = 50, tundra = 25 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { clay = 100 } },
+        { id = "default", outputs = { clay = 5000 } },
     ] },
 ]
 
@@ -105,13 +105,13 @@ behaviors = [
 id = "limestone_quarry"
 name = "Limestone Quarry"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 150, stone = 150 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 1500, stone = 1500 }
 biome_efficiencies = { desert = 25, rainforest = 25, hills = 100, taiga = 50, tundra = 75, snow = 50 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { limestone = 100 } },
+        { id = "default", outputs = { limestone = 5000 } },
     ] },
 ]
 
@@ -119,13 +119,13 @@ behaviors = [
 id = "mine_coal"
 name = "Mine (Coal)"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200, stone = 200, clay = 100, limestone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000, stone = 2000, clay = 1000, limestone = 1000 }
 site_requirements = [{ fact = "province.deposits", op = "contains", value = "coal" }]
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { coal = 100 } },
+        { id = "default", outputs = { coal = 5000 } },
     ] },
 ]
 
@@ -133,13 +133,13 @@ behaviors = [
 id = "mine_iron_ore"
 name = "Mine (Iron Ore)"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200, stone = 200, clay = 100, limestone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000, stone = 2000, clay = 1000, limestone = 1000 }
 site_requirements = [{ fact = "province.deposits", op = "contains", value = "iron_ore" }]
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { iron_ore = 100 } },
+        { id = "default", outputs = { iron_ore = 5000 } },
     ] },
 ]
 
@@ -147,13 +147,13 @@ behaviors = [
 id = "mine_copper_ore"
 name = "Mine (Copper Ore)"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200, stone = 200, clay = 100, limestone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000, stone = 2000, clay = 1000, limestone = 1000 }
 site_requirements = [{ fact = "province.deposits", op = "contains", value = "copper_ore" }]
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { copper_ore = 100 } },
+        { id = "default", outputs = { copper_ore = 5000 } },
     ] },
 ]
 
@@ -161,13 +161,13 @@ behaviors = [
 id = "mine_tin_ore"
 name = "Mine (Tin Ore)"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 200, stone = 200, clay = 100, limestone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 2000, stone = 2000, clay = 1000, limestone = 1000 }
 site_requirements = [{ fact = "province.deposits", op = "contains", value = "tin_ore" }]
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", outputs = { tin_ore = 100 } },
+        { id = "default", outputs = { tin_ore = 5000 } },
     ] },
 ]
 
@@ -175,12 +175,12 @@ behaviors = [
 id = "charcoal_kiln"
 name = "Charcoal Kiln"
 tier = 1
-build_turns = 3
-max_workers = 25
-cost = { wood = 100, stone = 100 }
+build_turns = 1
+max_workers = 50
+cost = { wood = 1000, stone = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { wood = 100 }, outputs = { coal = 50 } },
+        { id = "default", inputs = { wood = 10000 }, outputs = { coal = 5000 } },
     ] },
 ]
 
@@ -188,12 +188,12 @@ behaviors = [
 id = "bakery"
 name = "Bakery"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 100, stone_bricks = 100 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 1000, stone_bricks = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { grain = 50 }, outputs = { bread = 50 } },
+        { id = "default", inputs = { grain = 5000 }, outputs = { bread = 5000 } },
     ] },
 ]
 
@@ -201,12 +201,12 @@ behaviors = [
 id = "slaughterhouse"
 name = "Slaughterhouse"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 100, bricks = 100 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 1000, bricks = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { cattle = 50 }, outputs = { meat = 50 } },
+        { id = "default", inputs = { cattle = 5000 }, outputs = { meat = 5000 } },
     ] },
 ]
 
@@ -214,12 +214,12 @@ behaviors = [
 id = "smokehouse"
 name = "Smokehouse"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 100, bricks = 100 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 1000, bricks = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { fish = 50 }, outputs = { smoked_fish = 50 } },
+        { id = "default", inputs = { fish = 5000 }, outputs = { smoked_fish = 5000 } },
     ] },
 ]
 
@@ -227,12 +227,12 @@ behaviors = [
 id = "date_press"
 name = "Date Press"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 100, stone_bricks = 100 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 1000, stone_bricks = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { dates = 50 }, outputs = { date_syrup = 50 } },
+        { id = "default", inputs = { dates = 5000 }, outputs = { date_syrup = 5000 } },
     ] },
 ]
 
@@ -240,12 +240,12 @@ behaviors = [
 id = "sawmill"
 name = "Sawmill"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { wood = 300, stone = 300 }
+build_turns = 3
+max_workers = 50
+cost = { wood = 3000, stone = 3000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { wood = 150 }, outputs = { planks = 100 } },
+        { id = "default", inputs = { wood = 15000 }, outputs = { planks = 10000 } },
     ] },
 ]
 
@@ -253,12 +253,12 @@ behaviors = [
 id = "stonemason"
 name = "Stonemason"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 200, stone = 200 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 2000, stone = 2000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { stone = 50 }, outputs = { stone_bricks = 50 } },
+        { id = "default", inputs = { stone = 5000 }, outputs = { stone_bricks = 5000 } },
     ] },
 ]
 
@@ -266,12 +266,12 @@ behaviors = [
 id = "brickworks"
 name = "Brickworks"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 200, stone = 200 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 2000, stone = 2000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { clay = 50, limestone = 50 }, outputs = { bricks = 50 } },
+        { id = "default", inputs = { clay = 5000, limestone = 5000 }, outputs = { bricks = 5000 } },
     ] },
 ]
 
@@ -279,12 +279,12 @@ behaviors = [
 id = "steelworks"
 name = "Steelworks"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { stone_bricks = 250, bricks = 250 }
+build_turns = 3
+max_workers = 50
+cost = { stone_bricks = 2500, bricks = 2500 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { coal = 50, iron_ore = 50 }, outputs = { steel = 50 } },
+        { id = "default", inputs = { coal = 5000, iron_ore = 5000 }, outputs = { steel = 5000 } },
     ] },
 ]
 
@@ -292,12 +292,12 @@ behaviors = [
 id = "bronze_smelter"
 name = "Bronze Smelter"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { stone_bricks = 250, bricks = 250 }
+build_turns = 3
+max_workers = 50
+cost = { stone_bricks = 2500, bricks = 2500 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { copper_ore = 50, tin_ore = 50 }, outputs = { bronze = 50 } },
+        { id = "default", inputs = { copper_ore = 5000, tin_ore = 5000 }, outputs = { bronze = 5000 } },
     ] },
 ]
 
@@ -305,12 +305,12 @@ behaviors = [
 id = "brewery"
 name = "Brewery"
 tier = 2
-build_turns = 5
-max_workers = 25
-cost = { planks = 200, bricks = 100 }
+build_turns = 3
+max_workers = 50
+cost = { planks = 2000, bricks = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { grain = 50, wood = 50 }, outputs = { beer = 50 } },
+        { id = "default", inputs = { grain = 5000, wood = 5000 }, outputs = { beer = 5000 } },
     ] },
 ]
 
@@ -318,12 +318,12 @@ behaviors = [
 id = "carpentry"
 name = "Carpentry Workshop"
 tier = 3
-build_turns = 8
-max_workers = 25
-cost = { planks = 100, stone_bricks = 100, steel = 100 }
+build_turns = 5
+max_workers = 50
+cost = { planks = 1000, stone_bricks = 1000, steel = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { planks = 50 }, outputs = { furniture = 25 } },
+        { id = "default", inputs = { planks = 5000 }, outputs = { furniture = 2500 } },
     ] },
 ]
 
@@ -331,14 +331,14 @@ behaviors = [
 id = "builder"
 name = "Builder"
 tier = 3
-build_turns = 8
-max_workers = 25
-cost = { planks = 100, bricks = 100, bronze = 100 }
+build_turns = 5
+max_workers = 50
+cost = { planks = 1000, bricks = 1000, bronze = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "stone_bricks", inputs = { stone_bricks = 50 }, outputs = { fortification_components = 25 } },
-        { id = "bricks", inputs = { bricks = 50 }, outputs = { fortification_components = 25 } },
-        { id = "mixed", inputs = { stone_bricks = 25, bricks = 25 }, outputs = { fortification_components = 25 } },
+        { id = "stone_bricks", inputs = { stone_bricks = 5000 }, outputs = { fortification_components = 2500 } },
+        { id = "bricks", inputs = { bricks = 5000 }, outputs = { fortification_components = 2500 } },
+        { id = "mixed", inputs = { stone_bricks = 2500, bricks = 2500 }, outputs = { fortification_components = 2500 } },
     ] },
 ]
 
@@ -346,12 +346,12 @@ behaviors = [
 id = "blacksmith"
 name = "Blacksmith"
 tier = 3
-build_turns = 8
-max_workers = 25
-cost = { planks = 200, steel = 200 }
+build_turns = 5
+max_workers = 50
+cost = { planks = 2000, steel = 2000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { steel = 25, planks = 25 }, outputs = { tools = 25 } },
+        { id = "default", inputs = { steel = 2500, planks = 2500 }, outputs = { tools = 2500 } },
     ] },
 ]
 
@@ -359,12 +359,12 @@ behaviors = [
 id = "foundry"
 name = "Foundry"
 tier = 3
-build_turns = 8
-max_workers = 25
-cost = { planks = 100, stone_bricks = 100, bricks = 100, steel = 100, bronze = 100 }
+build_turns = 5
+max_workers = 50
+cost = { planks = 1000, stone_bricks = 1000, bricks = 1000, steel = 1000, bronze = 1000 }
 behaviors = [
     { type = "production", recipes = [
-        { id = "default", inputs = { bronze = 50 }, outputs = { monument_components = 25 } },
+        { id = "default", inputs = { bronze = 5000 }, outputs = { monument_components = 2500 } },
     ] },
 ]
 
@@ -375,9 +375,9 @@ name = "Warehouse"
 tier = 0
 max_workers = 0
 build_turns = 3
-cost = { wood = 200, stone = 150 }
+cost = { wood = 2000, stone = 1500 }
 behaviors = [
-    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 2000, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "inventory_capacity", base_amount = 100000, per_worker_amount = 0 },
 ]
 
 [[buildings]]
@@ -386,12 +386,12 @@ name = "Market"
 tier = 0
 max_workers = 0
 build_turns = 3
-cost = { planks = 150, stone_bricks = 100 }
+cost = { planks = 1500, stone_bricks = 1000 }
 behaviors = [
     { type = "stat_modifier", stat = "caravan_slots", base_amount = 2, per_worker_amount = 0 },
     { type = "stat_modifier", stat = "offer_slots", base_amount = 4, per_worker_amount = 0 },
-    { type = "stat_modifier", stat = "caravan_cargo", base_amount = 400, per_worker_amount = 0 },
-    { type = "stat_modifier", stat = "open_offer_units", base_amount = 800, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "caravan_cargo", base_amount = 20000, per_worker_amount = 0 },
+    { type = "stat_modifier", stat = "open_offer_units", base_amount = 40000, per_worker_amount = 0 },
 ]
 
 [[buildings]]
@@ -400,7 +400,7 @@ name = "Monument"
 tier = 0
 max_workers = 0
 build_turns = 3
-cost = { monument_components = 100, stone_bricks = 100 }
+cost = { monument_components = 4000, stone_bricks = 1000 }
 behaviors = [
     { type = "stat_modifier", stat = "happiness", base_amount = 5, per_worker_amount = 0 },
 ]
@@ -412,7 +412,7 @@ name = "Walls (Level 1)"
 tier = 0
 max_workers = 0
 build_turns = 3
-cost = { fortification_components = 200 }
+cost = { fortification_components = 4000 }
 behaviors = [
     { type = "stat_modifier", stat = "defense_basis_points", base_amount = 2500, per_worker_amount = 0 },
 ]
@@ -424,7 +424,7 @@ name = "Walls (Level 2)"
 tier = 0
 max_workers = 0
 build_turns = 5
-cost = { fortification_components = 400 }
+cost = { fortification_components = 8000 }
 behaviors = [
     { type = "stat_modifier", stat = "defense_basis_points", base_amount = 5000, per_worker_amount = 0 },
 ]
@@ -436,7 +436,7 @@ name = "Walls (Level 3)"
 tier = 0
 max_workers = 0
 build_turns = 8
-cost = { fortification_components = 800 }
+cost = { fortification_components = 16000 }
 behaviors = [
     { type = "stat_modifier", stat = "defense_basis_points", base_amount = 10000, per_worker_amount = 0 },
 ]

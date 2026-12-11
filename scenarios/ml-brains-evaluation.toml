@@ -15,8 +15,8 @@ nation_starting_gold = 3
 
 [settlements.start]
 population = 80
-warehouse_capacity_display_units = 500
-materials_display_units = { grain = 100 }
+warehouse_capacity = 500
+materials = { grain = 100 }
 
 [[settlements]]
 province = 1
@@ -25,5 +25,5 @@ join_nation_of_settlement = 0
 
 [settlements.start]
 population = 100
-warehouse_capacity_display_units = 500
-materials_display_units = { wood = 100, bread = 20 }
+warehouse_capacity = 500
+materials = { wood = 100, bread = 20 }

@@ -9,7 +9,7 @@ from ..contracts import (
 
 _TARGET_SETTLEMENT_GOLD = 3
 _FIXED_PRICE = 2
-_CARAVAN_BATCH = 1_000  # inventory units
+_CARAVAN_BATCH = 10
 _EXPLORATION_PERIOD = 3
 _MAX_MARKET_AGE = 6
 _MAX_BUY_PRICE = 4

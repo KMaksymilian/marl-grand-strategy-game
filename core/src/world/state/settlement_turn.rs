@@ -50,6 +50,7 @@ impl World {
         &mut self,
         id: SettlementId,
         produced: ProducedTurn,
+        effective_tax_rate: f32,
         finder: &mut PathFinder,
     ) -> Result<TurnReport, WorldError> {
         let happiness = self.settlement_happiness(id)?;
@@ -59,7 +60,7 @@ impl World {
             .ok_or(WorldError::MissingSettlement(id))?;
         let mut environment = MapSettlementEnvironment::new(&self.map, finder, &mut self.territory);
         let mut report = settlement.finish_turn(produced, &mut environment);
-        self.finish_settlement_happiness(id, happiness, &mut report);
+        self.finish_settlement_happiness(id, happiness, effective_tax_rate, &mut report);
         Ok(report)
     }
 }

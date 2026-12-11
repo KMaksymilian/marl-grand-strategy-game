@@ -1,7 +1,6 @@
 //! What the view shows of the world after a turn: a complete, god's-eye copy
 //! of the state it draws, so that the simulation can keep running elsewhere.
 use super::events;
-use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
 use simulation_core::nation::diplomacy::Relation;
 use simulation_core::settlement::projects::ProjectResult;
@@ -57,7 +56,7 @@ pub struct SettlementView {
     /// Display units stored and the warehouse capacity.
     pub stored: u64,
     pub capacity: u64,
-    /// Stored materials in display units, largest first.
+    /// Stored materials, largest stock first.
     pub stock: Vec<(String, u64)>,
     pub buildings: Vec<BuildingView>,
     /// Buildings under construction.
@@ -110,10 +109,6 @@ pub struct CaravanView {
     pub returning: bool,
 }
 
-fn display_units(amount: u64) -> u64 {
-    amount / u64::from(MATERIAL_UNITS_PER_DISPLAY_UNIT)
-}
-
 impl WorldSnapshot {
     /// The state of `world` after `turn` completed turns, with the report of
     /// the turn that led to it.
@@ -149,9 +144,7 @@ impl WorldSnapshot {
                     .resources()
                     .iter()
                     .filter(|&(_, &amount)| amount > 0)
-                    .map(|(resource, &amount)| {
-                        (material_name(resource), display_units(u64::from(amount)))
-                    })
+                    .map(|(resource, &amount)| (material_name(resource), u64::from(amount)))
                     .collect();
                 stock.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
                 let view = SettlementView {
@@ -174,8 +167,8 @@ impl WorldSnapshot {
                             .map(material_name)
                             .collect()
                     }),
-                    stored: display_units(settlement.inventory().total_amount()),
-                    capacity: display_units(u64::from(settlement.inventory().capacity())),
+                    stored: settlement.inventory().total_amount(),
+                    capacity: u64::from(settlement.inventory().capacity()),
                     stock,
                     buildings: settlement
                         .buildings()
@@ -233,7 +226,7 @@ impl WorldSnapshot {
                     war_weariness: nation.war_weariness(),
                     settlements: members,
                     population,
-                    stock: display_units(nation.stock().total_amount()),
+                    stock: nation.stock().total_amount(),
                     active_decrees: nation
                         .decrees()
                         .active()

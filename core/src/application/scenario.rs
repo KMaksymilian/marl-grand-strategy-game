@@ -82,8 +82,8 @@ enum MapConfig {
 struct SettlementConfig {
     province: usize,
     capital: Position,
-    #[serde(default)]
-    gold: u32,
+    /// Legacy placement for starting gold. Overrides the profile when supplied.
+    gold: Option<u32>,
     nation_starting_gold: Option<u32>,
     join_nation_of_settlement: Option<SettlementId>,
     start: RawStart,
@@ -211,9 +211,12 @@ impl ScenarioConfig {
                 })?),
                 None => None,
             };
-            let start =
-                SettlementStart::from_config(settlement.start, &resources, Arc::clone(&needs))
-                    .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
+            let mut raw_start = settlement.start;
+            if let Some(gold) = settlement.gold {
+                raw_start.gold = gold;
+            }
+            let start = SettlementStart::from_config(raw_start, &resources, Arc::clone(&needs))
+                .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
             let id = world
                 .found_settlement_with_owner(
                     settlement.province,
@@ -230,9 +233,6 @@ impl ScenarioConfig {
                     .deposit_nation_gold(nation, gold)
                     .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             }
-            world
-                .deposit_settlement_gold(id, settlement.gold)
-                .map_err(|error| ScenarioError(format!("settlement {number}: {error:?}")))?;
             world
                 .configure_building_productivity(
                     id,
@@ -405,7 +405,7 @@ mod tests {
                 "unknown = 100, grain",
                 "unknown starting material",
             ),
-            ("workers = 25", "workers = 26", "invalid staffing target"),
+            ("workers = 25", "workers = 51", "invalid staffing target"),
             (
                 "settlement_id = 1",
                 "settlement_id = 90",
@@ -454,6 +454,21 @@ mod tests {
                 .unwrap()
                 .opening_decisions
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn scenario_gold_can_be_set_in_the_profile_or_overridden() {
+        let source = REFERENCE
+            .replace("population = 80", "population = 80\ngold = 450")
+            .replace("population = 100", "population = 100\ngold = 6000");
+        let config: ScenarioConfig = toml::from_str(&source).unwrap();
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        let simulation = config.build(&base).unwrap().simulation;
+        assert_eq!(simulation.settlement(SettlementId(0)).unwrap().gold(), 450);
+        assert_eq!(
+            simulation.settlement(SettlementId(1)).unwrap().gold(),
+            5_000
         );
     }
 

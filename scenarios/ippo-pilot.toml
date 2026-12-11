@@ -20,8 +20,8 @@ gold = 50000
 
 [settlements.start]
 population = 100
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 160, grain = 250, bread = 10, beer = 60 }
+warehouse_capacity = 1200
+materials = { wood = 160, grain = 250, bread = 10, beer = 60 }
 
 [[settlements.buildings]]
 id = 1
@@ -54,8 +54,8 @@ gold = 50000
 
 [settlements.start]
 population = 100
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 160, grain = 250, bread = 75, beer = 2 }
+warehouse_capacity = 1200
+materials = { wood = 160, grain = 250, bread = 75, beer = 2 }
 
 [[settlements.buildings]]
 id = 1

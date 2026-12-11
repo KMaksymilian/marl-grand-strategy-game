@@ -36,7 +36,7 @@ fn configured_scenario_has_a_repeatable_start_and_settles_a_delivery() {
             .unwrap_or(0);
     }
     assert_eq!(scenario.simulation.current_turn(), 500);
-    assert_eq!(received, 1000);
+    assert_eq!(received, 10);
 }
 
 #[test]

@@ -4,11 +4,9 @@ A nation is a state agent that owns settlements (gameplay specification §5). It
 produces and trades nothing itself. It holds a treasury, a national stock and a
 policy, and submits decisions through the same CQRS flow as settlements.
 
-Status: ownership, capital, treasury, stock, extinction, subsidies, the tax
-rate, the production tax, decrees, diplomacy, nation decisions, the nation's
-turn report and nation observations are implemented. The gold tax waits for
-settlement income and happiness (see
-[For the economy](#for-the-economy-happiness-and-income)). Decrees are a
+Ownership, capital, treasury, stock, extinction, subsidies, taxes, decrees,
+diplomacy, nation decisions, the nation's turn report and nation observations
+are implemented. Decrees are a
 catalogue loaded from `decrees.toml` (see [Decrees](#decrees-7)); their effects
 are data for the systems that apply them. Diplomacy follows `diplomacy.toml`
 (see [Diplomacy](#diplomacy-8)). Customs are a later system; armies are in
@@ -74,26 +72,30 @@ previous owner:
 
 ## Taxation (§6)
 
-The nation goes through its settlements and takes its rate from what each one
-produced this turn: `tax = rate × produced`, summed into the national stock.
+The nation taxes each settlement's gross material production and recurring
+gold income using the same effective rate. The game rounds each material's
+tax and the gold tax down to whole units.
 
-It happens in the `Taxation` phase of every global turn, after `Production` and
-before `EconomicUpdates`, for every settlement in ascending ID.
+Material tax is collected in `Taxation`, after `Production` and before
+`EconomicUpdates`. Gold is taxed in `EconomicUpdates` when the game computes
+recurring income. Each phase processes settlements in ascending ID.
 
 | Step | Rule |
 | --- | --- |
 | Status | `under_attack`: rate 0. Freshly conquered (`Ownership::conquest_turns` above zero): half the rate. The shared conquest timer lasts four turns by default. Otherwise the nation's rate. |
 | Production tax | Every material of this turn's gross production, separately, rounded down (`tax_amount`). Taken before the buffer and warehouse, so storage losses never reduce it. Intermediate goods are taxed at every stage. Labour is not taxed. |
 | National side | Materials go to the stock up to its shared capacity; what does not fit is lost and reported. Settlements of one nation fill the stock in ascending ID. |
-| Gold | Not taxed yet (see below). |
+| Gold income tax | The settlement credits the income left after tax. The tax goes to the owning nation's treasury. Any tax above the treasury balance limit is lost and reported. Opening gold and trade proceeds stay outside the tax base. |
 
 `World::set_settlement_under_attack` marks a siege until the war system sets it
 from army positions. A settlement's `InventoryTurnReport::taxed` lists its tax,
 and `is_balanced` counts it as an outflow.
 
-Reports: `TurnReport::taxation` (each settlement's `SettlementTaxReport`: nation,
-status, nominal and effective rate, production tax) and `NationTurnReport::taxes`
-(`NationTaxReport`: received, lost, every own settlement's report).
+`TurnReport::taxation` records the owner, status, nominal and effective rates,
+and the material and gold taxes for one settlement. `TurnReport::happiness`
+shows gross income, the gold tax, and the amount that fit the settlement's
+balance. `NationTurnReport::taxes` includes each settlement's tax and the totals
+received and lost in materials and gold.
 
 ## For the economy: happiness and income
 
@@ -107,7 +109,7 @@ state from the nation layer each turn.
 | Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
 | Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
 | War weariness | `Nation::war_weariness` | Subtract the national value from each settlement's score |
-| Gold income | Settlement economic updates | Credit income from opening population and the turn's happiness snapshot |
+| Gold income | Settlement economic updates | Compute income from opening population and the turn's happiness score, then apply the effective tax rate before crediting settlement gold |
 
 The capital-loss and conquest counters count down at the end of every turn.
 The nation observation also exposes the current war weariness value.

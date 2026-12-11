@@ -41,8 +41,8 @@ explicit reward penalty.
 | Population | Record opening and closing residents. Report absolute changes and final population as a proportion of the initial population, where defined. |
 | Action rejections | Count all attempted actions from the outcome list and rejected actions from its `status` field. Rate equals rejections divided by attempts and is undefined on turns with no actions. |
 
-One display unit corresponds to 100 inventory units. Keep material reports
-broken down by product, with happiness, population, trade count and action
+Keep material reports in whole inventory units broken down by product, with
+happiness, population, trade count and action
 counts in their own units. To compare episodes, use the same horizon and
 settlement/scenario sampling for every policy.
 

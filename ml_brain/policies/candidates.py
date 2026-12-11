@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import dataclass
+from struct import pack, unpack
 from typing import cast
 
 from ..contracts import (
@@ -34,6 +35,12 @@ COMPOUND_FIELDS = {
     "publish_market_offers": ("offers", _OFFER_FIELDS),
     "order_caravan": ("offers", _OFFER_FIELDS),
 }
+COMPLETE_COMPOUND_FIELDS = {
+    **COMPOUND_FIELDS,
+    "set_storage_order": ("order", ("resource",)),
+    "subsidize": ("resources", ("resource", "amount")),
+}
+SCALAR_ITEMS = {"split_army", "set_storage_order"}
 
 
 def _contains(domain: ParameterValues | ParameterRange, value: CandidateValue) -> bool:
@@ -132,6 +139,8 @@ class CandidatePacket:
         self._actions: list[Action] = []
         self._claimed: set[int] = set()
         self._extra = deepcopy(context.candidates.get("actions", {}))
+        self._complete = context.decision_contract_version == 3
+        self._compound = COMPLETE_COMPOUND_FIELDS if self._complete else COMPOUND_FIELDS
         self._max_workers: dict[int, int] = {}
         self._items: list[dict[str, CandidateValue]] = []
         self._used_items: set[CandidateValue] = set()
@@ -147,12 +156,112 @@ class CandidatePacket:
             }
             self._subsidy = None
             self._gold = 0
+            self._trade_limits = settlement.get("trade", {}).get("limits") or {}
+            self._caravan_units = 0
+            self._caravan_slots = candidates.get("caravan_slots")
+            if self._complete:
+                self._init_projects(settlement)
         else:
             self._groups = []
             self._limits = {}
             self._positions = ()
             self._subsidy = deepcopy(cast(NationCandidates, context.candidates)["subsidize"])
-            self._gold = cast(NationObservation, observation)["treasury"]
+            nation = cast(NationObservation, observation)
+            self._gold = nation["treasury"]
+            self._stock = nation.get("stock", {}).copy()
+            self._receiver_space = {
+                row["settlement_id"]: row["free_capacity"] for row in nation.get("settlements", ())
+            }
+            self._receiver_gold = {
+                row["settlement_id"]: row["gold"] for row in nation.get("settlements", ())
+            }
+
+    def _init_projects(self, settlement: SettlementObservation) -> None:
+        self._next_project = settlement["next_project_id"]
+        placement_limits = {
+            row["building_type"]: (row.get("passive_rules") or {}).get("limit")
+            for row in settlement["building_types"]
+        }
+        self._building_groups = {
+            kind: limit["group"] for kind, limit in placement_limits.items() if limit
+        }
+        self._limits.update({limit["group"]: limit["maximum"] for limit in placement_limits.values() if limit})
+        self._building_types = {row["building_id"]: row["building_type"] for row in settlement["buildings"]}
+        for kind in self._building_types.values():
+            if kind in self._building_groups:
+                self._limits[self._building_groups[kind]] -= 1
+        self._building_sites = {}
+        self._project_sites = {}
+        for site, tile in enumerate(settlement["territory"]):
+            occupant = tile["occupancy"]
+            if occupant["state"] == "own_building":
+                self._building_sites[occupant["building_id"]] = site
+                self._claimed.add(site)
+            elif occupant["state"] == "own_construction":
+                self._project_sites[occupant["project_id"]] = site
+                self._claimed.add(site)
+        self._project_groups = {}
+        self._project_buildings = {}
+        for project in settlement["projects"]:
+            target = project["target"]
+            group = self._building_groups.get(target.get("building_type"))
+            if target["kind"] == "upgrade" and group == self._building_groups.get(
+                self._building_types.get(target["building_id"]),
+            ):
+                group = None
+            if target["kind"] == "upgrade":
+                self._project_buildings[project["project_id"]] = target["building_id"]
+            self._project_groups[project["project_id"]] = group
+            if group in self._limits:
+                self._limits[group] -= 1
+
+    def _update_projects(self, action: Action) -> None:
+        kind = action["type"]
+        if kind in ("construct", "upgrade"):
+            project = self._next_project
+            self._next_project = None if project == 2**32 - 1 else project + 1
+            group = self._building_groups.get(action["building_type"])
+            if kind == "construct":
+                self._project_sites[project] = self._pending["site"]
+            else:
+                self._project_buildings[project] = action["building_id"]
+                previous = self._building_groups.get(self._building_types[action["building_id"]])
+                if group == previous:
+                    group = None
+                if group in self._limits:
+                    self._limits[group] -= 1
+            self._project_groups[project] = group
+        elif kind == "cancel_project":
+            self._project_buildings.pop(action["project_id"], None)
+            self._release_project(action["project_id"])
+        elif kind == "demolish":
+            building = action["building_id"]
+            site = self._building_sites.pop(building, None)
+            if site is not None:
+                self._claimed.remove(site)
+            group = self._building_groups.get(self._building_types.pop(building))
+            if group in self._limits:
+                self._limits[group] += 1
+            for project, target in tuple(self._project_buildings.items()):
+                if target == building:
+                    del self._project_buildings[project]
+                    self._release_project(project)
+            for target_kind in ("demolish", "set_building_workers", "set_building_recipe", "upgrade"):
+                rows = self._extra.get(target_kind, [])
+                for row in rows:
+                    row[0]["values"] = [value for value in row[0]["values"] if value != building]
+                if rows:
+                    self._extra[target_kind] = [row for row in rows if row[0]["values"]]
+                    if not self._extra[target_kind]:
+                        del self._extra[target_kind]
+
+    def _release_project(self, project: int) -> None:
+        site = self._project_sites.pop(project, None)
+        if site is not None:
+            self._claimed.remove(site)
+        group = self._project_groups.pop(project)
+        if group in self._limits:
+            self._limits[group] += 1
 
     @property
     def stage(self) -> CandidateStage | None:
@@ -171,6 +280,8 @@ class CandidatePacket:
                 return CandidateStage("settlement_id", tuple(self._subsidy["settlement_ids"]))
             return CandidateStage("gold", range(1, min(self._gold, self._subsidy["gold_max"]) + 1))
         if kind is not None:
+            if self._complete and self._reviewing_items:
+                return self._review_stage(kind)
             next_stage = self._extra_stage(kind)
             if self._reviewing_items:
                 required = 2 if kind == "split_army" else 1
@@ -181,7 +292,75 @@ class CandidatePacket:
             types.append("subsidize")
         if self._construction_sites():
             types.append("construct")
-        return CandidateStage("type", (*types, *self._extra))
+        return CandidateStage("type", (*types, *(kind for kind in self._extra if self._available(kind))))
+
+    def _available(self, kind: str) -> bool:
+        if not self._complete:
+            return True
+        if kind == "subsidize":
+            return bool(self._gold or any(self._stock.values()))
+        if kind == "order_caravan":
+            return self._caravan_slots is None or (
+                self._caravan_slots > 0 and self._remaining_trade_units(kind) > 0
+            )
+        if kind == "upgrade":
+            return self._next_project is not None and bool(self._upgrade_options())
+        if kind == "cancel_project":
+            return bool(self._project_groups)
+        return True
+
+    def _upgrade_options(self) -> dict[int, tuple[str, ...]]:
+        pending = set(self._project_buildings.values())
+        options = {}
+        for row in self._extra["upgrade"]:
+            building = row[0]["values"][0]
+            if building in pending:
+                continue
+            previous = self._building_groups.get(self._building_types[building])
+            targets = tuple(
+                kind for kind in row[1]["values"]
+                if self._building_groups.get(kind) == previous
+                or self._limits.get(self._building_groups.get(kind), 1) > 0
+            )
+            if targets:
+                options[building] = targets
+        return options
+
+    def _remaining_trade_units(self, kind: str) -> int:
+        if kind == "publish_market_offers":
+            remaining = self._trade_limits["open_offer_units"]
+        else:
+            # V3 uses the remaining opening cargo allowance for every caravan row.
+            remaining = self._extra[kind][0][-2]["max"] - self._caravan_units
+        return remaining - sum(cast(int, item["units"]) for item in self._items)
+
+    def _review_stage(self, kind: str) -> CandidateStage:
+        if not self._parameters(kind):
+            return CandidateStage("more", ("done",))
+        options = self._extra_stage(kind).options
+        can_add = len(options) >= (2 if kind == "split_army" else 1)
+        can_finish = bool(self._items)
+        if kind == "set_storage_order":
+            can_finish = not can_add
+        elif kind == "subsidize":
+            can_finish = bool(self._items or self._pending["gold"])
+        elif kind == "publish_market_offers":
+            can_finish = True
+            if self._trade_limits:
+                can_add = (
+                    can_add and len(self._items) < self._trade_limits["offer_slots"]
+                    and self._remaining_trade_units(kind) > 0
+                )
+        elif kind == "order_caravan":
+            can_finish = self._caravan_funded()
+            if self._trade_limits:
+                can_add = can_add and self._remaining_trade_units(kind) > 0
+        return CandidateStage("more", tuple(
+            value for value, allowed in (("done", can_finish), ("add", can_add)) if allowed
+        ))
+
+    def _caravan_funded(self) -> bool:
+        return any(item["side"] == "sell" or item["price_per_unit"] for item in self._items)
 
     def _extra_stage(self, kind: str) -> CandidateStage:
         step = len(self._pending) - 1
@@ -190,14 +369,50 @@ class CandidatePacket:
         domains = [row[step] for row in params if all(
             _contains(domain, self._pending[domain["name"]]) for domain in row[:step]
         )]
-        excluded = self._used_items if kind in COMPOUND_FIELDS and name == COMPOUND_FIELDS[kind][1][0] else None
+        excluded = self._used_items if kind in self._compound and name == self._compound[kind][1][0] else None
+        if self._complete:
+            if kind == "cancel_project":
+                return CandidateStage(name, tuple(sorted(self._project_groups)))
+            if kind == "upgrade":
+                options = self._upgrade_options()
+                return CandidateStage(name, tuple(options) if step == 0 else options[self._pending["building_id"]])
+            if kind == "subsidize":
+                if name == "resource":
+                    excluded = self._used_items | {""} | {key for key, amount in self._stock.items() if not amount}
+                elif name == "gold":
+                    return CandidateStage(name, range(0 if any(self._stock.values()) else 1, min(
+                        self._gold, cast(ParameterRange, domains[0])["max"],
+                    ) + 1))
+                elif name == "amount":
+                    resource = cast(str, self._pending["resource"])
+                    return CandidateStage(name, range(1, self._stock[resource] + 1))
+            if kind in ("publish_market_offers", "order_caravan") and name == "units" and self._trade_limits:
+                return CandidateStage(name, range(1, self._remaining_trade_units(kind) + 1))
+            if kind == "order_caravan" and name == "price_per_unit":
+                available_resources = len(cast(ParameterValues, params[0][1])["values"])
+                last_item = available_resources == len(self._items) + 1 or (
+                    self._trade_limits and self._remaining_trade_units(kind) == self._pending["units"]
+                )
+                if self._pending["side"] == "buy":
+                    gold = sum(
+                        cast(int, item["units"]) * cast(int, item["price_per_unit"])
+                        for item in self._items if item["side"] == "buy"
+                    )
+                    maximum = min(
+                        cast(ParameterRange, domains[0])["max"],
+                        (2**64 - 1 - gold) // cast(int, self._pending["units"]),
+                    )
+                    minimum = int(bool(last_item) and not self._caravan_funded())
+                    return CandidateStage(name, range(minimum, maximum + 1))
         return CandidateStage(name, _parameter_options(domains, excluded))
 
     def _construction_sites(self) -> dict[str, tuple[int, ...]]:
+        if self._complete and self._groups and self._next_project is None:
+            return {}
         sites_by_type = {}
         for group in self._groups:
             limit_group = group.get("limit_group")
-            if limit_group is not None and self._limits[limit_group] == 0:
+            if limit_group is not None and self._limits[limit_group] <= 0:
                 continue
             sites = tuple(site for site in group["sites"] if site not in self._claimed)
             if sites:
@@ -205,7 +420,7 @@ class CandidatePacket:
         return sites_by_type
 
     def _parameters(self, kind: str) -> tuple[str, ...]:
-        if kind in _BUILTIN_PARAMETERS:
+        if kind in _BUILTIN_PARAMETERS and not (self._complete and kind == "subsidize"):
             return _BUILTIN_PARAMETERS[kind]
         return tuple(domain["name"] for domain in self._extra[kind][0])
 
@@ -215,7 +430,7 @@ class CandidatePacket:
         if stage is None:
             raise InvalidChoiceError("candidate packet is already finished")
         # bool is an int subclass, but a proposal response and a numeric ID are distinct choices.
-        if type(value) is not type(stage.options[0]) or value not in stage.options:
+        if not stage.options or type(value) is not type(stage.options[0]) or value not in stage.options:
             raise InvalidChoiceError(f"unavailable value for {stage.parameter}")
         if stage.parameter == "more":
             self._reviewing_items = False
@@ -224,35 +439,64 @@ class CandidatePacket:
             return
         self._pending[stage.parameter] = value
         kind = cast(str, self._pending["type"])
+        parameters = self._parameters(kind)
         if kind == "stop":
             self._stopped = True
-        elif len(self._pending) == len(self._parameters(kind)) + 1:
-            if kind in COMPOUND_FIELDS:
-                fields = COMPOUND_FIELDS[kind][1]
+        elif kind not in self._compound:
+            if len(self._pending) == len(parameters) + 1:
+                self._finish(kind)
+        else:
+            fields = self._compound[kind][1]
+            if parameters and len(self._pending) == len(parameters) + 1:
                 item = {field: self._pending.pop(field) for field in fields}
                 self._items.append(item)
                 self._used_items.add(item[fields[0]])
                 self._reviewing_items = True
-            else:
-                self._finish(kind)
+            elif self._complete and len(self._pending) == max(0, len(parameters) - len(fields)) + 1:
+                self._reviewing_items = True
 
     def _finish(self, kind: str) -> None:
-        self._actions.append(self._resolve(kind))
+        action = self._resolve(kind)
+        if self._complete and kind in ("construct", "upgrade", "cancel_project", "demolish"):
+            self._update_projects(action)
+        self._actions.append(action)
         self._pending.clear()
         self._items.clear()
         self._used_items.clear()
+
+    def _resolve_subsidy(self) -> Action:
+        gold = cast(int, self._pending["gold"])
+        if not self._complete:
+            self._gold -= gold
+            return {**self._pending, "resources": {}}
+        recipient = cast(int, self._pending["settlement_id"])
+        accepted_gold = min(gold, (2**64 - 1) - self._receiver_gold[recipient])
+        self._receiver_gold[recipient] += accepted_gold
+        self._gold -= accepted_gold
+        resources = {cast(str, item["resource"]): cast(int, item["amount"]) for item in self._items}
+        space = self._receiver_space[recipient]
+        for row in self._extra["subsidize"]:
+            resource = cast(str, cast(ParameterValues, row[2])["values"][0])
+            if resource in resources:
+                accepted = min(space, resources[resource])
+                self._stock[resource] -= accepted
+                space -= accepted
+        self._receiver_space[recipient] = space
+        return {**self._pending, "resources": resources}
 
     def _resolve(self, kind: str) -> Action:
         match kind:
             case "construct":
                 return self._construct(cast(int, self._pending["site"]))
             case "subsidize":
-                gold = cast(int, self._pending["gold"])
-                self._gold -= gold
-                return {**self._pending, "resources": {}}
+                return self._resolve_subsidy()
             case "set_tax_rate":
+                if self._complete:
+                    return {"type": kind, "rate": unpack(">f", pack(">I", self._pending["rate_bits"]))[0]}
                 return {"type": kind, "rate": cast(int, self._pending["rate_percent"]) / 100}
             case "set_building_workers":
+                if self._complete:
+                    return self._pending.copy()
                 building_id = cast(int, self._pending["building_id"])
                 percent = cast(int, self._pending["productivity_percent"])
                 workers = (self._max_workers[building_id] * percent + 50) // 100
@@ -260,10 +504,16 @@ class CandidatePacket:
             case "split_army":
                 return {"type": kind, "army_id": self._pending["army_id"],
                         "units": [item["unit_index"] for item in self._items]}
+            case "set_storage_order":
+                return {"type": kind, "order": [item["resource"] for item in self._items]}
             case "publish_market_offers" | "order_caravan":
                 action = {"type": kind, "offers": self._items.copy()}
                 if kind == "order_caravan":
                     action["receiver_id"] = self._pending["receiver_id"]
+                    if self._complete:
+                        self._caravan_units += sum(cast(int, item["units"]) for item in self._items)
+                        if self._caravan_slots is not None:
+                            self._caravan_slots -= 1
                 return action
             case _:
                 return self._pending.copy()
@@ -283,12 +533,18 @@ class CandidatePacket:
     def append(self, selection: JsonObject) -> None:
         """Apply one named selection using the same domain checks as numeric choices."""
         kind = selection.get("type") if type(selection) is dict else None
-        if type(kind) is not str or (kind not in _BUILTIN_PARAMETERS and kind not in self._extra):
+        if type(kind) is not str or (
+            kind not in self._extra
+            and (kind not in _BUILTIN_PARAMETERS or (self._complete and kind == "subsidize"))
+        ):
             raise InvalidChoiceError("unknown candidate selection type")
         parameters = self._parameters(kind)
         if self._stopped:
             raise InvalidChoiceError("no selection may follow STOP")
-        if kind in COMPOUND_FIELDS and COMPOUND_FIELDS[kind][0] in selection:
+        if kind in self._compound and self._complete:
+            self._append_complete_items(kind, parameters, selection)
+            return
+        if kind in self._compound and self._compound[kind][0] in selection:
             self._append_items(kind, parameters, selection)
             return
         if selection.keys() != {"type", *parameters}:
@@ -299,8 +555,32 @@ class CandidatePacket:
         self.choose(kind)
         for parameter in parameters:
             self.choose(selection[parameter])
-        if kind in COMPOUND_FIELDS:
+        if kind in self._compound:
             self.choose("done")
+
+    def _append_complete_items(self, kind: str, parameters: tuple[str, ...], selection: JsonObject) -> None:
+        key, fields = self._compound[kind]
+        fixed = parameters[:-len(fields)]
+        if selection.keys() != {"type", key, *fixed}:
+            raise InvalidChoiceError(f"expected fixed fields and {key} for {kind}")
+        items = selection[key]
+        if kind == "subsidize":
+            if type(items) is not dict:
+                raise InvalidChoiceError("expected a subsidy resource map")
+            items = [dict(zip(fields, (resource, amount), strict=True)) for resource, amount in items.items()]
+        if type(items) is not list:
+            raise InvalidChoiceError(f"expected a {key} list")
+        self.choose(kind)
+        for parameter in fixed:
+            self.choose(selection[parameter])
+        for value in items:
+            item = {fields[0]: value} if kind in SCALAR_ITEMS else value
+            if type(item) is not dict or item.keys() != set(fields):
+                raise InvalidChoiceError(f"unexpected {key} item fields for {kind}")
+            self.choose("add")
+            for field in fields:
+                self.choose(item[field])
+        self.choose("done")
 
     def _append_items(self, kind: str, parameters: tuple[str, ...], selection: JsonObject) -> None:
         key, fields = COMPOUND_FIELDS[kind]

@@ -1,6 +1,7 @@
 //! Opening-state domains for national policy, diplomacy and military orders.
 
 use super::{ActionDomains, NationObservation, Parameter};
+use crate::economy::ResourceType;
 use crate::nation::decree::DecreeState;
 use crate::nation::diplomacy::{Relation, Treaty};
 use crate::world::World;
@@ -18,6 +19,59 @@ pub(super) fn actions(world: &World, observation: &NationObservation) -> ActionD
     decree_actions(observation, &mut actions);
     diplomatic_actions(observation, &mut actions);
     military_actions(world, observation, &mut actions);
+    actions
+}
+
+pub(super) fn complete_actions(world: &World, observation: &NationObservation) -> ActionDomains {
+    let mut actions = actions(world, observation);
+    actions.insert(
+        "set_tax_rate",
+        vec![
+            vec![Parameter::range("rate_bits", 0, u64::from(1f32.to_bits()))],
+            vec![Parameter::values("rate_bits", [(-0.0f32).to_bits()])],
+        ],
+    );
+    if observation.settlements.is_empty() {
+        return actions;
+    }
+    let gold = observation.treasury.min(u64::from(u32::MAX));
+    let recipient_and_gold = || {
+        vec![
+            Parameter::values(
+                "settlement_id",
+                observation
+                    .settlements
+                    .iter()
+                    .map(|settlement| settlement.settlement_id),
+            ),
+            Parameter::range("gold", 0, gold),
+        ]
+    };
+    let mut rows = Vec::new();
+    if gold > 0 {
+        // The empty string is the row marker for gold-only choices.
+        let mut row = recipient_and_gold();
+        row.extend([
+            Parameter::values("resource", [""]),
+            Parameter::range("amount", 0, 0),
+        ]);
+        rows.push(row);
+    }
+    // Keep Rust's BTreeMap order so the packet can project what fits in the warehouse.
+    for (resource, &amount) in &observation.stock {
+        if resource == &ResourceType::Labour || amount == 0 {
+            continue;
+        }
+        let mut row = recipient_and_gold();
+        row.extend([
+            Parameter::values("resource", [resource]),
+            Parameter::range("amount", 1, u64::from(amount)),
+        ]);
+        rows.push(row);
+    }
+    if !rows.is_empty() {
+        actions.insert("subsidize", rows);
+    }
     actions
 }
 

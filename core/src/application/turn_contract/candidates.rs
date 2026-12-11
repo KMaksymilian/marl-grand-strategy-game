@@ -1,7 +1,10 @@
 //! Versioned, ordered parameter domains for the policy runner.
 
 use super::{NationObservation, SettlementObservation};
+use crate::application::queries::observation::TileState;
+use crate::buildings::passive::BuildingRuleError;
 use crate::ids::{BuildingTypeId, NationId, SettlementId};
+use crate::settlement::projects::ProjectError;
 use crate::world::World;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::collections::BTreeMap;
@@ -10,6 +13,7 @@ mod nation;
 mod settlement;
 
 const EXPANDED_VERSION: u32 = 2;
+const COMPLETE_VERSION: u32 = 3;
 
 fn default_command_limit() -> u32 {
     4
@@ -17,7 +21,7 @@ fn default_command_limit() -> u32 {
 
 fn supported_version<'de, D: Deserializer<'de>>(input: D) -> Result<u32, D::Error> {
     let version = u32::deserialize(input)?;
-    if !matches!(version, 1 | EXPANDED_VERSION) {
+    if !matches!(version, 1 | EXPANDED_VERSION | COMPLETE_VERSION) {
         return Err(de::Error::custom(format!(
             "unsupported decision contract version {version}"
         )));
@@ -48,6 +52,8 @@ struct SettlementCandidates {
     construction_limits: BTreeMap<String, u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     actions: Option<ActionDomains>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    caravan_slots: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -118,15 +124,26 @@ impl DecisionCandidates {
         settlements: &BTreeMap<SettlementId, SettlementObservation>,
         nations: &BTreeMap<NationId, NationObservation>,
     ) -> Self {
-        let expanded = config.version == EXPANDED_VERSION;
         Self {
             version: config.version,
             command_limit: config.command_limit,
             settlements: settlements
                 .iter()
                 .map(|(&id, observation)| {
-                    let mut candidates = SettlementCandidates::observe(world, observation);
-                    candidates.actions = expanded.then(|| settlement::actions(world, observation));
+                    let mut candidates = SettlementCandidates::observe(
+                        world,
+                        observation,
+                        config.version == COMPLETE_VERSION,
+                    );
+                    candidates.actions = match config.version {
+                        COMPLETE_VERSION => {
+                            let (actions, slots) = settlement::complete_actions(world, observation);
+                            candidates.caravan_slots = slots;
+                            Some(actions)
+                        }
+                        EXPANDED_VERSION => Some(settlement::actions(world, observation)),
+                        _ => None,
+                    };
                     (id, candidates)
                 })
                 .collect(),
@@ -134,7 +151,14 @@ impl DecisionCandidates {
                 .iter()
                 .map(|(&id, observation)| {
                     let mut candidates = NationCandidates::observe(observation);
-                    candidates.actions = expanded.then(|| nation::actions(world, observation));
+                    candidates.actions = match config.version {
+                        COMPLETE_VERSION => {
+                            candidates.subsidize = None;
+                            Some(nation::complete_actions(world, observation))
+                        }
+                        EXPANDED_VERSION => Some(nation::actions(world, observation)),
+                        _ => None,
+                    };
                     (id, candidates)
                 })
                 .collect(),
@@ -143,7 +167,7 @@ impl DecisionCandidates {
 }
 
 impl SettlementCandidates {
-    fn observe(world: &World, observation: &SettlementObservation) -> Self {
+    fn observe(world: &World, observation: &SettlementObservation, complete: bool) -> Self {
         let mut candidates = Self::default();
         let settlement = world
             .settlement(observation.settlement_id)
@@ -156,17 +180,29 @@ impl SettlementCandidates {
                 .building_catalog()
                 .get_blueprint(building.building_type.as_str())
                 .expect("observed building type is registered");
-            let Ok(capacity) =
-                settlement.construction_capacity(&definition, definition.construction_cost())
-            else {
-                continue;
+            let capacity = match settlement
+                .construction_capacity(&definition, definition.construction_cost())
+            {
+                Ok(capacity) => capacity,
+                // Earlier cancellation or demolition can free a slot in this group.
+                Err(ProjectError::BuildingRule(BuildingRuleError::LimitReached { .. }))
+                    if complete =>
+                {
+                    Some(0)
+                }
+                Err(_) => continue,
             };
             let sites: Vec<_> = observation
                 .territory
                 .iter()
                 .enumerate()
                 .filter(|(_, tile)| {
-                    tile.buildable
+                    (tile.buildable
+                        || complete
+                            && matches!(
+                                tile.occupancy,
+                                TileState::OwnBuilding { .. } | TileState::OwnConstruction { .. }
+                            ))
                         && world
                             .map()
                             .evaluate_building_site(

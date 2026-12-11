@@ -3,16 +3,19 @@
 import json
 import os
 from pathlib import Path
+from struct import pack, unpack
 from tempfile import TemporaryDirectory
 import unittest
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
 from ml_brain.backends.base import ModelReply
-from ml_brain.contracts import NationDecision, SettlementDecision, TurnRequest
+from ml_brain.contracts import DecisionContext, NationDecision, SettlementDecision, TurnRequest
 from ml_brain.environment import StepRejected
 from ml_brain.episodes.journal import EpisodeJournal
 from ml_brain.episodes.replay import EpisodeReplay
 from ml_brain.policies.agents import NationModelAgent, SettlementModelAgent
+from ml_brain.policies.candidates import COMPLETE_COMPOUND_FIELDS, SCALAR_ITEMS
+from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
 from ml_brain.policies.rl import RLAgent
 
 
@@ -64,6 +67,40 @@ def numeric_agent(selections):
     return RLAgent(select)
 
 
+def complete_numeric_agent(selections):
+    commands = iter(selections)
+    selection = None
+    items = iter(())
+    item = {}
+
+    def select(_, __, stage):
+        nonlocal selection, items, item
+        parameter = stage.parameter
+        if parameter == "type":
+            selection = next(commands)
+            kind = selection["type"]
+            if kind in COMPLETE_COMPOUND_FIELDS:
+                key, fields = COMPLETE_COMPOUND_FIELDS[kind]
+                values = selection[key]
+                if key == "resources":
+                    values = [dict(zip(fields, entry)) for entry in values.items()]
+                elif kind in SCALAR_ITEMS:
+                    values = [{fields[0]: value} for value in values]
+                items = iter(values)
+            item = {}
+            return stage.options.index(kind)
+        if parameter == "more":
+            item = next(items, None)
+            return stage.options.index("done" if item is None else "add")
+        return stage.options.index(item[parameter] if parameter in item else selection[parameter])
+
+    return RLAgent(select)
+
+
+def rate_bits(rate):
+    return unpack(">I", pack(">f", rate))[0]
+
+
 class DecisionBridgeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -89,8 +126,9 @@ class DecisionBridgeTest(unittest.TestCase):
             nation_agent = NationModelAgent(ScriptedText(nation))
             settlement_agent = SettlementModelAgent(ScriptedText(settlement))
         else:
-            nation_agent = numeric_agent(nation)
-            settlement_agent = numeric_agent(settlement)
+            make_agent = complete_numeric_agent if version == 3 else numeric_agent
+            nation_agent = make_agent(nation)
+            settlement_agent = make_agent(settlement)
 
         with DualRoleEnvironment(
             self.bridge, self.scenario, command_limit=limit, decision_contract_version=version,
@@ -188,6 +226,206 @@ class DecisionBridgeTest(unittest.TestCase):
         report = EpisodeReplay(journal.artifact_path, binary_path=self.bridge).run()
         self.assertEqual(report.confirmed_turns, 1)
 
+    def test_v3_gold_subsidy_funds_later_caravan_and_replays_five_commands(self):
+        scenario = self.scenario.read_text(encoding="utf-8").replace("join_nation_of_settlement = 0", "join_nation_of_settlement = 0\ngold = 0")
+        self.scenario.write_text(scenario, encoding="utf-8")
+        order = {"type": "order_caravan", "receiver_id": 0, "offers": [
+            {"resource": "Wood", "side": "buy", "units": 1, "price_per_unit": 0},
+            {"resource": "Stone", "side": "buy", "units": 1, "price_per_unit": 5},
+        ]}
+        journal = EpisodeJournal(
+            self.directory / "v3-journal", binary_path=self.bridge, scenario_path=self.scenario,
+            revision="decision-contract-v3-test", assignments=ASSIGNMENTS,
+        )
+        nation = [
+            {"type": "set_tax_rate", "rate_bits": rate_bits(0.35)},
+            *[{"type": "subsidize", "settlement_id": 1, "gold": gold, "resources": {}} for gold in (2, 1, 1, 1)],
+        ]
+        settlement = [{"type": "publish_market_offers", "offers": []}, order, STOP]
+        text = self.run_choices("text", nation, settlement, limit=5, journal=journal, version=3)
+        numeric = self.run_choices("numeric", nation, settlement, limit=5, version=3)
+        self.assertEqual(text.intent.request_bytes, numeric.intent.request_bytes)
+        self.assertEqual(pack(">f", text.intent.request.nation_decisions[0].actions[0]["rate"]), pack(">f", 0.35))
+        self.assertEqual(len(text.result.nation_decisions[0].results), 5)
+        self.assertEqual(text.intent.request.settlement_decisions[0].actions, tuple(settlement[:-1]))
+        for decision in (*text.result.nation_decisions, *text.result.settlement_decisions):
+            self.assertTrue(all(result["outcome"]["status"] == "applied" for result in decision.results), decision.results)
+        unfunded = self.run_choices("text", [STOP], [order, STOP], version=3)
+        self.assertEqual(unfunded.result.settlement_decisions[0].results[0]["outcome"]["status"], "rejected")
+        self.assertEqual(EpisodeReplay(journal.artifact_path, binary_path=self.bridge).run().confirmed_turns, 1)
+
+    def assert_v3_selection(self, state, role, actor, selection):
+        contract = state.decision_contract
+        candidates = contract.nations if role == "nation" else contract.settlements
+        observations = state.nation_observations if role == "nation" else state.settlement_observations
+        kinds = state.nation_action_types if role == "nation" else state.settlement_action_types
+        context = DecisionContext(
+            state.turn, actor, role, kinds, 0, float("inf"),
+            contract.command_limit, candidates[actor], contract.version,
+        )
+        text = DecisionCodec().decode_candidates(
+            ScriptedText([selection, STOP]).reply.text, observations[actor], context,
+        )
+        numeric = complete_numeric_agent([selection, STOP]).decide(observations[actor], context)
+        self.assertEqual(text, numeric)
+        self.assertEqual(text["actions"][0]["type"], selection["type"])
+        return text["actions"][0]
+
+    def test_v3_material_and_mixed_subsidies_enable_a_caravan_sale(self):
+        self.use_expanded_scenario(horizon=2)
+        scenario = self.scenario.read_text(encoding="utf-8").replace(
+            "capital = { x = 5, y = 0 }", "capital = { x = 5, y = 0 }\njoin_nation_of_settlement = 0",
+        )
+        self.scenario.write_text(scenario, encoding="utf-8")
+        for gold in (0, 3):
+            with self.subTest(gold=gold), DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as env:
+                env.reset()
+                opening = env.step(TurnRequest(0, (NationDecision(0, ({"type": "set_tax_rate", "rate": 1.0},)),), ())).state
+                stock = opening.nation_observations[0]["stock"]["Grain"]
+                self.assertGreater(stock, 0)
+                self.assertNotIn("Grain", opening.settlement_observations[1]["inventory"]["stored"])
+                subsidy = self.assert_v3_selection(opening, "nation", 0, {
+                    "type": "subsidize", "settlement_id": 1, "gold": gold, "resources": {"Grain": stock},
+                })
+                sale = self.assert_v3_selection(opening, "settlement", 1, {
+                    "type": "order_caravan", "receiver_id": 0, "offers": [
+                        {"resource": "Grain", "side": "sell", "units": 1, "price_per_unit": 0},
+                    ],
+                })
+                result = env.step(TurnRequest(1, (NationDecision(0, (subsidy,)),), (SettlementDecision(1, (sale,)),)))
+                self.assertEqual(result.nation_decisions[0].results[0]["outcome"]["status"], "applied")
+                self.assertEqual(result.settlement_decisions[0].results[0]["outcome"]["status"], "applied")
+
+    def test_v3_parameter_boundaries_and_actor_scope(self):
+        self.use_expanded_scenario()
+        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as environment:
+            opening = environment.reset()
+        observation = opening.settlement_observations[1]
+        capacity = observation["buildings"][0]["max_workers"]
+        workers = {"type": "set_building_workers", "building_id": 1}
+        for count in (0, 17, capacity):
+            self.assertEqual(
+                self.assert_v3_selection(opening, "settlement", 1, dict(workers, workers=count))["workers"], count,
+            )
+        for value in (0, 1, rate_bits(0.35), rate_bits(1), rate_bits(-0.0)):
+            self.assertEqual(
+                rate_bits(self.assert_v3_selection(opening, "nation", 0, {
+                    "type": "set_tax_rate", "rate_bits": value,
+                })["rate"]), value,
+            )
+        context = DecisionContext(
+            opening.turn, 1, "settlement", opening.settlement_action_types, 0, float("inf"),
+            4, opening.decision_contract.settlements[1], 3,
+        )
+        storage = observation["inventory"]["storage_order"]
+        codec = DecisionCodec()
+        invalid = (
+            dict(workers, workers=capacity + 1),
+            dict(workers, building_id=1234, workers=0),
+            {"type": "set_storage_order", "order": storage[:-1]},
+            {"type": "set_storage_order", "order": storage[:-1] + storage[:1]},
+            {"type": "set_tax_rate", "rate_bits": 0},
+            {"type": "subsidize", "settlement_id": 1, "gold": 3, "resources": {}},
+        )
+        for selection in invalid:
+            with self.subTest(selection=selection), self.assertRaises(InvalidChoiceError):
+                codec.decode_candidates(ScriptedText([selection]).reply.text, observation, context)
+        for unrelated in (dict(observation, turn=opening.turn + 1), opening.settlement_observations[0]):
+            with self.assertRaises(InvalidChoiceError):
+                codec.decode_candidates(ScriptedText([STOP]).reply.text, unrelated, context)
+
+    def test_v3_project_cancellation_and_demolition_release_construction_sites(self):
+        self.use_expanded_scenario()
+        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as env:
+            opening = env.reset()
+        observation = opening.settlement_observations[1]
+        bakery_site = next(
+            idx for idx, tile in enumerate(observation["territory"])
+            if tile["occupancy"]["state"] == "own_building"
+        )
+        build = plantation(bakery_site)
+        selections = [
+            {"type": "demolish", "building_id": 1},
+            build,
+            {"type": "cancel_project", "project_id": observation["next_project_id"]},
+            build,
+        ]
+        text = self.run_choices("text", [STOP], selections, version=3)
+        numeric = self.run_choices("numeric", [STOP], selections, version=3)
+        self.assertEqual(text.intent.request_bytes, numeric.intent.request_bytes)
+        results = text.result.settlement_decisions[0].results
+        self.assertEqual([item["outcome"]["status"] for item in results], ["applied"] * 4)
+
+    def test_v3_matrix_matches_all_rust_action_kinds(self):
+        self.use_expanded_scenario(horizon=15, population=2000)
+        seen = {"nation": set(), "settlement": set()}
+
+        def verify(role, actor, *selections):
+            for selection in selections:
+                with self.subTest(role=role, selection=selection):
+                    self.assert_v3_selection(opening, role, actor, selection)
+                    seen[role].add(selection["type"])
+
+        def advance(nations=(), settlements=()):
+            return environment.step(TurnRequest(opening.turn, nations, settlements)).state
+
+        def national(actor, **selection):
+            return NationDecision(actor, (selection,))
+
+        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=6) as environment:
+            opening = environment.reset()
+            candidates = opening.decision_contract.settlements[1]
+            group = next(group for group in candidates["construct"] if group["building_type"] == "bakery")
+            construct = {"type": "construct", "building_type": "bakery", "site": group["sites"][0]}
+            storage = opening.settlement_observations[1]["inventory"]["storage_order"]
+            offer = {"resource": "Wood", "side": "sell", "units": 1, "price_per_unit": 2}
+            verify("settlement", 1, construct,
+                   {"type": "upgrade", "building_id": 1, "building_type": "plantation"},
+                   {"type": "set_building_workers", "building_id": 1, "workers": 17},
+                   {"type": "set_building_recipe", "building_id": 1, "recipe_id": "default"},
+                   {"type": "set_storage_order", "order": storage[::-1]},
+                   {"type": "publish_market_offers", "offers": [offer]},
+                   {"type": "clear_market_offers"},
+                   {"type": "order_caravan", "receiver_id": 0, "offers": [offer]},
+                   {"type": "demolish", "building_id": 1})
+            verify("nation", 0,
+                   {"type": "set_tax_rate", "rate_bits": rate_bits(0.37)},
+                   {"type": "subsidize", "settlement_id": 0, "gold": 3, "resources": {}},
+                   {"type": "enact_decree", "decree": "agricultural_decree"},
+                   {"type": "declare_war", "target": 1},
+                   {"type": "declare_embargo", "target": 1},
+                   {"type": "propose_treaty", "target": 1, "treaty": "trade_agreement"},
+                   {"type": "recruit_units", "settlement_id": 0, "unit": "levy", "units": 3})
+            construction = self.assert_v3_selection(opening, "settlement", 1, construct)
+            opening = advance((NationDecision(0, (
+                {"type": "declare_embargo", "target": 1},
+                {"type": "enact_decree", "decree": "agricultural_decree"},
+                {"type": "recruit_units", "settlement_id": 0, "unit": "levy", "units": 3},
+            )),), (SettlementDecision(1, (construction,)),))
+            verify("nation", 0, {"type": "lift_embargo", "target": 1})
+            project = opening.settlement_observations[1]["projects"][0]["project_id"]
+            verify("settlement", 1, {"type": "cancel_project", "project_id": project})
+            opening = advance((national(0, type="lift_embargo", target=1),))
+            opening = advance((national(0, type="propose_treaty", target=1, treaty="trade_agreement"),))
+            accept_trade = {"type": "respond_to_proposal", "proposer": 0, "treaty": "trade_agreement", "accept": True}
+            verify("nation", 1, accept_trade)
+            verify("nation", 0,
+                   {"type": "split_army", "army_id": 0, "units": [2, 0]},
+                   {"type": "disband_army", "army_id": 0},
+                   {"type": "move_army", "army_id": 0, "province_id": 0})
+            opening = advance((national(0, type="split_army", army_id=0, units=[2, 0]), national(1, **accept_trade)))
+            verify("nation", 0,
+                   {"type": "merge_armies", "army_id": 0, "into": 1},
+                   {"type": "break_trade_agreement", "target": 1})
+            opening = advance((national(0, type="propose_treaty", target=1, treaty="alliance"),))
+            opening = advance((national(1, type="respond_to_proposal", proposer=0, treaty="alliance", accept=True),))
+            verify("nation", 0,
+                   {"type": "break_alliance", "target": 1},
+                   {"type": "revoke_decree", "decree": "agricultural_decree"})
+            self.assertEqual(seen, {
+                "nation": set(opening.nation_action_types), "settlement": set(opening.settlement_action_types),
+            })
+
     def use_expanded_scenario(self, *, horizon=1, population=1000):
         scenario = (SCENARIO.parent / "reference-trade.toml").read_text(encoding="utf-8")
         scenario = scenario.split("[[opening_decisions]]", 1)[0].replace("turn_limit = 500", f"turn_limit = {horizon}")
@@ -232,7 +470,7 @@ class DecisionBridgeTest(unittest.TestCase):
 
     def test_v2_rejects_tax_and_productivity_outside_the_steps(self):
         self.use_expanded_scenario()
-        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as environment:
+        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4, decision_contract_version=2) as environment:
             contract = environment.reset().decision_contract
         tax = contract.nations[0]["actions"]["set_tax_rate"][0][0]
         productivity = contract.settlements[1]["actions"]["set_building_workers"][0][1]
@@ -270,7 +508,7 @@ class DecisionBridgeTest(unittest.TestCase):
         selection = [split, STOP]
         intents = []
         for agent in (NationModelAgent(ScriptedText(selection)), numeric_agent(selection)):
-            with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as environment:
+            with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4, decision_contract_version=2) as environment:
                 environment.reset()
                 environment.step(TurnRequest(0, (NationDecision(0, ({
                     "type": "recruit_units", "settlement_id": 0, "unit": "levy", "units": 3,
@@ -290,7 +528,7 @@ class DecisionBridgeTest(unittest.TestCase):
     def test_v2_caravan_sell_excludes_stock_reserved_for_standing_market_offers(self):
         self.use_expanded_scenario(horizon=2)
         offer = {"resource": "Wood", "side": "sell", "units": 100, "price_per_unit": 2}
-        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4) as environment:
+        with DualRoleEnvironment(self.bridge, self.scenario, command_limit=4, decision_contract_version=2) as environment:
             environment.reset()
             result = environment.step(TurnRequest(0, (), (SettlementDecision(0, ({
                 "type": "publish_market_offers", "offers": [offer],

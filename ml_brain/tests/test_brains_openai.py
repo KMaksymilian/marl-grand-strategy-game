@@ -66,6 +66,39 @@ class OpenAIBackendTest(unittest.TestCase):
         self.backend = OpenAIBackend(model=_REQUEST_MODEL, max_output_tokens=128)
         self.addCleanup(self.backend.close)
 
+    def test_v3_subsidy_maps_and_empty_market_packets_round_trip(self):
+        cases = [
+            (
+                NationModelAgent(self.backend), "nation",
+                {"turn": 0, "nation_id": 0, "treasury": 1, "stock": {"Wood": 3},
+                 "settlements": [{"settlement_id": 1, "gold": 0, "free_capacity": 3}]},
+                {"subsidize": None, "actions": {"subsidize": [[
+                    {"name": "settlement_id", "values": [1]}, {"name": "gold", "min": 0, "max": 1},
+                    {"name": "resource", "values": ["Wood"]}, {"name": "amount", "min": 1, "max": 3},
+                ]]}},
+                {"type": "subsidize", "settlement_id": 1, "gold": 1,
+                 "resources": [{"resource": "Wood", "amount": 2}]},
+                {"type": "subsidize", "settlement_id": 1, "gold": 1, "resources": {"Wood": 2}},
+            ),
+            (
+                SettlementModelAgent(self.backend), "settlement",
+                {"turn": 0, "settlement_id": 0, "territory": [], "buildings": [], "building_types": [],
+                 "projects": [], "next_project_id": 1},
+                {"construct": [], "construction_limits": {}, "actions": {"publish_market_offers": [[]]}},
+                {"type": "publish_market_offers", "offers": []},
+                {"type": "publish_market_offers", "offers": []},
+            ),
+        ]
+        for agent, role, observation, candidates, selection, expected in cases:
+            with self.subTest(role=role), patch(
+                _TRANSPORT, return_value=transport_for(completion({"kind": "selections", "selections": [selection]})),
+            ):
+                ctx = DecisionContext(
+                    0, 0, role, tuple(candidates["actions"]), 12, monotonic() + 2,
+                    candidates=candidates, decision_contract_version=3,
+                )
+                self.assertEqual(agent.decide(observation, ctx), {"kind": "actions", "actions": [expected]})
+
     def test_strict_role_schema_and_real_facades_share_the_codec(self):
         """Verify that both role facades use the shared codec with a strict role-specific response schema."""
         cases = [

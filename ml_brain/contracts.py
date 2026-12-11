@@ -8,8 +8,8 @@ from typing import Any, Literal, NotRequired, TypedDict, cast
 JsonObject = dict[str, Any]
 Action = Mapping[str, Any]
 Role = Literal["nation", "settlement"]
-DECISION_CONTRACT_VERSION = 2
-SUPPORTED_DECISION_CONTRACT_VERSIONS = (1, DECISION_CONTRACT_VERSION)
+DECISION_CONTRACT_VERSION = 3
+SUPPORTED_DECISION_CONTRACT_VERSIONS = (1, 2, DECISION_CONTRACT_VERSION)
 DEFAULT_COMMAND_LIMIT = 4
 
 
@@ -116,6 +116,7 @@ class SettlementCandidates(TypedDict):
     construct: list[ConstructionGroup]
     construction_limits: dict[str, int]
     actions: NotRequired[ActionCandidates]
+    caravan_slots: NotRequired[int]
 
 
 class SubsidyCandidates(TypedDict):
@@ -308,7 +309,7 @@ def _ordered_ids(value: Any, bits: int) -> list[int]:
     return ids
 
 
-def _validate_action_candidates(value: Any, allowed: tuple[str, ...], builtin: str) -> None:
+def _validate_action_candidates(value: Any, allowed: tuple[str, ...], builtin: str | None) -> None:
     for kind, raw_rows in _object(value).items():
         rows = _array(raw_rows)
         if kind == builtin or kind not in allowed or not rows:
@@ -351,7 +352,9 @@ def _decode_nation_candidates(
     if candidates.keys() != fields:
         raise ValueError("unexpected nation candidate fields")
     if version != 1:
-        _validate_action_candidates(candidates["actions"], allowed, "subsidize")
+        _validate_action_candidates(candidates["actions"], allowed, "subsidize" if version == 2 else None)
+    if version == 3 and candidates["subsidize"] is not None:
+        raise ValueError("version 3 requires the grouped subsidy domain")
     if candidates["subsidize"] is not None:
         subsidy = _object(candidates["subsidize"])
         if subsidy.keys() != {"settlement_ids", "gold_max"}:
@@ -371,13 +374,16 @@ def _decode_settlement_candidates(
     fields = {"construct", "construction_limits"}
     if version != 1:
         fields.add("actions")
+    if version == 3 and "caravan_slots" in candidates:
+        fields.add("caravan_slots")
+        _uint(candidates["caravan_slots"], 32)
     if candidates.keys() != fields:
         raise ValueError("unexpected settlement candidate fields")
     if version != 1:
         _validate_action_candidates(candidates["actions"], allowed, "construct")
     limits = _object(candidates["construction_limits"])
     for group, capacity in limits.items():
-        if not group or _uint(capacity, 32) == 0:
+        if not group or (_uint(capacity, 32) == 0 and version != 3):
             raise ValueError("construction group capacity must be positive")
     types = {row["building_type"] for row in _array(observation["building_types"])}
     territory_size = len(_array(observation["territory"]))

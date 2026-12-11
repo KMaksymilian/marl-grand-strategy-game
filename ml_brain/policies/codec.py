@@ -11,7 +11,9 @@ from ..contracts import (
     DEFAULT_COMMAND_LIMIT, DecisionContext, NationChoice,
     NationObservation, Role, SettlementChoice, SettlementObservation,
 )
-from .candidates import COMPOUND_FIELDS, CandidatePacket, InvalidChoiceError
+from .candidates import (
+    COMPOUND_FIELDS, COMPLETE_COMPOUND_FIELDS, SCALAR_ITEMS, CandidatePacket, InvalidChoiceError,
+)
 
 PROMPT_VERSION = 1
 MAX_ACTIONS = DEFAULT_COMMAND_LIMIT
@@ -114,19 +116,35 @@ _SCALAR_SCHEMA_TYPES = {str: "string", bool: "boolean", int: "integer"}
 
 
 def _selection_schemas(kind: str, context: DecisionContext) -> list[dict[str, Any]]:
-    if kind in _SELECTION_SCHEMAS:
+    complete = context.decision_contract_version == 3
+    if kind in _SELECTION_SCHEMAS and not (complete and kind == "subsidize"):
         return [_SELECTION_SCHEMAS[kind]]
     fields = {"type": {"type": "string", "const": kind}}
     for domain in context.candidates["actions"][kind][0]:
         value_type = type(domain["values"][0]) if "values" in domain else int
         fields[domain["name"]] = {"type": _SCALAR_SCHEMA_TYPES[value_type]}
     flat = _object(fields)
-    if kind not in COMPOUND_FIELDS:
+    compound_fields = COMPLETE_COMPOUND_FIELDS if complete else COMPOUND_FIELDS
+    if kind not in compound_fields:
         return [flat]
-    key, item_fields = COMPOUND_FIELDS[kind]
-    item = fields[item_fields[0]] if kind == "split_army" else _object({name: fields[name] for name in item_fields})
+    key, item_fields = compound_fields[kind]
     compound = {name: field for name, field in fields.items() if name not in item_fields}
-    compound[key] = {"type": "array", "minItems": 1, "items": item}
+    if not all(name in fields for name in item_fields):
+        compound[key] = {
+            "type": "array", "maxItems": 0,
+            "items": _STRING if kind == "set_storage_order" else _OFFERS["items"],
+        }
+    elif kind == "subsidize":
+        compound[key] = _NATION_FIELDS["subsidize"]["resources"]
+    else:
+        item = (
+            fields[item_fields[0]] if kind in SCALAR_ITEMS
+            else _object({name: fields[name] for name in item_fields})
+        )
+        minimum = 0 if complete and kind == "publish_market_offers" else 1
+        compound[key] = {"type": "array", "minItems": minimum, "items": item}
+    if complete:
+        return [_object(compound)]
     return [flat, _object(compound)]
 
 
@@ -216,6 +234,13 @@ class DecisionCodec:
     ) -> ModelRequest:
         stage = CandidatePacket(observation, context).stage
         types = stage.options if stage is not None else ("stop",)
+        if stage is not None and context.decision_contract_version == 3 and context.role == "settlement":
+            candidates = context.candidates
+            potential = []
+            if candidates["construct"]:
+                potential.append("construct")
+            potential.extend(kind for kind in ("cancel_project", "upgrade") if kind in candidates["actions"])
+            types = tuple(dict.fromkeys((*types, *potential)))
         schema = {"oneOf": [_ABSTAIN, _object({
             "kind": {"type": "string", "const": "selections"},
             "selections": {
@@ -231,6 +256,16 @@ class DecisionCodec:
             "distinct indices and leave at least one unit in the original army. Each item must match a row. "
             if context.decision_contract_version != 1 else ""
         )
+        if context.decision_contract_version == 3:
+            grouped_instructions += (
+                "Use workers for an exact staffing count and order for a full list of distinct materials. "
+                "Subsidies use a resources object mapping materials to positive amounts and a gold amount; "
+                "use an empty object for a gold-only subsidy. An empty resource in a row marks that option. "
+                "For tax, rate_bits is the unsigned IEEE 754 binary32 encoding of a fraction from 0 to 1 "
+                "(for example, 1056964608 is 0.5). Caravan funding can depend on national subsidies "
+                "or earlier settlement commands. An earlier cancellation or demolition can free its site. "
+                "Use next_project_id for the first project queued in this packet and consecutive IDs for later projects. "
+            )
         prompt = (
             f"You choose {context.role} actions for turn {context.turn} using decision contract "
             f"version {context.decision_contract_version}. Return exactly one JSON object. "

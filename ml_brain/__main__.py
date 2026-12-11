@@ -12,7 +12,10 @@ import tomllib
 
 from .policies.agents import NationModelAgent, SettlementModelAgent
 from .policies.assignment import AssignmentPolicy
-from .contracts import DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, JsonObject, _uint
+from .contracts import (
+    DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, SUPPORTED_DECISION_CONTRACT_VERSIONS,
+    JsonObject, _uint,
+)
 from .environment import BridgeError, DualRoleEnvironment
 from .episodes.evaluation import MetricSelection, PairedExperimentRunner
 from .episodes.journal import EpisodeJournal
@@ -110,6 +113,7 @@ class _Runtime:
     roles: dict
     backends: dict
     command_limit: int | None
+    decision_contract_version: int
 
     @classmethod
     def from_config(cls, config):
@@ -122,8 +126,15 @@ class _Runtime:
         }
         backends = _validate_backends(config.get("backends", {}))
         command_limit = None
+        decision_contract_version = DECISION_CONTRACT_VERSION
         if "decision_contract" in config:
-            decision = _options(config["decision_contract"], {"command_limit"}, "decision_contract")
+            decision = _options(config["decision_contract"], {"version", "command_limit"}, "decision_contract")
+            decision_contract_version = decision.get("version", DECISION_CONTRACT_VERSION)
+            if (
+                type(decision_contract_version) is not int
+                or decision_contract_version not in SUPPORTED_DECISION_CONTRACT_VERSIONS
+            ):
+                raise ValueError("unsupported decision_contract.version")
             try:
                 command_limit = _uint(decision.get("command_limit", DEFAULT_COMMAND_LIMIT), 32)
             except ValueError as error:
@@ -147,7 +158,10 @@ class _Runtime:
             if kind == "model" and spec.get("backend") not in backends:
                 raise ValueError(f"{name} must select a configured backend")
             roles[key] = role
-        return cls(**timeouts, agents=agents, roles=roles, backends=backends, command_limit=command_limit)
+        return cls(
+            **timeouts, agents=agents, roles=roles, backends=backends,
+            command_limit=command_limit, decision_contract_version=decision_contract_version,
+        )
 
     def validate(self, assignments):
         """Check that every assignment points to an agent configured for the correct role."""
@@ -202,7 +216,7 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
     }
     if runtime.command_limit is not None:
         execution["decision_contract"] = {
-            "version": DECISION_CONTRACT_VERSION, "command_limit": runtime.command_limit,
+            "version": runtime.decision_contract_version, "command_limit": runtime.command_limit,
         }
     with ExitStack() as cleanup:
         backends = runtime.build_backends(agents, cleanup)
@@ -217,6 +231,7 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
         environment = cleanup.enter_context(
             DualRoleEnvironment(
                 bridge, scenario, timeout_s=runtime.bridge_timeout_s, command_limit=runtime.command_limit,
+                decision_contract_version=runtime.decision_contract_version,
             )
         )
         summary = EpisodeOrchestrator(

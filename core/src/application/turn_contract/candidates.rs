@@ -6,7 +6,10 @@ use crate::world::World;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::collections::BTreeMap;
 
-const VERSION: u32 = 1;
+mod nation;
+mod settlement;
+
+const EXPANDED_VERSION: u32 = 2;
 
 fn default_command_limit() -> u32 {
     4
@@ -14,7 +17,7 @@ fn default_command_limit() -> u32 {
 
 fn supported_version<'de, D: Deserializer<'de>>(input: D) -> Result<u32, D::Error> {
     let version = u32::deserialize(input)?;
-    if version != VERSION {
+    if !matches!(version, 1 | EXPANDED_VERSION) {
         return Err(de::Error::custom(format!(
             "unsupported decision contract version {version}"
         )));
@@ -43,6 +46,8 @@ pub struct DecisionCandidates {
 struct SettlementCandidates {
     construct: Vec<ConstructionOptions>,
     construction_limits: BTreeMap<String, u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    actions: Option<ActionDomains>,
 }
 
 #[derive(Debug, Serialize)]
@@ -55,12 +60,55 @@ struct ConstructionOptions {
 #[derive(Debug, Serialize)]
 struct NationCandidates {
     subsidize: Option<SubsidyOptions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    actions: Option<ActionDomains>,
 }
 
 #[derive(Debug, Serialize)]
 struct SubsidyOptions {
     settlement_ids: Vec<SettlementId>,
     gold_max: u32,
+}
+
+/// Each row describes one valid combination of parameter domains. Policies
+/// narrow the remaining rows after each choice.
+type ActionDomains = BTreeMap<&'static str, Vec<Vec<Parameter>>>;
+
+#[derive(Debug, Serialize)]
+struct Parameter {
+    name: &'static str,
+    #[serde(flatten)]
+    domain: Domain,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum Domain {
+    Values { values: Vec<serde_json::Value> },
+    Range { min: u64, max: u64 },
+}
+
+impl Parameter {
+    fn values(name: &'static str, values: impl IntoIterator<Item = impl Serialize>) -> Self {
+        Self {
+            name,
+            domain: Domain::Values {
+                values: values
+                    .into_iter()
+                    .map(|value| {
+                        serde_json::to_value(value).expect("serializable contract parameter")
+                    })
+                    .collect(),
+            },
+        }
+    }
+
+    fn range(name: &'static str, min: u64, max: u64) -> Self {
+        Self {
+            name,
+            domain: Domain::Range { min, max },
+        }
+    }
 }
 
 impl DecisionCandidates {
@@ -70,16 +118,25 @@ impl DecisionCandidates {
         settlements: &BTreeMap<SettlementId, SettlementObservation>,
         nations: &BTreeMap<NationId, NationObservation>,
     ) -> Self {
+        let expanded = config.version == EXPANDED_VERSION;
         Self {
             version: config.version,
             command_limit: config.command_limit,
             settlements: settlements
                 .iter()
-                .map(|(&id, observation)| (id, SettlementCandidates::observe(world, observation)))
+                .map(|(&id, observation)| {
+                    let mut candidates = SettlementCandidates::observe(world, observation);
+                    candidates.actions = expanded.then(|| settlement::actions(world, observation));
+                    (id, candidates)
+                })
                 .collect(),
             nations: nations
                 .iter()
-                .map(|(&id, observation)| (id, NationCandidates::observe(observation)))
+                .map(|(&id, observation)| {
+                    let mut candidates = NationCandidates::observe(observation);
+                    candidates.actions = expanded.then(|| nation::actions(world, observation));
+                    (id, candidates)
+                })
                 .collect(),
         }
     }
@@ -154,6 +211,9 @@ impl NationCandidates {
                     gold_max: u32::try_from(observation.treasury).unwrap_or(u32::MAX),
                 }
             });
-        Self { subsidize }
+        Self {
+            subsidize,
+            actions: None,
+        }
     }
 }

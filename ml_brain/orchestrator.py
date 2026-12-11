@@ -255,6 +255,7 @@ class EpisodeOrchestrator:
             opening.turn, entity_id, role, action_types, binding.policy_seed, deadline,
             command_limit=contract.command_limit if contract is not None else DEFAULT_COMMAND_LIMIT,
             candidates=deepcopy(candidates),
+            decision_contract_version=contract.version if contract is not None else 1,
         )
         return self._invoke_agent(agent, observation, context, started)
 

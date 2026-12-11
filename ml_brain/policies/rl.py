@@ -110,7 +110,7 @@ class NumericActionSpace:
     def choose_packet(
         cls, observation: _Observation, context: DecisionContext, select: _CandidateSelector[_Observation],
     ) -> NationChoice:
-        """Build a V1 packet from indices or scores over the current parameter domains."""
+        """Build a versioned packet from indices or scores over the current parameter domains."""
         packet = CandidatePacket(observation, context)
         while (stage := packet.stage) is not None:
             selection = select(observation, context, stage)

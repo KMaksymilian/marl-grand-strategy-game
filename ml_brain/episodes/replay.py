@@ -6,7 +6,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
-from ..contracts import DECISION_CONTRACT_VERSION, JsonObject, _object, _uint
+from ..contracts import (
+    DECISION_CONTRACT_VERSION, SUPPORTED_DECISION_CONTRACT_VERSIONS, JsonObject, _object, _uint,
+)
 from ..environment import BridgeError, BridgeStartupError, DualRoleEnvironment, _decode_request, _json_line, _load_json
 from .journal import _ARTIFACT_FILES, _FORMAT_VERSIONS, _file_sha256, _scenario_inputs, _sha256
 
@@ -69,7 +71,7 @@ def _record_data(record: JsonObject, key: str, turn: int) -> JsonObject:
         raise ReplayMismatch(f"turn {turn}.{key}: missing or invalid record") from error
 
 
-def _opening_state(reset: JsonObject | None) -> tuple[JsonObject, int | None]:
+def _opening_state(reset: JsonObject | None) -> tuple[JsonObject, int, int | None]:
     """Recover the recorded opening and optional reset configuration."""
     if reset is None or reset.get("kind") != "reset":
         raise ReplayMismatch("turn 0: missing reset record")
@@ -77,12 +79,13 @@ def _opening_state(reset: JsonObject | None) -> tuple[JsonObject, int | None]:
     state = _record_data(reset, "state", 0)
     contract = state.get("decision_contract")
     if contract is None:
-        return state, None
+        return state, DECISION_CONTRACT_VERSION, None
     try:
         contract = _object(contract)
-        if _uint(contract["version"], 32) != DECISION_CONTRACT_VERSION:
+        version = _uint(contract["version"], 32)
+        if version not in SUPPORTED_DECISION_CONTRACT_VERSIONS:
             raise ValueError("unsupported decision contract version")
-        return state, _uint(contract["command_limit"], 32)
+        return state, version, _uint(contract["command_limit"], 32)
     except (ValueError, KeyError) as error:
         raise ReplayMismatch(f"turn 0.state.decision_contract: {error}") from error
 
@@ -185,9 +188,10 @@ class EpisodeReplay:
         self._verify_inputs(manifest, scenario)
         try:
             records = _records(self._artifact / "turns.jsonl", partial=not complete)
-            opening, command_limit = _opening_state(next(records, None))
+            opening, version, command_limit = _opening_state(next(records, None))
             with DualRoleEnvironment(
                 self._binary, scenario, timeout_s=self._timeout_s, command_limit=command_limit,
+                decision_contract_version=version,
             ) as bridge:
                 self._reset(bridge, opening, manifest)
                 report = self._replay(bridge, manifest, mode, complete, records)

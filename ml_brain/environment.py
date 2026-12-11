@@ -12,6 +12,7 @@ from typing import Any
 
 from .contracts import (
     DECISION_CONTRACT_VERSION,
+    SUPPORTED_DECISION_CONTRACT_VERSIONS,
     JsonObject,
     NationDecision,
     SettlementDecision,
@@ -176,11 +177,15 @@ class DualRoleEnvironment:
         *,
         timeout_s: float = 30,
         command_limit: int | None = None,
+        decision_contract_version: int = DECISION_CONTRACT_VERSION,
     ) -> None:
         """Start the Rust bridge for the scenario and initialize serialized access to the session."""
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
         self._command_limit = None if command_limit is None else _uint(command_limit, 32)
+        if _uint(decision_contract_version, 32) not in SUPPORTED_DECISION_CONTRACT_VERSIONS:
+            raise ValueError("unsupported decision contract version")
+        self._decision_contract_version = decision_contract_version if command_limit is not None else None
         self._source_paths = (Path(binary_path).resolve(), Path(scenario_path).resolve())
         try:
             self._process = subprocess.Popen(
@@ -286,7 +291,7 @@ class DualRoleEnvironment:
             command["seed"] = _uint(seed)
         if self._command_limit is not None:
             command["decision_contract"] = {
-                "version": DECISION_CONTRACT_VERSION, "command_limit": self._command_limit,
+                "version": self._decision_contract_version, "command_limit": self._command_limit,
             }
         with self._lock:
             self._ensure_open()
@@ -296,7 +301,10 @@ class DualRoleEnvironment:
                 if state.turn != 0:
                     raise ValueError("reset did not return the initial turn")
                 opening = _OpeningState.from_state(state)
-                if opening.command_limit != self._command_limit:
+                if (
+                    opening.command_limit != self._command_limit
+                    or opening.decision_contract_version != self._decision_contract_version
+                ):
                     raise ValueError("reset did not return the requested decision contract")
             except StepRejected as error:
                 raise BridgeError(str(error)) from error

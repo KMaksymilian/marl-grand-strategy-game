@@ -8,10 +8,10 @@ from typing import Any, cast
 
 from ..backends.base import ModelRequest
 from ..contracts import (
-    DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, DecisionContext, NationChoice,
+    DEFAULT_COMMAND_LIMIT, DecisionContext, NationChoice,
     NationObservation, Role, SettlementChoice, SettlementObservation,
 )
-from .candidates import CandidatePacket, InvalidChoiceError
+from .candidates import COMPOUND_FIELDS, CandidatePacket, InvalidChoiceError
 
 PROMPT_VERSION = 1
 MAX_ACTIONS = DEFAULT_COMMAND_LIMIT
@@ -110,6 +110,24 @@ _SELECTION_SCHEMAS = {
         "settlement_id": _U32, "gold": {**_U32, "minimum": 1},
     }),
 }
+_SCALAR_SCHEMA_TYPES = {str: "string", bool: "boolean", int: "integer"}
+
+
+def _selection_schemas(kind: str, context: DecisionContext) -> list[dict[str, Any]]:
+    if kind in _SELECTION_SCHEMAS:
+        return [_SELECTION_SCHEMAS[kind]]
+    fields = {"type": {"type": "string", "const": kind}}
+    for domain in context.candidates["actions"][kind][0]:
+        value_type = type(domain["values"][0]) if "values" in domain else int
+        fields[domain["name"]] = {"type": _SCALAR_SCHEMA_TYPES[value_type]}
+    flat = _object(fields)
+    if kind not in COMPOUND_FIELDS:
+        return [flat]
+    key, item_fields = COMPOUND_FIELDS[kind]
+    item = fields[item_fields[0]] if kind == "split_army" else _object({name: fields[name] for name in item_fields})
+    compound = {name: field for name, field in fields.items() if name not in item_fields}
+    compound[key] = {"type": "array", "minItems": 1, "items": item}
+    return [flat, _object(compound)]
 
 
 def _matches(schema: Mapping[str, Any], value: object) -> bool:
@@ -202,16 +220,25 @@ class DecisionCodec:
             "kind": {"type": "string", "const": "selections"},
             "selections": {
                 "type": "array", "maxItems": context.command_limit + 1,
-                "items": {"oneOf": [_SELECTION_SCHEMAS[kind] for kind in types]},
+                "items": {"oneOf": [
+                    schema for kind in types for schema in _selection_schemas(cast(str, kind), context)
+                ]},
             },
         })]}
+        grouped_instructions = (
+            "For grouped actions, select scalar parameter values from a single row. Ranges include both endpoints. "
+            "For trades, use offers to select multiple unique resources. For army splits, use units for multiple "
+            "distinct indices and leave at least one unit in the original army. Each item must match a row. "
+            if context.decision_contract_version != 1 else ""
+        )
         prompt = (
             f"You choose {context.role} actions for turn {context.turn} using decision contract "
-            f"version {DECISION_CONTRACT_VERSION}. Return exactly one JSON object. "
+            f"version {context.decision_contract_version}. Return exactly one JSON object. "
             f"Choose at most {context.command_limit} commands in execution order and optionally end with stop. "
             "Use abstain or stop first to skip all commands. Construction sites are zero-based indices "
             "in territory, listed by building type. Each construction claims its site and one slot "
             "of its limit group if present. Each subsidy reserves its gold from treasury. "
+            f"{grouped_instructions}"
             "Listed actions can be rejected by the simulation.\n"
             f"Schema: {json.dumps(schema, separators=(',', ':'))}\n"
             f"Candidates: {json.dumps(context.candidates, separators=(',', ':'))}\n"

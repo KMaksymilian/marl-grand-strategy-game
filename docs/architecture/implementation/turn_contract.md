@@ -58,6 +58,39 @@ Construction reserves a site and consumes any shared construction allowance.
 Subsidies reserve gold from the opening treasury. STOP preserves the commands
 already selected. STOP at the start leaves the actor idle.
 
+## Decision candidates V2
+
+Reset with `{"op":"reset","decision_contract":{"version":2}}` to add action
+domains for the following commands while keeping the V1 construction and gold
+subsidy choices:
+
+- Nation taxes at 0, 10, 20, 30, 40 or 50 percent, decree enactment and
+  revocation, diplomatic relations and treaties, recruitment, and orders to
+  move, merge, split or disband armies.
+- Settlement staffing at 0, 20, 40, 60, 80 or 100 percent of each building's
+  staffing capacity, market publication and clearing, and caravan orders.
+  The percentage maps to a whole worker count, rounding ties up. It expresses
+  requested workers. Actual production still depends on allocated workers,
+  inputs and the building's location.
+
+Each actor's `actions` object maps an action name to rows of parameter
+domains in selection order. A domain lists `values` or gives inclusive
+integer `min` and `max`. When a choice satisfies only some of the rows, later
+parameters use those rows. This can describe available targets or quantities
+without sending a complete command for every combination. For example, the
+tax action has one row with `{"name":"rate_percent","values":[0,10,20,30,40,50]}`.
+A policy's `{"type":"set_tax_rate","rate_percent":30}` becomes
+`{"type":"set_tax_rate","rate":0.3}` in the existing `TurnRequest`.
+
+Market and caravan selections accept an `offers` list. An army split accepts
+a `units` list of indices and leaves at least one unit in its original army.
+Numeric policies select each item using its domains, then select `add` or
+`done`. Each completed list counts as a single command.
+
+Some options depend on what happens before execution. A caravan purchase can
+use gold from a subsidy in the same turn. Rust checks the actual balance,
+trade capacity and other execution rules when it receives the turn batch.
+
 ## Turn batch
 
 A `TurnRequest` carries the observed turn and a decision list for each role.
@@ -97,7 +130,7 @@ A rejection of an individual action leaves that action unapplied and the
 turn continues.
 
 A stale turn, duplicate or unknown actor, packet exceeding the configured
-V1 command limit, or failed simulation preflight
+decision contract command limit, or failed simulation preflight
 returns a `TurnError` without advancing the turn. The final state is returned
 with `episode_ended` set to true. Start a new episode with `reset` before
 submitting more decisions.

@@ -1,8 +1,10 @@
 """Provider-independent model generation contracts for both agent roles."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
+
+from ..contracts import DecisionContext, NationChoice, NationObservation, SettlementObservation
 
 
 @dataclass(frozen=True)
@@ -25,16 +27,37 @@ class ModelRequest:
 @dataclass(frozen=True)
 class ModelReply:
     text: str
-    status: Literal["ok", "refused", "error", "timeout"] = "ok"
+    status: Literal["ok", "refused", "error", "timeout", "pending"] = "ok"
     elapsed_s: float | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     model: str | None = None
+    api_calls: int | None = None
 
 
 class ModelBackend(Protocol):
     def generate(self, request: ModelRequest, deadline: float) -> ModelReply:
         """Generate one response by the absolute monotonic deadline."""
+        ...
+
+    def identity(self) -> BackendIdentity:
+        """Return the provider, model, and settings used for inference."""
+        ...
+
+    def close(self) -> None:
+        """Release resources used by the backend."""
+        ...
+
+
+@runtime_checkable
+class CandidateModelBackend(Protocol):
+    """Model backend that consumes typed decision domains directly."""
+
+    def decide_candidates(
+        self, observation: NationObservation | SettlementObservation, context: DecisionContext, *,
+        on_reply: Callable[[ModelReply], None] | None = None,
+    ) -> NationChoice:
+        """Resolve a candidate packet, reporting dispatch progress and a final reply."""
         ...
 
     def identity(self) -> BackendIdentity:

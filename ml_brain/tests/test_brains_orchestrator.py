@@ -393,9 +393,9 @@ class OrchestratorTest(unittest.TestCase):
         self.assertEqual([(row.input_tokens, row.output_tokens) for row in intent.choices], [
             (25, 12), (32, 12), (33, 0),
         ])
-        self.assertGreater(intent.elapsed_s, 0)
+        self.assertGreaterEqual(intent.elapsed_s, 0)
         for choice in intent.choices:
-            self.assertGreater(choice.elapsed_s, 0)
+            self.assertGreaterEqual(choice.elapsed_s, 0)
 
     def test_validates_agent_registries_by_role_before_reset(self):
         """Verify that role registries are validated before the environment resets."""

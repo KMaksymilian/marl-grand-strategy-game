@@ -1,0 +1,29 @@
+seed = 2026
+turn_limit = 4
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]]
+elevation = 0.5
+moisture = 0.45
+
+[[settlements]]
+province = 0
+capital = { x = 0, y = 0 }
+nation_starting_gold = 3
+
+[settlements.start]
+population = 80
+warehouse_capacity = 500
+materials = { grain = 100 }
+
+[[settlements]]
+province = 1
+capital = { x = 5, y = 0 }
+join_nation_of_settlement = 0
+
+[settlements.start]
+population = 100
+warehouse_capacity = 500
+materials = { wood = 100, bread = 20, grain = 100 }

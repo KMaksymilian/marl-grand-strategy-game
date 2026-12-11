@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from math import isfinite
 from threading import Thread
-from time import monotonic
+from time import monotonic, perf_counter
 from typing import Literal, Protocol
 
 from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
@@ -46,6 +46,8 @@ class ActorChoice:
     elapsed_s: float | None = field(default=None, compare=False)
     input_tokens: int | None = field(default=None, compare=False)
     output_tokens: int | None = field(default=None, compare=False)
+    api_calls: int | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -187,8 +189,8 @@ class EpisodeOrchestrator:
         """Collect both roles' decisions from one opening state and submit them as a single batch."""
         if opening.episode_ended:
             raise ValueError("cannot collect choices after the episode has ended")
-        started = monotonic()
-        deadline = started + self._turn_decision_timeout_s
+        started = perf_counter()
+        deadline = monotonic() + self._turn_decision_timeout_s
         bindings = self._assignments.resolve(opening, self._policy_seed)
         by_actor = {(binding.role, binding.entity_id): binding for binding in bindings}
         nations = tuple(
@@ -216,11 +218,11 @@ class EpisodeOrchestrator:
             self._environment.close()
             failure = StepFailure("step_unknown", opening.turn, str(error))
         else:
-            return self._confirm(replace(intent, elapsed_s=monotonic() - started), result, by_actor)
+            return self._confirm(replace(intent, elapsed_s=perf_counter() - started), result, by_actor)
 
         if self._journal is not None:
             self._journal.append_failure(failure)
-        return TurnRecord(replace(intent, elapsed_s=monotonic() - started), failure=failure)
+        return TurnRecord(replace(intent, elapsed_s=perf_counter() - started), failure=failure)
 
     def _collect(
         self,
@@ -233,9 +235,10 @@ class EpisodeOrchestrator:
         """Resolve one actor's assignment and collect its decision within both actor and turn deadlines."""
         if binding is None:
             return ActorChoice(role, entity_id, "unassigned")
-        started = monotonic()
-        deadline = min(turn_deadline, started + self._actor_timeout_s)
-        if started >= deadline:
+        started = perf_counter()
+        now = monotonic()
+        deadline = min(turn_deadline, now + self._actor_timeout_s)
+        if now >= deadline:
             return ActorChoice(role, entity_id, "timeout")
 
         if role == "nation":
@@ -288,15 +291,17 @@ class EpisodeOrchestrator:
             choice = self._call_until(id(worker), decide, context.deadline)
             status, actions = self._normalize_choice(choice, context)
         except TimeoutError:
-            return ActorChoice(role, entity_id, "timeout", elapsed_s=monotonic() - started)
+            status, actions = "timeout", ()
         except InvalidChoiceError:
             status, actions = "invalid_output", ()
         except Exception:
             status, actions = "backend_error", ()
         return ActorChoice(
-            role, entity_id, status, actions, monotonic() - started,
+            role, entity_id, status, actions, perf_counter() - started,
             input_tokens=reply.input_tokens if reply is not None else None,
             output_tokens=reply.output_tokens if reply is not None else None,
+            api_calls=reply.api_calls if reply is not None else None,
+            model=reply.model if reply is not None else None,
         )
 
     def _normalize_choice(

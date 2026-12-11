@@ -34,6 +34,7 @@ _MODEL_AGENTS = {"nation": NationModelAgent, "settlement": SettlementModelAgent}
 _BACKEND_OPTIONS = {
     "falcon": {"device", "dtype", "max_new_tokens", "local_files_only"},
     "openai": {"model", "max_output_tokens"},
+    "jev": {"model"},
 }
 
 
@@ -83,6 +84,10 @@ def _build_backend(config):
         from .backends.falcon import FalconBackend
 
         return FalconBackend(**options)
+    if config["kind"] == "jev":
+        from .backends.jev import JevBackend
+
+        return JevBackend(**options)
     from .backends.openai import OpenAIBackend
 
     return OpenAIBackend(**options)
@@ -95,7 +100,7 @@ def _validate_backends(config):
         name = f"backends.{key}"
         kind = _table(spec, name).get("kind")
         if kind not in _BACKEND_OPTIONS:
-            raise ValueError(f"{name} must select falcon or openai")
+            raise ValueError(f"{name} must select one of: {', '.join(_BACKEND_OPTIONS)}")
         _options(spec, _BACKEND_OPTIONS[kind] | {"kind"}, name)
         if kind == "openai" and "model" not in spec:
             raise ValueError(f"{name}.model is required")
@@ -169,6 +174,13 @@ class _Runtime:
             {key for key, role in self.roles.items() if role == "nation"},
             {key for key, role in self.roles.items() if role == "settlement"},
         )
+        if self.command_limit is not None and self.decision_contract_version == DECISION_CONTRACT_VERSION:
+            return
+        if any(
+            agent["kind"] == "model" and self.backends[agent["backend"]]["kind"] == "jev"
+            for agent in self.selected_agents(assignments).values()
+        ):
+            raise ValueError(f"Jev requires a [decision_contract] table with version = {DECISION_CONTRACT_VERSION}")
 
     def selected_agents(self, assignments):
         """Return the role-resolved specifications for all agents referenced by the assignments."""

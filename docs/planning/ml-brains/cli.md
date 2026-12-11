@@ -118,6 +118,49 @@ uruchamiane.
 sprawdza po jednej decyzji modelowej dla każdej roli na obserwacji z Rust.
 Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
 
+### Demo Jev
+
+[Konfiguracja dema](../../../scenarios/experiments/ml-brains-jev-demo.toml)
+przypina `jev-1.14.0`, kontrakt V3, N=1 i seedy 2026 oraz 17. Jev
+prowadzi osadę 0 przez cztery tury. Drugą osadę i państwo prowadzą
+polityki referencyjne. Backend wysyła pytania Choice do System One.
+Jeden limit czasu obejmuje wszystkie pytania w danej decyzji.
+[Modele TypeSafe](https://docs.typesafe.ai/models) · [API System One](https://docs.typesafe.ai/api/system-one)
+
+Ustaw `TYPESAFE_API_KEY` w środowisku procesu uruchamiającego probe i demo.
+Wykonaj polecenia z katalogu repozytorium i użyj tej samej binarki
+`simulation_bridge` do probe, dema i replay. Wybierz nowy katalog docelowy
+dla każdego przebiegu.
+
+```powershell
+$revision = git rev-parse HEAD
+$episode = "target/ml-brains/jev-demo"
+python -m ml_brain.scripts.ml_brains_provider_probe jev --bridge $env:SIMULATION_BRIDGE --deadline-s 30 --command-limit 1
+if ($LASTEXITCODE -ne 0) { throw "Probe Jev nie przeszedł dla obu ról" }
+python -m ml_brain run scenarios/experiments/ml-brains-jev-demo.toml --bridge $env:SIMULATION_BRIDGE --output $episode --revision $revision
+if ($LASTEXITCODE -ne 0) { throw "Demo Jev nie ukończyło rozgrywki" }
+python -m ml_brain replay $episode --bridge $env:SIMULATION_BRIDGE --mode full
+if ($LASTEXITCODE -ne 0) { throw "Full replay nie potwierdził dema" }
+
+$events = Get-Content "$episode/turns.jsonl" | ForEach-Object { ConvertFrom-Json -InputObject $_ }
+$outcomes = $events | Where-Object kind -eq result | ForEach-Object {
+    $_.result.settlement_decisions | Where-Object settlement_id -eq 0 | ForEach-Object { $_.results.outcome }
+}
+if (-not ($outcomes | Where-Object status -eq applied)) { throw "Rust nie zaakceptował żadnej komendy Jev" }
+$events | Where-Object kind -eq intent | ForEach-Object {
+    $_.choices | Where-Object { $_.role -eq 'settlement' -and $_.entity_id -eq 0 } |
+        Select-Object status, provider
+} | ConvertTo-Json -Depth 4
+```
+
+Wynik probe obejmuje model z odpowiedzi dostawcy, tokeny, liczbę wywołań
+i czas decyzji osobno dla obu ról. Te same pomiary dla decyzji Jev w
+demie zapisują się w polu `provider` zdarzenia `intent`. Manifest zapisuje
+model skonfigurowany dla przebiegu. Pusty pakiet po STOP daje `abstain`,
+błąd dostawcy daje `backend_error`, a odrzuconą przez Rust komendę widać
+jako `rejected` w zdarzeniu `result`. Full replay odtwarza z dziennika
+wszystkie cztery potwierdzone tury bez klucza TypeSafe.
+
 ## Artefakty i kody wyjścia
 
 `run` publikuje `manifest.json`, `turns.jsonl` i `metrics.csv` pod

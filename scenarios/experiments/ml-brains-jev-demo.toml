@@ -1,0 +1,35 @@
+version = 1
+variant = "jev-demo"
+scenario = "scenarios/ml-brains-jev-demo.toml"
+scenario_seed = 2026
+policy_seed = 17
+expected_turn_limit = 4
+actor_timeout_s = 30
+turn_decision_timeout_s = 35
+bridge_timeout_s = 10
+
+[decision_contract]
+version = 3
+command_limit = 1
+
+[backends.jev]
+kind = "jev"
+model = "jev-1.14.0"
+
+[agents.jev_settlement]
+kind = "model"
+role = "settlement"
+backend = "jev"
+
+[agents.nation_ref]
+kind = "reference_nation"
+
+[agents.settlement_ref]
+kind = "reference_settlement"
+
+[assignment.settlement]
+"0" = "jev_settlement"
+
+[assignment.defaults]
+nation = "nation_ref"
+settlement = "settlement_ref"

@@ -262,8 +262,15 @@ class EpisodeJournal:
             "turn": self._confirmed_turn,
             "bindings": [asdict(binding) for binding in intent.bindings],
             "choices": [
-                {"role": choice.role, "entity_id": choice.entity_id, "status": choice.status,
-                 "actions": [dict(action) for action in choice.actions]}
+                {
+                    "role": choice.role, "entity_id": choice.entity_id, "status": choice.status,
+                    "actions": [dict(action) for action in choice.actions],
+                    **({"provider": {
+                        "model": choice.model, "api_calls": choice.api_calls,
+                        "input_tokens": choice.input_tokens, "output_tokens": choice.output_tokens,
+                        "elapsed_s": choice.elapsed_s,
+                    }} if choice.api_calls is not None else {}),
+                }
                 for choice in intent.choices
             ],
             "request_b64": base64.b64encode(intent.request_bytes).decode("ascii"),

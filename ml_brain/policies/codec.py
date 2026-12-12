@@ -8,16 +8,16 @@ from typing import Any, cast
 
 from ..backends.base import ModelRequest
 from ..contracts import (
-    DecisionContext, NationChoice, NationObservation, Role, SettlementChoice, SettlementObservation,
+    DEFAULT_COMMAND_LIMIT, DecisionContext, NationChoice,
+    NationObservation, Role, SettlementChoice, SettlementObservation,
+)
+from .candidates import (
+    COMPOUND_FIELDS, COMPLETE_COMPOUND_FIELDS, SCALAR_ITEMS, CandidatePacket, InvalidChoiceError,
 )
 
 PROMPT_VERSION = 1
-MAX_ACTIONS = 4
+MAX_ACTIONS = DEFAULT_COMMAND_LIMIT
 MAX_REPLY_BYTES = 16 * 1024
-
-
-class InvalidChoiceError(ValueError):
-    """The entire choice is unusable as a role decision."""
 
 
 def _object(properties: dict[str, Any], *, optional: tuple[str, ...] = ()) -> dict[str, Any]:
@@ -101,6 +101,51 @@ def _action_schemas(role: Role) -> dict[str, dict[str, Any]]:
 
 _ACTION_SCHEMAS = {role: _action_schemas(role) for role in ("nation", "settlement")}
 _ABSTAIN = _object({"kind": {"type": "string", "const": "abstain"}})
+_SELECTION_SCHEMAS = {
+    "stop": _object({"type": {"type": "string", "const": "stop"}}),
+    "construct": _object({
+        "type": {"type": "string", "const": "construct"},
+        "building_type": _STRING, "site": _USIZE,
+    }),
+    "subsidize": _object({
+        "type": {"type": "string", "const": "subsidize"},
+        "settlement_id": _U32, "gold": {**_U32, "minimum": 1},
+    }),
+}
+_SCALAR_SCHEMA_TYPES = {str: "string", bool: "boolean", int: "integer"}
+
+
+def _selection_schemas(kind: str, context: DecisionContext) -> list[dict[str, Any]]:
+    complete = context.decision_contract_version == 3
+    if kind in _SELECTION_SCHEMAS and not (complete and kind == "subsidize"):
+        return [_SELECTION_SCHEMAS[kind]]
+    fields = {"type": {"type": "string", "const": kind}}
+    for domain in context.candidates["actions"][kind][0]:
+        value_type = type(domain["values"][0]) if "values" in domain else int
+        fields[domain["name"]] = {"type": _SCALAR_SCHEMA_TYPES[value_type]}
+    flat = _object(fields)
+    compound_fields = COMPLETE_COMPOUND_FIELDS if complete else COMPOUND_FIELDS
+    if kind not in compound_fields:
+        return [flat]
+    key, item_fields = compound_fields[kind]
+    compound = {name: field for name, field in fields.items() if name not in item_fields}
+    if not all(name in fields for name in item_fields):
+        compound[key] = {
+            "type": "array", "maxItems": 0,
+            "items": _STRING if kind == "set_storage_order" else _OFFERS["items"],
+        }
+    elif kind == "subsidize":
+        compound[key] = _NATION_FIELDS["subsidize"]["resources"]
+    else:
+        item = (
+            fields[item_fields[0]] if kind in SCALAR_ITEMS
+            else _object({name: fields[name] for name in item_fields})
+        )
+        minimum = 0 if complete and kind == "publish_market_offers" else 1
+        compound[key] = {"type": "array", "minItems": minimum, "items": item}
+    if complete:
+        return [_object(compound)]
+    return [flat, _object(compound)]
 
 
 def _matches(schema: Mapping[str, Any], value: object) -> bool:
@@ -161,6 +206,8 @@ class DecisionCodec:
         self, observation: NationObservation | SettlementObservation, context: DecisionContext
     ) -> ModelRequest:
         """Encode the observation and permitted choices into a versioned model request."""
+        if context.candidates is not None:
+            return self._build_candidate_prompt(observation, context)
         role = context.role
         schemas = _ACTION_SCHEMAS[role]
         allowed = [schemas[key] for key in context.allowed_action_types if key in schemas]
@@ -181,6 +228,77 @@ class DecisionCodec:
         )
         return ModelRequest(prompt, deepcopy(schema), PROMPT_VERSION, role, context.policy_seed)
 
+    @staticmethod
+    def _build_candidate_prompt(
+        observation: NationObservation | SettlementObservation, context: DecisionContext,
+    ) -> ModelRequest:
+        stage = CandidatePacket(observation, context).stage
+        types = stage.options if stage is not None else ("stop",)
+        if stage is not None and context.decision_contract_version == 3 and context.role == "settlement":
+            candidates = context.candidates
+            potential = []
+            if candidates["construct"]:
+                potential.append("construct")
+            potential.extend(kind for kind in ("cancel_project", "upgrade") if kind in candidates["actions"])
+            types = tuple(dict.fromkeys((*types, *potential)))
+        schema = {"oneOf": [_ABSTAIN, _object({
+            "kind": {"type": "string", "const": "selections"},
+            "selections": {
+                "type": "array", "maxItems": context.command_limit + 1,
+                "items": {"oneOf": [
+                    schema for kind in types for schema in _selection_schemas(cast(str, kind), context)
+                ]},
+            },
+        })]}
+        grouped_instructions = (
+            "For grouped actions, select scalar parameter values from a single row. Ranges include both endpoints. "
+            "For trades, use offers to select multiple unique resources. For army splits, use units for multiple "
+            "distinct indices and leave at least one unit in the original army. Each item must match a row. "
+            if context.decision_contract_version != 1 else ""
+        )
+        if context.decision_contract_version == 3:
+            grouped_instructions += (
+                "Use workers for an exact staffing count and order for a full list of distinct materials. "
+                "Subsidies use a resources object mapping materials to positive amounts and a gold amount; "
+                "use an empty object for a gold-only subsidy. An empty resource in a row marks that option. "
+                "For tax, rate_bits is the unsigned IEEE 754 binary32 encoding of a fraction from 0 to 1 "
+                "(for example, 1056964608 is 0.5). Caravan funding can depend on national subsidies "
+                "or earlier settlement commands. An earlier cancellation or demolition can free its site. "
+                "Use next_project_id for the first project queued in this packet and consecutive IDs for later projects. "
+            )
+        prompt = (
+            f"You choose {context.role} actions for turn {context.turn} using decision contract "
+            f"version {context.decision_contract_version}. Return exactly one JSON object. "
+            f"Choose at most {context.command_limit} commands in execution order and optionally end with stop. "
+            "Use abstain or stop first to skip all commands. Construction sites are zero-based indices "
+            "in territory, listed by building type. Each construction claims its site and one slot "
+            "of its limit group if present. Each subsidy reserves its gold from treasury. "
+            f"{grouped_instructions}"
+            "Listed actions can be rejected by the simulation.\n"
+            f"Schema: {json.dumps(schema, separators=(',', ':'))}\n"
+            f"Candidates: {json.dumps(context.candidates, separators=(',', ':'))}\n"
+            f"Observation: {json.dumps(observation, separators=(',', ':'), sort_keys=True)}"
+        )
+        return ModelRequest(prompt, deepcopy(schema), PROMPT_VERSION, context.role, context.policy_seed)
+
+    def decode_candidates(
+        self, reply: str, observation: NationObservation | SettlementObservation, context: DecisionContext,
+    ) -> NationChoice:
+        """Resolve a complete text selection package against live candidate domains."""
+        packet = CandidatePacket(observation, context)
+        choice = self._parse(reply)
+        if _matches(_ABSTAIN, choice):
+            return packet.choice()
+        if (
+            type(choice) is not dict or choice.keys() != {"kind", "selections"}
+            or choice["kind"] != "selections" or type(choice["selections"]) is not list
+            or len(choice["selections"]) > context.command_limit + 1
+        ):
+            raise InvalidChoiceError("expected abstain or a bounded selection list")
+        for selection in choice["selections"]:
+            packet.append(selection)
+        return packet.choice()
+
     def decode_nation(self, reply: str, action_types: tuple[str, ...]) -> NationChoice:
         """Parse the model reply as a nation choice restricted to the permitted action types."""
         return cast(NationChoice, self._decode(reply, "nation", action_types))
@@ -191,6 +309,10 @@ class DecisionCodec:
 
     def _decode(self, reply: str, role: Role, action_types: tuple[str, ...]) -> dict[str, Any]:
         """Parse a size-limited JSON reply with unique keys and validate it for the role."""
+        return self.validate(self._parse(reply), role, action_types)
+
+    @staticmethod
+    def _parse(reply: str) -> object:
         try:
             if (
                 type(reply) is not str
@@ -198,15 +320,13 @@ class DecisionCodec:
                 or len(reply.encode("utf-8")) > MAX_REPLY_BYTES
             ):
                 raise InvalidChoiceError("model reply must be text within the byte limit")
-            choice = json.loads(reply, object_pairs_hook=_unique_keys)
+            return json.loads(reply, object_pairs_hook=_unique_keys)
         except InvalidChoiceError:
             raise
         except (ValueError, RecursionError) as error:
             raise InvalidChoiceError("model reply must be a single UTF-8 JSON object") from error
-        return self.validate(choice, role, action_types)
-
     def validate(
-        self, choice: object, role: Role, action_types: tuple[str, ...]
+        self, choice: object, role: Role, action_types: tuple[str, ...], *, command_limit: int = MAX_ACTIONS,
     ) -> dict[str, Any]:
         """Accept abstention or a bounded action list whose entries match the permitted role schemas."""
         if _matches(_ABSTAIN, choice):
@@ -216,7 +336,7 @@ class DecisionCodec:
             or choice.keys() != {"kind", "actions"}
             or choice["kind"] != "actions"
             or type(choice["actions"]) is not list
-            or not 1 <= len(choice["actions"]) <= MAX_ACTIONS
+            or not 1 <= len(choice["actions"]) <= command_limit
         ):
             raise InvalidChoiceError("expected abstain or a nonempty role action list")
         # Validate before JSON normalization so Python key coercion cannot hide invalid fields.

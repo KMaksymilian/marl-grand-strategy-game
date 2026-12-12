@@ -60,6 +60,8 @@ class NationModelAgent:
     ) -> NationChoice:
         """Generate a model reply and decode it against the nation's allowed actions."""
         text = _generate(self.backend, self.codec, observation, context, on_reply)
+        if context.candidates is not None:
+            return self.codec.decode_candidates(text, observation, context)
         return self.codec.decode_nation(text, context.allowed_action_types)
 
 
@@ -74,4 +76,6 @@ class SettlementModelAgent:
     ) -> SettlementChoice:
         """Generate a model reply and decode it against the settlement's allowed actions."""
         text = _generate(self.backend, self.codec, observation, context, on_reply)
+        if context.candidates is not None:
+            return self.codec.decode_candidates(text, observation, context)
         return self.codec.decode_settlement(text, context.allowed_action_types)

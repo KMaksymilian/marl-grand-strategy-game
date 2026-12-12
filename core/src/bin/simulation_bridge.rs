@@ -224,7 +224,7 @@ mod tests {
         let configured_five =
             json!({"op":"reset","decision_contract":{"version":1,"command_limit":5}});
         let reset_with_default = json!({"op":"reset","decision_contract":{"version":1}});
-        let reset_unsupported = json!({"op":"reset","decision_contract":{"version":3}});
+        let reset_unsupported = json!({"op":"reset","decision_contract":{"version":u32::MAX}});
         let nation = |count| {
             json!({
                 "op": "step",

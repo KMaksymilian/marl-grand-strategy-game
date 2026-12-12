@@ -5,109 +5,142 @@ rules_directory = ".."
 settlement_start = "settlement_start.toml"
 
 [map]
-kind = "continental"
-seed = 2112
-width = 30
-height = 32
-province_columns = 5
-province_rows = 4
+kind = "generated"
+seed = 2114
+width = 38
+height = 38
+province_count = 20
+
+[map.generation]
+elevation_scale = 13.0
+moisture_scale = 15.0
+warp_intensity = 0.0
+elevation_offset = 0.07
+coast_dropoff_power = 12
+coast_dropoff_strength = 30.0
+tile_coast = true
+voronoi_iterations = 1
+
+# Sites are indexed by province ID. Voronoi computes the borders from these sites.
+province_centers = [
+    { x = 27, y = 7 },
+    { x = 14, y = 24 },
+    { x = 31, y = 28 },
+    { x = 7, y = 21 },
+    { x = 10, y = 8 },
+    { x = 12, y = 32 },
+    { x = 6, y = 22 },
+    { x = 24, y = 24 },
+    { x = 18, y = 10 },
+    { x = 14, y = 20 },
+    { x = 7, y = 11 },
+    { x = 20, y = 33 },
+    { x = 27, y = 19 },
+    { x = 24, y = 31 },
+    { x = 31, y = 11 },
+    { x = 22, y = 13 },
+    { x = 21, y = 18 },
+    { x = 18, y = 5 },
+    { x = 13, y = 28 },
+    { x = 34, y = 20 },
+]
 
 # Nation 1
 [[settlements]]
+province = 11
+capital = { x = 19, y = 32 }
+
+[[settlements]]
+province = 13
+capital = { x = 25, y = 31 }
+join_nation_of_settlement = 0
+
+[[settlements]]
+province = 7
+capital = { x = 24, y = 24 }
+join_nation_of_settlement = 0
+
+[[settlements]]
 province = 5
-capital = { x = 2, y = 11 }
-
-[[settlements]]
-province = 0
-capital = { x = 2, y = 3 }
-join_nation_of_settlement = 0
-
-[[settlements]]
-province = 6
-capital = { x = 8, y = 11 }
-join_nation_of_settlement = 0
-
-[[settlements]]
-province = 10
-capital = { x = 2, y = 19 }
+capital = { x = 11, y = 32 }
 join_nation_of_settlement = 0
 
 # Nation 2
 [[settlements]]
-province = 2
-capital = { x = 14, y = 3 }
-
-[[settlements]]
 province = 1
-capital = { x = 8, y = 3 }
-join_nation_of_settlement = 4
+capital = { x = 15, y = 24 }
 
 [[settlements]]
 province = 3
-capital = { x = 20, y = 3 }
+capital = { x = 7, y = 19 }
 join_nation_of_settlement = 4
 
 [[settlements]]
-province = 7
-capital = { x = 14, y = 11 }
+province = 6
+capital = { x = 5, y = 24 }
+join_nation_of_settlement = 4
+
+[[settlements]]
+province = 18
+capital = { x = 13, y = 28 }
 join_nation_of_settlement = 4
 
 # Nation 3
 [[settlements]]
-province = 9
-capital = { x = 26, y = 11 }
+province = 12
+capital = { x = 28, y = 19 }
 
 [[settlements]]
-province = 4
-capital = { x = 26, y = 3 }
+province = 19
+capital = { x = 33, y = 20 }
 join_nation_of_settlement = 8
 
 [[settlements]]
-province = 8
-capital = { x = 20, y = 11 }
+province = 2
+capital = { x = 30, y = 27 }
 join_nation_of_settlement = 8
 
 [[settlements]]
-province = 14
-capital = { x = 26, y = 19 }
+province = 16
+capital = { x = 20, y = 18 }
 join_nation_of_settlement = 8
 
 # Nation 4
 [[settlements]]
-province = 11
-capital = { x = 8, y = 19 }
+province = 17
+capital = { x = 18, y = 5 }
 
 [[settlements]]
-province = 12
-capital = { x = 14, y = 19 }
+province = 4
+capital = { x = 11, y = 8 }
 join_nation_of_settlement = 12
 
 [[settlements]]
-province = 15
-capital = { x = 2, y = 27 }
+province = 10
+capital = { x = 7, y = 13 }
 join_nation_of_settlement = 12
 
 [[settlements]]
-province = 16
-capital = { x = 8, y = 27 }
+province = 0
+capital = { x = 26, y = 7 }
 join_nation_of_settlement = 12
 
 # Nation 5
 [[settlements]]
-province = 18
-capital = { x = 20, y = 27 }
+province = 15
+capital = { x = 23, y = 13 }
 
 [[settlements]]
-province = 13
-capital = { x = 20, y = 19 }
+province = 8
+capital = { x = 17, y = 11 }
 join_nation_of_settlement = 16
 
 [[settlements]]
-province = 17
-capital = { x = 14, y = 27 }
+province = 9
+capital = { x = 14, y = 18 }
 join_nation_of_settlement = 16
 
 [[settlements]]
-province = 19
-capital = { x = 26, y = 27 }
+province = 14
+capital = { x = 31, y = 12 }
 join_nation_of_settlement = 16

@@ -1,7 +1,10 @@
 use simulation_core::application::scenario::Scenario;
 use simulation_core::ids::SettlementId;
-use simulation_core::world::{Map, terrain::elevation::Elevation};
+use simulation_core::world::{Map, Point, Position, terrain::elevation::Elevation};
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+
+const OCEAN_PROVINCE_ID: usize = 20;
 
 #[test]
 fn configured_scenario_has_a_repeatable_start_and_settles_a_delivery() {
@@ -50,34 +53,136 @@ fn configured_settlement_gold_is_deposited_when_the_scenario_loads() {
 }
 
 #[test]
+fn continental_training_has_one_landmass_and_twenty_connected_provinces() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios/continental-training.toml");
+    let scenario = Scenario::load(path).unwrap();
+    let world = scenario.simulation.world();
+    let map = world.map();
+    let (width, height) = map.dimensions();
+    assert_eq!((width, height), (38, 38));
+    assert_eq!(map.terrain.len(), width * height);
+    assert_eq!(map.territory.len(), width * height);
+
+    let land: HashSet<_> = map
+        .terrain
+        .iter()
+        .enumerate()
+        .filter(|(_, tile)| tile.determine_elevation() != Elevation::Ocean)
+        .map(|(index, _)| (index % width, index / width))
+        .collect();
+    assert_eq!(land.len(), 880);
+    assert_eq!(map.terrain.len() - land.len(), 564);
+    assert!(is_edge_connected(&land), "the mainland must be continuous");
+    let biomes: BTreeSet<_> = map
+        .terrain
+        .iter()
+        .map(|tile| tile.determine_biome())
+        .collect();
+    assert_eq!(biomes.len(), 9, "expected every biome");
+
+    assert_eq!(world.provinces().len(), 21);
+    let ocean = world.province(OCEAN_PROVINCE_ID).unwrap();
+    let ocean_tiles: HashSet<_> = ocean
+        .territory()
+        .iter()
+        .map(|&Point(x, y)| (x, y))
+        .collect();
+    assert_eq!(ocean.territory().len(), 564);
+    assert_eq!(ocean_tiles.len(), ocean.territory().len());
+    assert!(ocean_tiles.is_disjoint(&land));
+    assert!(
+        ocean_tiles
+            .iter()
+            .all(|&(x, y)| map.province_id_at(Point(x, y)) == Some(OCEAN_PROVINCE_ID))
+    );
+    assert_eq!(world.province_owner(OCEAN_PROVINCE_ID).unwrap(), None);
+    assert_eq!(world.province_settlement(OCEAN_PROVINCE_ID).unwrap(), None);
+
+    let mut counted_land = 0;
+    for province in world
+        .provinces()
+        .iter()
+        .filter(|province| province.id() != OCEAN_PROVINCE_ID)
+    {
+        let id = province.id();
+        let province_land: HashSet<_> = province
+            .territory()
+            .iter()
+            .map(|&Point(x, y)| (x, y))
+            .collect();
+        assert_eq!(province_land.len(), province.territory().len());
+        assert!(
+            province_land.is_subset(&land),
+            "province {id} includes ocean"
+        );
+        assert!(
+            (40..=50).contains(&province_land.len()),
+            "province {id} has {} land tiles",
+            province_land.len()
+        );
+        assert!(is_edge_connected(&province_land), "province {id} is split");
+        assert!(
+            province_land
+                .iter()
+                .all(|&(x, y)| map.province_id_at(Point(x, y)) == Some(id))
+        );
+        counted_land += province_land.len();
+    }
+    assert_eq!(counted_land, land.len());
+
+    // An inland 2×2 square split 3+1 across provinces rules out a rectangular grid.
+    let turns_inside_square = |x, y| {
+        let square = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)];
+        if !square.iter().all(|tile| land.contains(tile)) {
+            return false;
+        }
+        let ids = square.map(|(x, y)| map.province_id_at(Point(x, y)).unwrap());
+        ids.iter()
+            .any(|id| ids.iter().filter(|other| *other == id).count() == 3)
+    };
+    assert!((0..height - 1).any(|y| (0..width - 1).any(|x| turns_inside_square(x, y))));
+}
+
+fn is_edge_connected(tiles: &HashSet<(usize, usize)>) -> bool {
+    let Some(&start) = tiles.iter().next() else {
+        return false;
+    };
+    let mut visited = HashSet::from([start]);
+    let mut frontier = vec![start];
+    while let Some((x, y)) = frontier.pop() {
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            let Some(next) = x.checked_add_signed(dx).zip(y.checked_add_signed(dy)) else {
+                continue;
+            };
+            if tiles.contains(&next) && visited.insert(next) {
+                frontier.push(next);
+            }
+        }
+    }
+    visited.len() == tiles.len()
+}
+
+#[test]
 fn continental_training_starts_five_connected_nations_with_the_standard_profile() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios/continental-training.toml");
     let scenario = Scenario::load(path).unwrap();
     let world = scenario.simulation.world();
     let map = world.map();
-    let provinces = world.provinces();
     let graph = world.province_graph();
 
     assert!(scenario.opening_decisions.is_empty());
     assert_eq!(scenario.simulation.current_turn(), 0);
-    assert_eq!(map.dimensions(), (30, 32));
-    assert_eq!(map.terrain.len(), 960);
-    assert_eq!(map.territory.len(), 960);
-    assert!(
-        map.terrain
-            .iter()
-            .all(|tile| tile.determine_elevation() != Elevation::Ocean)
-    );
-    assert_eq!(provinces.len(), 20);
     assert_eq!(world.settlements().count(), 20);
     assert_eq!(world.nations().len(), 5);
 
     let profile: toml::Value = toml::from_str(include_str!("../../settlement_start.toml")).unwrap();
     let starting_materials = profile["materials"].as_table().unwrap();
-    for province in provinces {
+    for province in world
+        .provinces()
+        .iter()
+        .filter(|province| province.id() != OCEAN_PROVINCE_ID)
+    {
         let id = province.id();
-        assert_eq!(province.territory().len(), 48, "province {id}");
-        assert!(graph.route(provinces[0].id(), id, |_| true).is_some());
         let settlement = world
             .settlement(world.province_settlement(id).unwrap().unwrap())
             .unwrap();
@@ -125,6 +230,29 @@ fn continental_training_starts_five_connected_nations_with_the_standard_profile(
                 .unwrap()
         };
         let capital_province = province_of(nation.capital());
+        let owned_provinces: Vec<_> = members
+            .iter()
+            .map(|&id| world.province(province_of(id)).unwrap())
+            .collect();
+        let area: usize = owned_provinces
+            .iter()
+            .map(|province| province.territory().len())
+            .sum();
+        assert!(
+            (175..=177).contains(&area),
+            "nation {owner} has {area} land tiles"
+        );
+        assert!(
+            owned_provinces
+                .iter()
+                .any(|province| province.territory().iter().any(|&Point(x, y)| {
+                    map.is_coastal(Position {
+                        x: x as i32,
+                        y: y as i32,
+                    })
+                })),
+            "nation {owner} has no coastline"
+        );
         for id in members {
             let route = graph.route(capital_province, province_of(id), |province| {
                 world.province_owner(province).unwrap() == Some(owner)

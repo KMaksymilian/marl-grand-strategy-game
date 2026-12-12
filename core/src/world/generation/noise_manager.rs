@@ -43,7 +43,11 @@ impl NoiseManager {
         let ny: f64 = (y as f64 / height as f64) * 2.0 - 1.0;
         let dist: f64 = (nx * nx + ny * ny).sqrt() * config.distance_multiplyer;
 
-        let dropoff: f64 = dist.powi(config.dropoff_powi) * config.dropoff_multiplyer;
+        let dropoff = if config.dropoff_multiplyer == 0.0 {
+            0.0
+        } else {
+            dist.powi(config.dropoff_powi) * config.dropoff_multiplyer
+        };
         let mut final_val: f64 = val - dropoff + config.final_val_addition;
 
         if final_val > 0.85 {

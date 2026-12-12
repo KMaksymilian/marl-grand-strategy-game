@@ -20,14 +20,14 @@ use crate::world::{
             ElevationTuningFineConfig, NoiseConfig, SeedConfig, VoronoiConfig, WarpConfig,
             WorldDimensions,
         },
-        world_builder::WorldBuilder,
+        world_builder::{GeneratedLayout, WorldBuilder},
     },
     pathfinding::path_finder::PathFinder,
     terrain::area::Area,
 };
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -75,14 +75,45 @@ enum MapConfig {
         width: usize,
         height: usize,
         province_count: usize,
+        seed: Option<u64>,
+        #[serde(default)]
+        generation: GeneratedMapConfig,
     },
-    Continental {
-        width: usize,
-        height: usize,
-        province_columns: usize,
-        province_rows: usize,
-        seed: u64,
-    },
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct GeneratedMapConfig {
+    elevation_scale: f64,
+    moisture_scale: f64,
+    warp_scale: f64,
+    warp_intensity: f64,
+    elevation_offset: f64,
+    coast_dropoff_power: i32,
+    coast_dropoff_strength: f64,
+    voronoi_iterations: usize,
+    tile_coast: bool,
+    province_centers: Option<Vec<Position>>,
+}
+
+impl Default for GeneratedMapConfig {
+    fn default() -> Self {
+        let noise = NoiseConfig::default();
+        let warp = WarpConfig::default();
+        let elevation = ElevationTuningFineConfig::default();
+        Self {
+            elevation_scale: noise.elevation_scale,
+            moisture_scale: noise.moisture_scale,
+            warp_scale: warp.warp_scale,
+            warp_intensity: warp.warp_intensity,
+            elevation_offset: elevation.final_val_addition,
+            coast_dropoff_power: elevation.dropoff_powi,
+            coast_dropoff_strength: elevation.dropoff_multiplyer,
+            voronoi_iterations: VoronoiConfig::default().iteration_count,
+            tile_coast: false,
+            province_centers: None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -353,6 +384,8 @@ impl MapConfig {
                 width,
                 height,
                 province_count,
+                seed: map_seed,
+                generation,
             } => {
                 let area = map_area(width, height)?;
                 if !(1..=area).contains(&province_count) {
@@ -360,44 +393,120 @@ impl MapConfig {
                         "province_count must fit the generated map".into(),
                     ));
                 }
-                Ok(WorldBuilder::generate_with_resources(
+                generation.build(
                     WorldDimensions { width, height },
-                    map_seeds(seed),
-                    NoiseConfig::default(),
-                    WarpConfig::default(),
-                    ElevationTuningFineConfig::default(),
-                    VoronoiConfig {
-                        province_count,
-                        ..VoronoiConfig::default()
-                    },
+                    map_seed.unwrap_or(seed),
+                    province_count,
                     resources,
-                ))
-            }
-            Self::Continental {
-                width,
-                height,
-                province_columns,
-                province_rows,
-                seed,
-            } => {
-                map_area(width, height)?;
-                if !(1..=width).contains(&province_columns)
-                    || !(1..=height).contains(&province_rows)
-                {
-                    return Err(ScenarioError(
-                        "province_columns and province_rows must fit the continental map".into(),
-                    ));
-                }
-                Ok(WorldBuilder::generate_continental(
-                    WorldDimensions { width, height },
-                    map_seeds(seed),
-                    province_columns,
-                    province_rows,
-                    resources,
-                ))
+                )
             }
         }
     }
+}
+
+impl GeneratedMapConfig {
+    fn build(
+        self,
+        dimensions: WorldDimensions,
+        seed: u64,
+        province_count: usize,
+        resources: Arc<ResourceCatalog>,
+    ) -> Result<World, ScenarioError> {
+        let max_dimension = dimensions.width.max(dimensions.height);
+        // Keep both squared coordinate deltas within the range of the Voronoi distance.
+        let max_warp = (usize::MAX / 2).isqrt().saturating_sub(max_dimension) as f64;
+        if !(0.0..=max_warp).contains(&self.warp_intensity) {
+            return Err(ScenarioError(
+                "generation.warp_intensity exceeds the supported range".into(),
+            ));
+        }
+        // Perlin samples use isize lattice coordinates, including the higher noise octaves.
+        let min_scale = (max_dimension as f64 + self.warp_intensity) / (isize::MAX as f64 / 16.0);
+        for (field, scale) in [
+            ("elevation_scale", self.elevation_scale),
+            ("moisture_scale", self.moisture_scale),
+            ("warp_scale", self.warp_scale),
+        ] {
+            if !scale.is_finite() || scale < min_scale {
+                return Err(ScenarioError(format!(
+                    "generation.{field} is outside the supported noise scale range"
+                )));
+            }
+        }
+        if !self.elevation_offset.is_finite()
+            || !self.coast_dropoff_strength.is_finite()
+            || self.coast_dropoff_strength < 0.0
+            || self.coast_dropoff_power <= 0
+            || self.voronoi_iterations == 0
+        {
+            return Err(ScenarioError(
+                "invalid elevation, coast dropoff or Voronoi generation settings".into(),
+            ));
+        }
+        let province_centers = self
+            .province_centers
+            .map(|centers| validate_centers(centers, &dimensions, province_count))
+            .transpose()?;
+        Ok(WorldBuilder::generate_with_resources(
+            dimensions,
+            map_seeds(seed),
+            NoiseConfig {
+                elevation_scale: self.elevation_scale,
+                moisture_scale: self.moisture_scale,
+                ..NoiseConfig::default()
+            },
+            WarpConfig {
+                warp_scale: self.warp_scale,
+                warp_intensity: self.warp_intensity,
+            },
+            ElevationTuningFineConfig {
+                dropoff_powi: self.coast_dropoff_power,
+                dropoff_multiplyer: self.coast_dropoff_strength,
+                final_val_addition: self.elevation_offset,
+                ..ElevationTuningFineConfig::default()
+            },
+            GeneratedLayout {
+                voronoi: VoronoiConfig {
+                    province_count,
+                    iteration_count: self.voronoi_iterations,
+                },
+                province_centers,
+                tile_coast: self.tile_coast,
+            },
+            resources,
+        ))
+    }
+}
+
+fn validate_centers(
+    centers: Vec<Position>,
+    dimensions: &WorldDimensions,
+    province_count: usize,
+) -> Result<Vec<Point>, ScenarioError> {
+    if centers.len() != province_count {
+        return Err(ScenarioError(
+            "generation.province_centers must contain exactly province_count centers".into(),
+        ));
+    }
+    if centers.iter().any(|center| {
+        center.x < 0
+            || center.y < 0
+            || center.x as usize >= dimensions.width
+            || center.y as usize >= dimensions.height
+    }) {
+        return Err(ScenarioError(
+            "generation.province_centers must be inside the generated map".into(),
+        ));
+    }
+    if centers.iter().copied().collect::<HashSet<_>>().len() != centers.len() {
+        return Err(ScenarioError(
+            "generation.province_centers must be unique".into(),
+        ));
+    }
+    Ok(centers
+        .into_iter()
+        .map(|center| Point(center.x as usize, center.y as usize))
+        .collect())
 }
 
 fn map_seeds(seed: u64) -> SeedConfig {
@@ -559,6 +668,8 @@ mod tests {
                 width: 24,
                 height: 24,
                 province_count: 6,
+                seed: None,
+                generation: GeneratedMapConfig::default(),
             }
             .build(seed, Arc::new(ResourceCatalog::standard().clone()))
             .unwrap()

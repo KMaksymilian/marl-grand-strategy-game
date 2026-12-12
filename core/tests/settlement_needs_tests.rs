@@ -44,15 +44,15 @@ fn founding_loads_explicit_product_stock_and_validates_storage_capacity() {
     let owner = world.settlement_owner(id).unwrap();
     assert_eq!(world.nation(owner).unwrap().treasury(), 0);
     assert_eq!(settlement.inventory().capacity(), 100_000);
-    assert_eq!(settlement.inventory().amount(material("wood")), 10_000);
-    assert_eq!(settlement.inventory().amount(material("stone")), 5_000);
+    assert_eq!(settlement.inventory().amount(material("wood")), 16_000);
+    assert_eq!(settlement.inventory().amount(material("stone")), 8_000);
     assert_eq!(settlement.inventory().amount(material("grain")), 10_000);
-    assert_eq!(settlement.inventory().amount(material("bread")), 5_000);
+    assert_eq!(settlement.inventory().amount(material("bread")), 16_000);
     assert_eq!(settlement.inventory().amount(material("meat")), 2_000);
-    assert_eq!(settlement.inventory().total_amount(), 32_000);
+    assert_eq!(settlement.inventory().total_amount(), 52_000);
     assert!(
         SettlementStart::from_toml(
-            &include_str!("../../settlement_start.toml").replace("100000", "31999"),
+            &include_str!("../../settlement_start.toml").replace("100000", "51999"),
             resources,
             needs(),
         )
@@ -66,38 +66,43 @@ fn population_thresholds_unlock_products_and_earlier_needs_accumulate() {
     for (population, expected) in [
         (0, 0),
         (1, 1),
-        (199, 1),
-        (200, 2),
-        (399, 2),
-        (400, 3),
-        (599, 3),
-        (600, 4),
-        (799, 4),
-        (800, 5),
+        (249, 1),
+        (250, 2),
+        (499, 2),
+        (500, 3),
+        (749, 3),
+        (750, 4),
+        (899, 4),
+        (900, 5),
+        (999, 5),
+        (1000, 6),
+        (1001, 6),
     ] {
         assert_eq!(registry.get_active_tiers(population).count(), expected);
     }
     let lower = Settlement::new(SettlementId(1), 100_000, 99, registry.clone());
     assert_eq!(lower.needs_per_turn().len(), 2);
     assert_eq!(lower.needs_per_turn()[&material("wood")], 990);
-    let settlement = Settlement::new(SettlementId(1), 100_000, 200, registry.clone());
+    let settlement = Settlement::new(SettlementId(1), 100_000, 500, registry.clone());
     let demand = settlement.needs_per_turn();
-    assert_eq!(demand[&material("meat")], 2_000);
-    assert_eq!(demand[&material("bread")], 2_000);
-    assert_eq!(demand[&material("wood")], 2_000);
-    assert_eq!(demand[&material("beer")], 1_000);
-    assert!(!demand.contains_key(&material("fish")));
-    let higher = Settlement::new(SettlementId(2), 100_000, 800, registry);
+    assert_eq!(demand[&material("meat")], 5_000);
+    assert_eq!(demand[&material("bread")], 5_000);
+    assert_eq!(demand[&material("wood")], 5_000);
+    assert_eq!(demand[&material("beer")], 2_500);
+    assert_eq!(demand[&material("fish")], 5_000);
+    let higher = Settlement::new(SettlementId(2), 100_000, 1000, registry);
     let demand = higher.needs_per_turn();
     for (resource, units) in [
-        ("wood", 8_000),
-        ("beer", 4_000),
-        ("tools", 4_000),
-        ("furniture", 4_000),
-        ("meat", 8_000),
-        ("bread", 8_000),
-        ("fish", 8_000),
-        ("smoked_fish", 4_000),
+        ("wood", 10_000),
+        ("beer", 5_000),
+        ("tools", 5_000),
+        ("furniture", 5_000),
+        ("meat", 10_000),
+        ("bread", 10_000),
+        ("fish", 10_000),
+        ("smoked_fish", 5_000),
+        ("dates", 5_000),
+        ("date_syrup", 5_000),
     ] {
         assert_eq!(demand[&material(resource)], units);
     }
@@ -109,7 +114,7 @@ fn configured_product_needs_validate_thresholds_products_and_rates() {
     let resources = ResourceCatalog::standard();
     let configured = include_str!("../../settlement_needs.toml");
     for invalid in [
-        configured.replace("min_population = 400", "min_population = 200"),
+        configured.replace("min_population = 500", "min_population = 250"),
         configured.replace("wood = 10", "wood = 0"),
         configured.replace("wood = 10", "unknown_product = 10"),
         configured.replace("inventory_units_per_resident_per_turn", "materials"),

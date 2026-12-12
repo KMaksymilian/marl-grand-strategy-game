@@ -7,9 +7,11 @@ use super::config::{
 };
 use super::deposits::DepositGenerationConfig;
 use super::noise_manager::NoiseManager;
+use super::voronoi::Voronoi;
 use crate::economy::ResourceCatalog;
+use crate::world::coordinates::Point;
 use crate::world::terrain::area::Area;
-use crate::world::{World, map::Map};
+use crate::world::{Province, World, map::Map};
 use std::sync::Arc;
 
 pub struct WorldBuilder {
@@ -18,6 +20,22 @@ pub struct WorldBuilder {
     elevation_noise_manager: NoiseManager,
     moisture_noise_manager: NoiseManager,
     warp_noise_manager: NoiseManager,
+}
+
+pub(crate) struct GeneratedLayout {
+    pub voronoi: VoronoiConfig,
+    pub province_centers: Option<Vec<Point>>,
+    pub tile_coast: bool,
+}
+
+impl From<VoronoiConfig> for GeneratedLayout {
+    fn from(voronoi: VoronoiConfig) -> Self {
+        Self {
+            voronoi,
+            province_centers: None,
+            tile_coast: false,
+        }
+    }
 }
 
 impl WorldBuilder {
@@ -32,7 +50,7 @@ impl WorldBuilder {
             NoiseConfig::default(),
             WarpConfig::default(),
             ElevationTuningFineConfig::default(),
-            VoronoiConfig::default(),
+            VoronoiConfig::default().into(),
             resources,
         )
     }
@@ -71,7 +89,7 @@ impl WorldBuilder {
             noise_config,
             warp_config,
             elevation_tuning_fine_config,
-            voronoi_config,
+            voronoi_config.into(),
             Arc::new(ResourceCatalog::standard().clone()),
         )
     }
@@ -82,7 +100,7 @@ impl WorldBuilder {
         noise_config: NoiseConfig,
         warp_config: WarpConfig,
         elevation_tuning_fine_config: ElevationTuningFineConfig,
-        voronoi_config: VoronoiConfig,
+        layout: GeneratedLayout,
         resources: Arc<ResourceCatalog>,
     ) -> World {
         let mut builder: WorldBuilder = WorldBuilder::new(&world_dimensions, &seed_config);
@@ -93,15 +111,24 @@ impl WorldBuilder {
             &elevation_tuning_fine_config,
         );
         builder.build_moisture(&world_dimensions, &noise_config, &warp_config);
-        let (warp_field, mut provinces, points) = builder.build_provinces(
-            &world_dimensions,
-            &voronoi_config,
-            &warp_config,
-            &seed_config,
-        );
-        builder.build_voronoi(warp_field, &mut provinces, points, &voronoi_config);
-        builder.edge_alignment(&mut provinces);
+        let points = layout.province_centers.unwrap_or_else(|| {
+            Voronoi::generate_random_points(
+                layout.voronoi.province_count,
+                world_dimensions.width,
+                world_dimensions.height,
+                seed_config.points_seed_option,
+            )
+        });
+        let warp_field = builder.build_border_warp(&world_dimensions, &warp_config);
+        let mut provinces = (0..points.len()).map(Province::new).collect::<Vec<_>>();
+        builder.build_voronoi(warp_field, &mut provinces, points, &layout.voronoi);
+        if !layout.tile_coast {
+            builder.edge_alignment(&mut provinces);
+        }
         builder.ocean_set();
+        if layout.tile_coast {
+            builder.partition_tile_coast(&mut provinces);
+        }
         let seed = seed_config.points_seed_option.unwrap_or_else(rand::random);
         let deposits = DepositGenerationConfig::for_catalog(seed, &resources);
         let mut world = World::with_resource_catalog(builder.map, provinces, resources);

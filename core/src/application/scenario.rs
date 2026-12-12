@@ -20,14 +20,14 @@ use crate::world::{
             ElevationTuningFineConfig, NoiseConfig, SeedConfig, VoronoiConfig, WarpConfig,
             WorldDimensions,
         },
-        world_builder::WorldBuilder,
+        world_builder::{GeneratedLayout, WorldBuilder},
     },
     pathfinding::path_finder::PathFinder,
     terrain::area::Area,
 };
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -56,6 +56,7 @@ struct ScenarioConfig {
     seed: u64,
     turn_limit: u64,
     rules_directory: PathBuf,
+    settlement_start: Option<PathBuf>,
     map: MapConfig,
     settlements: Vec<SettlementConfig>,
     #[serde(default)]
@@ -74,7 +75,45 @@ enum MapConfig {
         width: usize,
         height: usize,
         province_count: usize,
+        seed: Option<u64>,
+        #[serde(default)]
+        generation: GeneratedMapConfig,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct GeneratedMapConfig {
+    elevation_scale: f64,
+    moisture_scale: f64,
+    warp_scale: f64,
+    warp_intensity: f64,
+    elevation_offset: f64,
+    coast_dropoff_power: i32,
+    coast_dropoff_strength: f64,
+    voronoi_iterations: usize,
+    tile_coast: bool,
+    province_centers: Option<Vec<Position>>,
+}
+
+impl Default for GeneratedMapConfig {
+    fn default() -> Self {
+        let noise = NoiseConfig::default();
+        let warp = WarpConfig::default();
+        let elevation = ElevationTuningFineConfig::default();
+        Self {
+            elevation_scale: noise.elevation_scale,
+            moisture_scale: noise.moisture_scale,
+            warp_scale: warp.warp_scale,
+            warp_intensity: warp.warp_intensity,
+            elevation_offset: elevation.final_val_addition,
+            coast_dropoff_power: elevation.dropoff_powi,
+            coast_dropoff_strength: elevation.dropoff_multiplyer,
+            voronoi_iterations: VoronoiConfig::default().iteration_count,
+            tile_coast: false,
+            province_centers: None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -86,7 +125,7 @@ struct SettlementConfig {
     gold: Option<u32>,
     nation_starting_gold: Option<u32>,
     join_nation_of_settlement: Option<SettlementId>,
-    start: RawStart,
+    start: Option<RawStart>,
     #[serde(default)]
     buildings: Vec<BuildingConfig>,
 }
@@ -159,6 +198,15 @@ impl ScenarioConfig {
         let needs = Arc::new(load_rule(&rules, "settlement_needs.toml", |path| {
             NeedRegistry::load(path, &resources)
         })?);
+        let shared_start = self
+            .settlement_start
+            .as_deref()
+            .map(|name| {
+                load_rule(&rules, name, |path| {
+                    SettlementStart::load(path, &resources, Arc::clone(&needs))
+                })
+            })
+            .transpose()?;
         let buildings = load_rule(&rules, "buildings.toml", |path| {
             BuildingCatalog::load(path, &resources)
         })?;
@@ -211,12 +259,18 @@ impl ScenarioConfig {
                 })?),
                 None => None,
             };
-            let mut raw_start = settlement.start;
+            let mut start = match settlement.start {
+                Some(raw) => SettlementStart::from_config(raw, &resources, Arc::clone(&needs))
+                    .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?,
+                None => shared_start.clone().ok_or_else(|| {
+                    ScenarioError(format!(
+                        "settlement {number}: expected a start table or a scenario settlement_start file"
+                    ))
+                })?,
+            };
             if let Some(gold) = settlement.gold {
-                raw_start.gold = gold;
+                start.gold = gold;
             }
-            let start = SettlementStart::from_config(raw_start, &resources, Arc::clone(&needs))
-                .map_err(|error| ScenarioError(format!("settlement {number}: {error}")))?;
             let id = world
                 .found_settlement_with_owner(
                     settlement.province,
@@ -280,7 +334,7 @@ impl ScenarioConfig {
 
 fn load_rule<T, E: std::fmt::Display>(
     directory: &Path,
-    name: &str,
+    name: impl AsRef<Path>,
     load: impl FnOnce(&Path) -> Result<T, E>,
 ) -> Result<T, ScenarioError> {
     let path = directory.join(name);
@@ -330,6 +384,8 @@ impl MapConfig {
                 width,
                 height,
                 province_count,
+                seed: map_seed,
+                generation,
             } => {
                 let area = map_area(width, height)?;
                 if !(1..=area).contains(&province_count) {
@@ -337,26 +393,129 @@ impl MapConfig {
                         "province_count must fit the generated map".into(),
                     ));
                 }
-                let mut rng = StdRng::seed_from_u64(seed);
-                Ok(WorldBuilder::generate_with_resources(
+                generation.build(
                     WorldDimensions { width, height },
-                    SeedConfig {
-                        points_seed_option: Some(seed),
-                        borders_seed_option: Some(rng.random()),
-                        elevation_seed_option: Some(rng.random()),
-                        moisture_seed_option: Some(rng.random()),
-                    },
-                    NoiseConfig::default(),
-                    WarpConfig::default(),
-                    ElevationTuningFineConfig::default(),
-                    VoronoiConfig {
-                        province_count,
-                        ..VoronoiConfig::default()
-                    },
+                    map_seed.unwrap_or(seed),
+                    province_count,
                     resources,
-                ))
+                )
             }
         }
+    }
+}
+
+impl GeneratedMapConfig {
+    fn build(
+        self,
+        dimensions: WorldDimensions,
+        seed: u64,
+        province_count: usize,
+        resources: Arc<ResourceCatalog>,
+    ) -> Result<World, ScenarioError> {
+        let max_dimension = dimensions.width.max(dimensions.height);
+        // Keep both squared coordinate deltas within the range of the Voronoi distance.
+        let max_warp = (usize::MAX / 2).isqrt().saturating_sub(max_dimension) as f64;
+        if !(0.0..=max_warp).contains(&self.warp_intensity) {
+            return Err(ScenarioError(
+                "generation.warp_intensity exceeds the supported range".into(),
+            ));
+        }
+        // Perlin samples use isize lattice coordinates, including the higher noise octaves.
+        let min_scale = (max_dimension as f64 + self.warp_intensity) / (isize::MAX as f64 / 16.0);
+        for (field, scale) in [
+            ("elevation_scale", self.elevation_scale),
+            ("moisture_scale", self.moisture_scale),
+            ("warp_scale", self.warp_scale),
+        ] {
+            if !scale.is_finite() || scale < min_scale {
+                return Err(ScenarioError(format!(
+                    "generation.{field} is outside the supported noise scale range"
+                )));
+            }
+        }
+        if !self.elevation_offset.is_finite()
+            || !self.coast_dropoff_strength.is_finite()
+            || self.coast_dropoff_strength < 0.0
+            || self.coast_dropoff_power <= 0
+            || self.voronoi_iterations == 0
+        {
+            return Err(ScenarioError(
+                "invalid elevation, coast dropoff or Voronoi generation settings".into(),
+            ));
+        }
+        let province_centers = self
+            .province_centers
+            .map(|centers| validate_centers(centers, &dimensions, province_count))
+            .transpose()?;
+        Ok(WorldBuilder::generate_with_resources(
+            dimensions,
+            map_seeds(seed),
+            NoiseConfig {
+                elevation_scale: self.elevation_scale,
+                moisture_scale: self.moisture_scale,
+                ..NoiseConfig::default()
+            },
+            WarpConfig {
+                warp_scale: self.warp_scale,
+                warp_intensity: self.warp_intensity,
+            },
+            ElevationTuningFineConfig {
+                dropoff_powi: self.coast_dropoff_power,
+                dropoff_multiplyer: self.coast_dropoff_strength,
+                final_val_addition: self.elevation_offset,
+                ..ElevationTuningFineConfig::default()
+            },
+            GeneratedLayout {
+                voronoi: VoronoiConfig {
+                    province_count,
+                    iteration_count: self.voronoi_iterations,
+                },
+                province_centers,
+                tile_coast: self.tile_coast,
+            },
+            resources,
+        ))
+    }
+}
+
+fn validate_centers(
+    centers: Vec<Position>,
+    dimensions: &WorldDimensions,
+    province_count: usize,
+) -> Result<Vec<Point>, ScenarioError> {
+    if centers.len() != province_count {
+        return Err(ScenarioError(
+            "generation.province_centers must contain exactly province_count centers".into(),
+        ));
+    }
+    if centers.iter().any(|center| {
+        center.x < 0
+            || center.y < 0
+            || center.x as usize >= dimensions.width
+            || center.y as usize >= dimensions.height
+    }) {
+        return Err(ScenarioError(
+            "generation.province_centers must be inside the generated map".into(),
+        ));
+    }
+    if centers.iter().copied().collect::<HashSet<_>>().len() != centers.len() {
+        return Err(ScenarioError(
+            "generation.province_centers must be unique".into(),
+        ));
+    }
+    Ok(centers
+        .into_iter()
+        .map(|center| Point(center.x as usize, center.y as usize))
+        .collect())
+}
+
+fn map_seeds(seed: u64) -> SeedConfig {
+    let mut rng = StdRng::seed_from_u64(seed);
+    SeedConfig {
+        points_seed_option: Some(seed),
+        borders_seed_option: Some(rng.random()),
+        elevation_seed_option: Some(rng.random()),
+        moisture_seed_option: Some(rng.random()),
     }
 }
 
@@ -473,12 +632,44 @@ mod tests {
     }
 
     #[test]
+    fn shared_settlement_start_allows_inline_and_gold_overrides() {
+        let source = REFERENCE.replace(
+            "rules_directory = \"..\"",
+            "rules_directory = \"..\"\nsettlement_start = \"settlement_start.toml\"",
+        );
+        let mut config: ScenarioConfig = toml::from_str(&source).unwrap();
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        config.settlements[1].start = None;
+        config.settlements[1].gold = Some(25);
+        let simulation = config.build(&base).unwrap().simulation;
+        let inline = simulation.settlement(SettlementId(0)).unwrap();
+        let shared = simulation.settlement(SettlementId(1)).unwrap();
+        assert_eq!(inline.population(), 80);
+        assert_eq!(shared.population(), 100);
+        assert_eq!(shared.gold(), 25);
+    }
+
+    #[test]
+    fn settlement_without_either_start_source_fails_with_its_number() {
+        let mut config: ScenarioConfig = toml::from_str(REFERENCE).unwrap();
+        config.settlements[1].start = None;
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scenarios");
+        let error = config
+            .build(&base)
+            .err()
+            .expect("missing settlement profile");
+        assert!(error.to_string().contains("settlement 2:"), "{error}");
+    }
+
+    #[test]
     fn generated_maps_are_repeatable_for_the_same_seed() {
         let generate = |seed| {
             MapConfig::Generated {
                 width: 24,
                 height: 24,
                 province_count: 6,
+                seed: None,
+                generation: GeneratedMapConfig::default(),
             }
             .build(seed, Arc::new(ResourceCatalog::standard().clone()))
             .unwrap()

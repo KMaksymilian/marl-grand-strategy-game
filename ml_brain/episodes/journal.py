@@ -21,7 +21,7 @@ from ..orchestrator import EpisodeEnvironment, StepFailure, TurnIntent
 
 _FORMAT_VERSIONS = {"journal_version": 2, "metrics_version": METRIC_VERSION}
 _ARTIFACT_FILES = ("turns.jsonl", "metrics.csv")
-# The files read by ScenarioConfig::build in core/src/application/scenario.rs.
+# The rule files required by ScenarioConfig::build in core/src/application/scenario.rs.
 _RULE_FILES = (
     "resources.toml", "settlement_needs.toml", "buildings.toml", "configuration.toml",
     "units.toml", "decrees.toml", "diplomacy.toml", "settlement_happiness.toml",
@@ -44,9 +44,12 @@ def _scenario_inputs(path: Path) -> tuple[JsonObject, JsonObject]:
     data = path.read_bytes()
     config = tomllib.loads(data.decode("utf-8"))
     rules = path.parent / config["rules_directory"]
+    rule_files = _RULE_FILES
+    if "settlement_start" in config:
+        rule_files += (config["settlement_start"],)
     return config, {
         "scenario_sha256": _sha256(data),
-        "rules_sha256": {name: _file_sha256(rules / name) for name in _RULE_FILES},
+        "rules_sha256": {name: _file_sha256(rules / name) for name in rule_files},
     }
 
 
@@ -283,7 +286,8 @@ class EpisodeJournal:
             or closing.episode_ended != (turn == self._horizon)
         ):
             raise ValueError("result does not match the expected closing state")
-        payload = asdict(result)
+        # Replay reads actor IDs as JSON object keys, so hash them as strings.
+        payload = _load_json(_json_line(asdict(result)))
         self._append_event({
             "kind": "result", "turn": turn, "result": payload,
             "result_sha256": _sha256(_json_line(payload)[:-1]),

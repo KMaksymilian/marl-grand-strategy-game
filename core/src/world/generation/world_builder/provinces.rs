@@ -1,32 +1,18 @@
 //! Province seeds, warped Voronoi relaxation and coast alignment.
 use super::WorldBuilder;
-use crate::world::generation::config::{SeedConfig, VoronoiConfig, WarpConfig, WorldDimensions};
+use crate::world::generation::config::{VoronoiConfig, WarpConfig, WorldDimensions};
 use crate::world::generation::voronoi::Voronoi;
 use crate::world::terrain::elevation::Elevation;
 use crate::world::{coordinates::Point, province::Province};
 use rayon::prelude::*;
 
 impl WorldBuilder {
-    pub(super) fn build_provinces(
-        &mut self,
+    pub(super) fn build_border_warp(
+        &self,
         world_dimensions: &WorldDimensions,
-        voronoi_config: &VoronoiConfig,
         warp_config: &WarpConfig,
-        seed_config: &SeedConfig,
-    ) -> (Vec<(usize, usize)>, Vec<Province>, Vec<Point>) {
-        let points: Vec<Point> = Voronoi::generate_random_points(
-            voronoi_config.province_count,
-            world_dimensions.width,
-            world_dimensions.height,
-            seed_config.points_seed_option,
-        );
-
-        let mut provinces: Vec<Province> = Vec::new();
-        for idx in 0..points.len() {
-            provinces.push(Province::new(idx));
-        }
-
-        let warp_field: Vec<(usize, usize)> = (0..world_dimensions.height)
+    ) -> Vec<(usize, usize)> {
+        (0..world_dimensions.height)
             .into_par_iter()
             .flat_map(|y| {
                 let mut row = Vec::with_capacity(world_dimensions.width);
@@ -39,9 +25,7 @@ impl WorldBuilder {
                 }
                 row
             })
-            .collect();
-
-        (warp_field, provinces, points)
+            .collect()
     }
 
     pub(super) fn build_voronoi(
@@ -72,6 +56,26 @@ impl WorldBuilder {
                     self.map.terrain_at_mut(point).unwrap().elevation_val = 0.0;
                 }
             }
+        }
+    }
+
+    pub(super) fn partition_tile_coast(&mut self, provinces: &mut Vec<Province>) {
+        let (width, _) = self.map.dimensions();
+        let mut ocean = Province::new(provinces.len());
+        for province in provinces.iter_mut() {
+            province.territory.retain(|&point| {
+                let Point(x, y) = point;
+                let index = y * width + x;
+                if self.map.is_ocean_at_index(index) {
+                    self.map.territory[index] = ocean.id;
+                    ocean.territory.push(point);
+                    return false;
+                }
+                true
+            });
+        }
+        if !ocean.territory.is_empty() {
+            provinces.push(ocean);
         }
     }
 }

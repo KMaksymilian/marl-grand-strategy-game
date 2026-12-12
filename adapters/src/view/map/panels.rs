@@ -1,6 +1,7 @@
 //! The egui panels around the map: turn controls and map modes on top, the
 //! selected province on the right, the turn's events at the bottom.
 use super::map_mode::{EconomyMetric, MapMode};
+use super::map_texture::{BIOMES, biome_style};
 use super::markers::{self, MarkerLayers};
 use super::province_layer::{self, Rgba};
 use super::static_map::StaticMap;
@@ -157,6 +158,7 @@ pub fn top_bar(
 /// The key of the current map mode, top left over the map.
 pub fn legend(ctx: &egui::Context, settings: &ViewSettings, deposits: &[(String, Rgba)]) {
     let entries: Vec<(Rgba, &str)> = match settings.mode {
+        MapMode::Biomes => BIOMES.into_iter().map(biome_style).collect(),
         MapMode::Diplomacy => vec![
             (province_layer::SELECTED_NATION, "selected nation"),
             (province_layer::WAR, "war"),
@@ -193,7 +195,14 @@ pub fn legend(ctx: &egui::Context, settings: &ViewSettings, deposits: &[(String,
                 ui.label("Known after the first turn");
             }
             for (rgba, label) in entries {
-                ui.label(RichText::new(format!("■ {label}")).color(colour(rgba)));
+                if settings.mode == MapMode::Biomes {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("■").color(colour(rgba)));
+                        ui.label(label);
+                    });
+                } else {
+                    ui.label(RichText::new(format!("■ {label}")).color(colour(rgba)));
+                }
             }
             if settings.layers.buildings {
                 egui::CollapsingHeader::new("Buildings").show(ui, |ui| {

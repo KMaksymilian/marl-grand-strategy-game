@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SettlementStart {
     pub(crate) population: u32,
     pub(crate) gold: u32,
@@ -39,7 +39,7 @@ impl std::error::Error for SettlementStartError {}
 pub(crate) struct RawStart {
     population: u32,
     #[serde(default)]
-    pub(crate) gold: u32,
+    gold: u32,
     #[serde(alias = "warehouse_capacity_display_units")]
     warehouse_capacity: u32,
     #[serde(alias = "materials_display_units")]

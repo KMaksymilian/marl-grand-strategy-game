@@ -266,8 +266,7 @@ impl GameScreen {
         }
 
         self.camera.begin();
-        let base = if mode == MapMode::Elevation { 1 } else { 0 };
-        draw_texture(&self.textures.textures[base], 0.0, 0.0, WHITE);
+        self.textures.draw_base(mode);
         if mode.colours_provinces() || self.selected.is_some() {
             draw_texture(&self.province_layer, 0.0, 0.0, WHITE);
         }

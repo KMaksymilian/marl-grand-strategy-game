@@ -13,18 +13,21 @@ pub enum MapMode {
     Economy,
     /// Height above the sea.
     Elevation,
+    /// A solid colour for each biome.
+    Biomes,
 }
 
 impl MapMode {
-    pub const ALL: [MapMode; 5] = [
+    pub const ALL: [MapMode; 6] = [
         MapMode::Terrain,
         MapMode::Political,
         MapMode::Diplomacy,
         MapMode::Economy,
         MapMode::Elevation,
+        MapMode::Biomes,
     ];
 
-    /// The key that selects the mode: 1 to 5, in the order of `ALL`.
+    /// The key that selects the mode: 1 to 6, in the order of `ALL`.
     pub fn key(self) -> u8 {
         match self {
             MapMode::Terrain => 1,
@@ -32,6 +35,7 @@ impl MapMode {
             MapMode::Diplomacy => 3,
             MapMode::Economy => 4,
             MapMode::Elevation => 5,
+            MapMode::Biomes => 6,
         }
     }
 
@@ -46,6 +50,7 @@ impl MapMode {
             MapMode::Diplomacy => "Diplomacy",
             MapMode::Economy => "Economy",
             MapMode::Elevation => "Elevation",
+            MapMode::Biomes => "Biomes",
         }
     }
 
@@ -59,12 +64,13 @@ impl MapMode {
 
     /// The mode whose key was pressed in this frame, if any.
     pub fn pressed() -> Option<MapMode> {
-        const KEYS: [(KeyCode, KeyCode, u8); 5] = [
+        const KEYS: [(KeyCode, KeyCode, u8); 6] = [
             (KeyCode::Key1, KeyCode::Kp1, 1),
             (KeyCode::Key2, KeyCode::Kp2, 2),
             (KeyCode::Key3, KeyCode::Kp3, 3),
             (KeyCode::Key4, KeyCode::Kp4, 4),
             (KeyCode::Key5, KeyCode::Kp5, 5),
+            (KeyCode::Key6, KeyCode::Kp6, 6),
         ];
         KEYS.into_iter()
             .find(|&(key, keypad, _)| is_key_pressed(key) || is_key_pressed(keypad))
@@ -135,9 +141,11 @@ mod tests {
             assert_eq!(MapMode::from_key(mode.key()), Some(mode));
         }
         assert_eq!(MapMode::from_key(0), None);
-        assert_eq!(MapMode::from_key(6), None);
+        assert_eq!(MapMode::from_key(6), Some(MapMode::Biomes));
+        assert_eq!(MapMode::from_key(7), None);
         assert!(!MapMode::Terrain.colours_provinces());
         assert!(!MapMode::Elevation.colours_provinces());
+        assert!(!MapMode::Biomes.colours_provinces());
         assert!(MapMode::Diplomacy.colours_provinces());
     }
 }

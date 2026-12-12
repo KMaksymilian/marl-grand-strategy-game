@@ -4,7 +4,6 @@ use adapters::session::agents::{Agents, LineAgents};
 use adapters::session::runner::{TurnRunner, Update, play_turn};
 use adapters::session::snapshot::WorldSnapshot;
 use simulation_core::application::turn_contract::{TurnRequest, TurnState};
-use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{NationId, SettlementId};
 use simulation_core::military::UnitTypeId;
 use simulation_core::nation::diplomacy::Relation;
@@ -23,35 +22,25 @@ const C: SettlementId = SettlementId(3);
 const FIRST: NationId = NationId(0);
 const SECOND: NationId = NationId(1);
 
-fn units(display: u32) -> u32 {
-    display * MATERIAL_UNITS_PER_DISPLAY_UNIT
-}
-
 /// Provinces 10 | 20 | 30 in a row: A and B form nation 0, C nation 1.
 fn simulation() -> Simulation {
     let mut world = World::new(
         Map::new(3, 1, vec![Area::new(0.5, 0.5); 3], vec![10, 20, 30]),
         [10, 20, 30].into_iter().map(Province::new).collect(),
     );
-    world.set_national_stock_capacity_per_settlement(units(500));
+    world.set_national_stock_capacity_per_settlement(500);
     world
-        .add_settlement(10, Settlement::new(A, units(100), 5_000, Arc::default()))
+        .add_settlement(10, Settlement::new(A, 100, 5_000, Arc::default()))
         .unwrap();
     world
-        .add_settlement_to_nation(
-            FIRST,
-            20,
-            Settlement::new(B, units(100), 1_000, Arc::default()),
-        )
+        .add_settlement_to_nation(FIRST, 20, Settlement::new(B, 100, 1_000, Arc::default()))
         .unwrap();
     world
-        .add_settlement(30, Settlement::new(C, units(100), 1_000, Arc::default()))
+        .add_settlement(30, Settlement::new(C, 100, 1_000, Arc::default()))
         .unwrap();
     world.deposit_nation_gold(FIRST, 10_000).unwrap();
     let grain = world.resource_catalog().resolve("grain").unwrap();
-    world
-        .deposit_nation_resource(FIRST, grain, units(500))
-        .unwrap();
+    world.deposit_nation_resource(FIRST, grain, 500).unwrap();
     Simulation::new(world).unwrap()
 }
 

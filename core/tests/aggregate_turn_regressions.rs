@@ -1,7 +1,6 @@
 mod common;
 
 use common::material;
-use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{NationId, SettlementId};
 use simulation_core::military::{BattleSide, MarchOutcome, UnitTypeId};
 use simulation_core::nation::taxation::TaxStatus;
@@ -19,10 +18,6 @@ const DEFENDER: NationId = NationId(1);
 const HOME_PROVINCE: usize = 10;
 const TARGET_PROVINCE: usize = 20;
 
-fn units(display: u32) -> u32 {
-    display * MATERIAL_UNITS_PER_DISPLAY_UNIT
-}
-
 #[test]
 fn recruitment_upkeep_and_conquest_reconcile_across_global_turns() {
     let mut world = World::new(
@@ -34,23 +29,23 @@ fn recruitment_upkeep_and_conquest_reconcile_across_global_turns() {
         ),
         vec![Province::new(HOME_PROVINCE), Province::new(TARGET_PROVINCE)],
     );
-    world.set_national_stock_capacity_per_settlement(units(3_000));
+    world.set_national_stock_capacity_per_settlement(3_000);
     world
         .add_settlement(
             HOME_PROVINCE,
-            Settlement::new(HOME, units(100), 5_000, Arc::default()),
+            Settlement::new(HOME, 100, 5_000, Arc::default()),
         )
         .unwrap();
     world
         .add_settlement(
             TARGET_PROVINCE,
-            Settlement::new(TARGET, units(100), 1_000, Arc::default()),
+            Settlement::new(TARGET, 100, 1_000, Arc::default()),
         )
         .unwrap();
     world.deposit_nation_gold(ATTACKER, 2_000).unwrap();
     for (resource, amount) in [("grain", 2_000), ("bronze", 110), ("planks", 110)] {
         world
-            .deposit_nation_resource(ATTACKER, material(resource), units(amount))
+            .deposit_nation_resource(ATTACKER, material(resource), amount)
             .unwrap();
     }
 
@@ -79,7 +74,7 @@ fn recruitment_upkeep_and_conquest_reconcile_across_global_turns() {
     let national = &recruitment.nations[&ATTACKER];
     assert_eq!(simulation.observe(HOME).unwrap().population, 4_800);
     for resource in ["bronze", "planks"] {
-        assert_eq!(national.closing_stock[&material(resource)], units(10));
+        assert_eq!(national.closing_stock[&material(resource)], 10);
     }
     assert!(national.military.recruits_joined.is_empty());
     assert_eq!(national.military.upkeep.soldiers, 0);
@@ -122,7 +117,7 @@ fn recruitment_upkeep_and_conquest_reconcile_across_global_turns() {
         }
         assert!(upkeep.fully_supplied);
         assert_eq!(upkeep.gold_paid, u64::from(upkeep.soldiers));
-        assert_eq!(upkeep.food_paid, u64::from(units(upkeep.soldiers)));
+        assert_eq!(upkeep.food_paid, u64::from(upkeep.soldiers));
         treasury -= upkeep.gold_paid;
         stock -= upkeep.food_paid;
         assert_eq!(national.closing_treasury, treasury);

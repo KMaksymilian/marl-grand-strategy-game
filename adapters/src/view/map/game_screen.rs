@@ -266,8 +266,7 @@ impl GameScreen {
         }
 
         self.camera.begin();
-        let base = if mode == MapMode::Elevation { 1 } else { 0 };
-        draw_texture(&self.textures.textures[base], 0.0, 0.0, WHITE);
+        self.textures.draw_base(mode);
         if mode.colours_provinces() || self.selected.is_some() {
             draw_texture(&self.province_layer, 0.0, 0.0, WHITE);
         }
@@ -275,6 +274,9 @@ impl GameScreen {
             draw_texture(&self.deposit_layer, 0.0, 0.0, WHITE);
         }
         self.camera.end();
+        if mode != MapMode::Elevation {
+            self.textures.draw_borders(&self.camera.camera);
+        }
 
         // In the political, diplomacy and economy modes a settlement takes
         // the colour of its province; otherwise that of its nation.

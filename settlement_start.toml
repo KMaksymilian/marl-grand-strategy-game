@@ -1,14 +1,10 @@
-# Product stock and capacity are displayed units, converted to integer stock at load.
-population = 1000
-warehouse_capacity_display_units = 10000
+population = 100
+gold = 5000
+warehouse_capacity = 100000
 
-[materials_display_units]
-wood = 600
-stone = 300
-grain = 1750
-bread = 1000
-fish = 500
-meat = 750
-dates = 500
-smoked_fish = 250
-date_syrup = 250
+[materials]
+wood = 16000
+stone = 8000
+grain = 10000
+bread = 16000
+meat = 2000

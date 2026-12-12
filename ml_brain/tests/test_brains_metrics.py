@@ -124,7 +124,7 @@ class TurnMetricsTest(unittest.TestCase):
             ("nation", winner, "decree_upkeep_gold", None): 4,
             ("scenario", None, "nations_opening", None): 2,
             ("scenario", None, "nations_closing", None): 1,
-            ("scenario", None, "population", None): 178,
+            ("scenario", None, "population", None): 177,
             ("scenario", None, "fixed_basket_fulfillment", None): 0.75,
             ("scenario", None, "fixed_basket_size", None): 2,
             ("scenario", None, "market_trades", None): 1,

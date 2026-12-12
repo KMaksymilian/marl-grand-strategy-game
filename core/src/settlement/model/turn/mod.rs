@@ -247,18 +247,21 @@ impl Settlement {
         &mut self,
         rules: &HappinessRules,
         happiness: HappinessOutcome,
+        effective_tax_rate: f32,
         report: &mut TurnReport,
     ) {
         let opening_population = self.population();
         let demographics = rules.demographics(&happiness, opening_population);
         let gold_income = rules.gross_gold_income(opening_population, &happiness);
-        let gold_credited = self.gold_inventory.add(gold_income);
+        let gold_tax = tax_amount(effective_tax_rate, gold_income);
+        let gold_credited = self.gold_inventory.add(gold_income - gold_tax);
         report.gold.closing_balance = self.gold();
         self.population_manager.population = demographics.closing_population;
         report.happiness = Some(HappinessTurnReport {
             score: happiness.score(),
             demographics,
             gold_income,
+            gold_tax,
             gold_credited,
         });
     }
@@ -276,7 +279,7 @@ mod tests {
     use crate::world::terrain::area as test_area;
 
     #[test]
-    fn recurring_gold_income_reports_only_what_fits_in_the_existing_balance() {
+    fn recurring_gold_income_reports_caps_in_the_settlement_and_treasury() {
         use crate::application::simulation::Simulation;
         use crate::economy::gold_inventory::GoldInventory;
         use crate::world::{Province, World};
@@ -285,6 +288,8 @@ mod tests {
         settlement.gold_inventory = GoldInventory::new(u64::MAX - 3);
         let mut world = World::new(test_map(), vec![Province::new(0)]);
         world.add_settlement(0, settlement).unwrap();
+        let owner = world.settlement_owner(SettlementId(1)).unwrap();
+        world.collect_gold_tax(owner, u64::MAX - 2).unwrap();
         world
             .set_happiness_rules(
                 HappinessRules::from_toml(include_str!(concat!(
@@ -295,12 +300,20 @@ mod tests {
             )
             .unwrap();
         let mut simulation = Simulation::new(world).unwrap();
-        for expected_credit in [3, 0] {
+        for (expected_credit, expected_tax_credit) in [(3, 2), (0, 0)] {
             let report = simulation.step().unwrap();
             let settlement_report = &report.settlements[&SettlementId(1)];
             let happiness = settlement_report.happiness.as_ref().unwrap();
-            assert!(happiness.gold_income > 3);
+            assert!(happiness.gold_income - happiness.gold_tax > 3);
+            assert!(happiness.gold_tax > 2);
             assert_eq!(happiness.gold_credited, expected_credit);
+            let nation = &report.nations[&owner];
+            assert_eq!(nation.closing_treasury, u64::MAX);
+            assert_eq!(nation.taxes.gold_received, expected_tax_credit);
+            assert_eq!(
+                nation.taxes.gold_lost,
+                u128::from(happiness.gold_tax - expected_tax_credit)
+            );
             assert_eq!(
                 settlement_report.gold.opening_balance,
                 u128::from(u64::MAX - expected_credit)

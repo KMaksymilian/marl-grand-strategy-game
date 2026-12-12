@@ -77,7 +77,6 @@ struct RawHappinessRules {
     capital_loss_penalty: u32,
     capital_loss_duration: u32,
     gold_per_person_basis_points: u32,
-    gold_happiness_baseline: u32,
     bands: Vec<HappinessBand>,
 }
 
@@ -124,9 +123,9 @@ impl HappinessRules {
         rules
             .bands
             .sort_unstable_by_key(|band| band.minimum_happiness);
-        if rules.conquest_recovery_per_turn == 0 || rules.gold_happiness_baseline == 0 {
+        if rules.conquest_recovery_per_turn == 0 {
             return Err(HappinessRulesError::Invalid(
-                "conquest recovery and the gold happiness baseline must be positive",
+                "conquest recovery must be positive",
             ));
         }
         if rules
@@ -220,7 +219,6 @@ impl HappinessRules {
         let income = &happiness.score
             * points(opening_population)
             * points(self.0.gold_per_person_basis_points)
-            / points(self.0.gold_happiness_baseline)
             / points(BASIS_POINTS_PER_UNIT);
         income.to_integer().to_u64().unwrap_or(u64::MAX)
     }
@@ -283,11 +281,11 @@ mod tests {
             (30.0, 30, -100),
             (49.999, 49, -100),
             (50.0, 50, 0),
-            (54.999, 54, 0),
-            (55.0, 55, 100),
-            (79.999, 79, 100),
-            (80.0, 80, 200),
-            (120.0, 100, 200),
+            (59.999, 59, 0),
+            (60.0, 60, 500),
+            (89.999, 89, 500),
+            (90.0, 90, 1000),
+            (120.0, 100, 1000),
         ] {
             let outcome = score(&rules, input);
             assert_eq!(outcome.floored_score(), floor);
@@ -322,12 +320,12 @@ mod tests {
     fn happiness_bands_determine_growth_and_emigration() {
         let rules = rules();
         assert_eq!(
-            rules.demographics(&score(&rules, 55.0), 1_000),
+            rules.demographics(&score(&rules, 60.0), 1_000),
             DemographicOutcome {
                 opening_population: 1_000,
                 emigrated: 0,
-                grew: 10,
-                closing_population: 1_010,
+                grew: 50,
+                closing_population: 1_050,
             }
         );
         assert_eq!(
@@ -350,17 +348,17 @@ mod tests {
     #[test]
     fn income_uses_opening_population_and_keeps_fractional_happiness_until_gold_floor() {
         let rules = rules();
-        assert_eq!(rules.gross_gold_income(1000, &score(&rules, 50.0)), 1000);
+        assert_eq!(rules.gross_gold_income(1000, &score(&rules, 50.0)), 50_000);
         let fraction = rules.evaluate(HappinessInputs {
             tax_rate: 0.1,
-            decree_happiness: 0.075,
+            decree_happiness: 0.0755,
             ..HappinessInputs::default()
         });
-        assert_eq!(rules.gross_gold_income(1000, &fraction), 1001);
+        assert_eq!(rules.gross_gold_income(1000, &fraction), 50_075);
         assert_eq!(rules.gross_gold_income(1000, &score(&rules, -10.0)), 0);
         assert_eq!(
             rules.gross_gold_income(u32::MAX, &score(&rules, 110.0)),
-            u64::from(u32::MAX) * 2
+            u64::from(u32::MAX) * 100
         );
     }
 
@@ -368,12 +366,8 @@ mod tests {
     fn validates_rates_and_uses_configured_durations_and_gold() {
         for (from, to) in [
             ("minimum_happiness = 30", "minimum_happiness = 0"),
-            ("minimum_happiness = 80", "minimum_happiness = 101"),
+            ("minimum_happiness = 90", "minimum_happiness = 101"),
             ("minimum_happiness = 0", "minimum_happiness = 1"),
-            (
-                "gold_happiness_baseline = 50",
-                "gold_happiness_baseline = 0",
-            ),
             (
                 "conquest_recovery_per_turn = 5",
                 "conquest_recovery_per_turn = 0",
@@ -404,6 +398,9 @@ mod tests {
             });
             assert_eq!(outcome.floored_score(), expected);
         }
-        assert_eq!(custom.gross_gold_income(1000, &score(&custom, 50.0)), 1500);
+        assert_eq!(
+            custom.gross_gold_income(1000, &score(&custom, 50.0)),
+            75_000
+        );
     }
 }

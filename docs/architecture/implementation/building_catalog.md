@@ -31,8 +31,7 @@ behaviors = [
 Stat modifier behaviors use `type = "stat_modifier"`, `stat` (a snake-case stat
 identifier), `base_amount` and `per_worker_amount`.
 Construction costs, recipe quantities, inventory capacity, caravan cargo and
-open-offer units are configured in display units. The loader converts one
-display unit to 100 integer material units.
+open-offer units use the same whole material units as warehouses and orders.
 
 A building with one named recipe selects it automatically. A building with
 several recipes waits for an agent action:

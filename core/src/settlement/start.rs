@@ -1,14 +1,15 @@
 //! Validated founding profile shared by newly created settlements.
 use super::NeedRegistry;
-use crate::economy::{ResourceCatalog, ResourceType, material_units_from_display};
+use crate::economy::{ResourceCatalog, ResourceType};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SettlementStart {
     pub(crate) population: u32,
+    pub(crate) gold: u32,
     pub(crate) capacity: u32,
     pub(crate) stock: BTreeMap<ResourceType, u32>,
     pub(crate) needs: Arc<NeedRegistry>,
@@ -37,8 +38,12 @@ impl std::error::Error for SettlementStartError {}
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawStart {
     population: u32,
-    warehouse_capacity_display_units: u32,
-    materials_display_units: BTreeMap<String, u32>,
+    #[serde(default)]
+    gold: u32,
+    #[serde(alias = "warehouse_capacity_display_units")]
+    warehouse_capacity: u32,
+    #[serde(alias = "materials_display_units")]
+    materials: BTreeMap<String, u32>,
 }
 
 impl SettlementStart {
@@ -66,21 +71,22 @@ impl SettlementStart {
         needs: Arc<NeedRegistry>,
     ) -> Result<Self, SettlementStartError> {
         let invalid = |message: &str| SettlementStartError::Invalid(message.to_owned());
-        let capacity = material_units_from_display(raw.warehouse_capacity_display_units)
-            .filter(|&amount| amount > 0)
-            .ok_or_else(|| invalid("invalid starting warehouse capacity"))?;
+        let capacity = raw.warehouse_capacity;
+        if capacity == 0 {
+            return Err(invalid("invalid starting warehouse capacity"));
+        }
         if raw.population == 0 {
             return Err(invalid("starting population must be positive"));
         }
 
         let mut stock = BTreeMap::new();
-        for (name, amount) in raw.materials_display_units {
+        for (name, amount) in raw.materials {
             let resource = resources
                 .resolve(&name)
                 .ok_or_else(|| invalid(&format!("unknown starting material {name:?}")))?;
-            let amount = material_units_from_display(amount)
-                .filter(|&amount| amount > 0)
-                .ok_or_else(|| invalid(&format!("invalid starting quantity for {name:?}")))?;
+            if amount == 0 {
+                return Err(invalid(&format!("invalid starting quantity for {name:?}")));
+            }
             if stock.insert(resource, amount).is_some() {
                 return Err(invalid(&format!("duplicate starting material {name:?}")));
             }
@@ -90,6 +96,7 @@ impl SettlementStart {
         }
         Ok(Self {
             population: raw.population,
+            gold: raw.gold,
             capacity,
             stock,
             needs,

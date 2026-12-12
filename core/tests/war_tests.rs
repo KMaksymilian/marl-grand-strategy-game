@@ -3,7 +3,7 @@
 //! variance, retreats, conquest and withdrawals after a peace.
 mod common;
 use common::material;
-use simulation_core::economy::{MATERIAL_UNITS_PER_DISPLAY_UNIT, ResourceCatalog};
+use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
 use simulation_core::military::{BattleReport, BattleSide, MarchOutcome, UnitCatalog, UnitTypeId};
 use simulation_core::nation::decree::DecreeId;
@@ -30,7 +30,7 @@ const THIRD: NationId = NationId(2);
 /// in 10 and B (1000) joins it in 20; 50 has no settlement; C founds nation 1
 /// in 30 with `c_population` people; D founds nation 2 in 40. Nation 0 holds
 /// 10 000 gold and 500 grain. Battles have no random variance unless
-/// `variance`. Material quantities are given in display units (see `units`).
+/// `variance`.
 fn world(c_population: u32, variance: bool) -> World {
     let mut world = World::new(
         Map::new(5, 1, vec![Area::new(0.5, 0.5); 5], vec![10, 20, 50, 30, 40]),
@@ -39,30 +39,23 @@ fn world(c_population: u32, variance: bool) -> World {
             .map(Province::new)
             .collect(),
     );
-    // As in configuration.toml: 500 display units of national stock per settlement.
-    world.set_national_stock_capacity_per_settlement(units(500));
+    // As in configuration.toml: 500 material units of national stock per settlement.
+    world.set_national_stock_capacity_per_settlement(500);
     world
-        .add_settlement(10, Settlement::new(A, units(100), 5_000, Arc::default()))
+        .add_settlement(10, Settlement::new(A, 100, 5_000, Arc::default()))
         .unwrap();
     world
-        .add_settlement_to_nation(
-            FIRST,
-            20,
-            Settlement::new(B, units(100), 1_000, Arc::default()),
-        )
+        .add_settlement_to_nation(FIRST, 20, Settlement::new(B, 100, 1_000, Arc::default()))
         .unwrap();
     world
-        .add_settlement(
-            30,
-            Settlement::new(C, units(100), c_population, Arc::default()),
-        )
+        .add_settlement(30, Settlement::new(C, 100, c_population, Arc::default()))
         .unwrap();
     world
-        .add_settlement(40, Settlement::new(D, units(100), 1_000, Arc::default()))
+        .add_settlement(40, Settlement::new(D, 100, 1_000, Arc::default()))
         .unwrap();
     world.deposit_nation_gold(FIRST, 10_000).unwrap();
     world
-        .deposit_nation_resource(FIRST, material("grain"), units(500))
+        .deposit_nation_resource(FIRST, material("grain"), 500)
         .unwrap();
     if !variance {
         let source = include_str!("../../units.toml")
@@ -71,12 +64,6 @@ fn world(c_population: u32, variance: bool) -> World {
         world.set_unit_catalog(Arc::new(catalog)).unwrap();
     }
     world
-}
-
-/// Material quantities are stored in integer material units; the TOML files
-/// and these tests speak in display units (1 display unit = 100 units).
-fn units(display: u32) -> u32 {
-    display * MATERIAL_UNITS_PER_DISPLAY_UNIT
 }
 
 fn simulation(c_population: u32) -> Simulation {
@@ -223,7 +210,7 @@ fn cavalry_marches_two_provinces_and_a_neutral_nation_blocks_the_way() {
     let mut world = world(1_000, false);
     for (resource, amount) in [("cattle", 25), ("steel", 25)] {
         world
-            .deposit_nation_resource(FIRST, material(resource), units(amount))
+            .deposit_nation_resource(FIRST, material(resource), amount)
             .unwrap();
     }
     let mut simulation = Simulation::new(world).unwrap();
@@ -400,7 +387,7 @@ fn fortified() -> Simulation {
     world.deposit_nation_gold(SECOND, 1_000).unwrap();
     for (resource, amount) in [("planks", 50), ("tools", 25)] {
         world
-            .deposit_nation_resource(FIRST, material(resource), units(amount))
+            .deposit_nation_resource(FIRST, material(resource), amount)
             .unwrap();
     }
     let mut simulation = Simulation::new(world).unwrap();

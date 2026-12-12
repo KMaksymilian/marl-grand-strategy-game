@@ -1,11 +1,7 @@
 mod common;
 
 // Taxation (gameplay specification §6): the owning nation takes its rate from
-// every settlement's production and sums it in the national stock. Covers rates
-// 0, 10 and 100%, per-stage production tax, rounding, conquered and attacked
-// settlements, the shared stock capacity, balances and the nation's report.
-// Gold is not taxed: the gold tax needs settlement income (§4.4), which belongs
-// to the settlement economy.
+// every settlement's material production and recurring gold income.
 use simulation_core::buildings::Building;
 use simulation_core::buildings::definition::{BuildingBehavior, BuildingDefinition};
 use simulation_core::economy::ResourceType;
@@ -13,6 +9,7 @@ use simulation_core::ids::{BuildingId, NationId, SettlementId};
 use simulation_core::nation::Nation;
 use simulation_core::nation::taxation::TaxStatus;
 use simulation_core::settlement::Settlement;
+use simulation_core::settlement::happiness::HappinessRules;
 use simulation_core::settlement::projects::ProjectCost;
 use simulation_core::simulation::{
     NationAction, NationDecision, NationObservation, SettlementAction, SettlementDecision,
@@ -256,14 +253,53 @@ fn at_one_hundred_percent_a_settlement_keeps_none_of_its_production() {
 }
 
 #[test]
-fn taxation_does_not_touch_gold() {
+fn taxation_does_not_touch_opening_gold_or_require_happiness_rules() {
     let mut simulation = simulation(world());
     set_rate(&mut simulation, FIRST, 1.0);
     for _ in 0..3 {
-        simulation.step().unwrap();
+        let report = simulation.step().unwrap();
+        assert!(report.settlements[&A].happiness.is_none());
+        assert_eq!(report.nations[&FIRST].taxes.gold_received, 0);
     }
     assert_eq!(simulation.settlement(A).unwrap().gold(), 7);
     assert_eq!(simulation.world().nation(FIRST).unwrap().treasury(), 0);
+}
+
+#[test]
+fn recurring_gold_uses_the_same_effective_rate_as_materials() {
+    let mut world = world();
+    world
+        .set_happiness_rules(
+            HappinessRules::from_toml(include_str!("../../settlement_happiness.toml")).unwrap(),
+        )
+        .unwrap();
+    world.transfer_settlement(C, FIRST).unwrap();
+    let mut simulation = simulation(world);
+    simulation.set_settlement_under_attack(B, true).unwrap();
+
+    let turn = simulation.step().unwrap();
+    let nation = &turn.nations[&FIRST];
+    for (id, status, gross, tax, balance) in [
+        (A, TaxStatus::Regular, 10_000, 1_000, 9_007),
+        (B, TaxStatus::UnderAttack, 5_000, 0, 5_000),
+        (C, TaxStatus::FreshlyConquered, 3_200, 160, 3_040),
+    ] {
+        let report = &turn.settlements[&id];
+        let happiness = report.happiness.as_ref().unwrap();
+        let taxation = report.taxation.as_ref().unwrap();
+        assert_eq!(happiness.gold_income, gross);
+        assert_eq!(happiness.gold_tax, tax);
+        assert_eq!(happiness.gold_credited, gross - tax);
+        assert_eq!(taxation.status, status);
+        assert_eq!(taxation.gold_tax, tax);
+        assert_eq!(&nation.taxes.settlements[&id], taxation);
+        assert_eq!(report.gold.closing_balance, balance);
+        assert!(report.is_gold_balanced());
+    }
+    assert_eq!(nation.taxes.gold_received, 1_160);
+    assert_eq!(nation.taxes.gold_lost, 0);
+    assert_eq!(nation.closing_treasury, 1_160);
+    assert_eq!(json(nation)["taxes"]["gold_received"], 1_160);
 }
 
 // ---------------------------------------------------------------- stages and rounding

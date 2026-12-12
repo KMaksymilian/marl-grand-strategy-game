@@ -1,6 +1,6 @@
 """Deterministic closing-turn metrics for the dual-role bridge.
 
-Material quantities are Rust internal units. Fixed-basket fulfillment averages
+Material quantities use the same whole units as the simulation inventory. Fixed-basket fulfillment averages
 the capped consumed/demand ratio of each material with positive demand at reset.
 Resource maps are sparse. A material_series:<metric> scalar marks quantities
 whose omitted material keys are zero. Explicitly missing values use JSON null

@@ -1,8 +1,6 @@
 //! Taxation (gameplay specification §6): the rate rule and the reports written
-//! when the owning nation takes its share of each settlement's production.
-//!
-//! The production tax applies to materials. The settlement reports gold income
-//! separately.
+//! when the owning nation takes its share of each settlement's material
+//! production and recurring gold income.
 use crate::economy::ResourceType;
 use crate::economy::rate::{RATE_SCALE, rate_millionths};
 use crate::ids::{NationId, SettlementId};
@@ -60,6 +58,9 @@ pub struct SettlementTaxReport {
     /// rounded down. Every produced material is taxed, intermediate goods too
     /// (grain, and bread made from earlier grain, both count).
     pub production_tax: MaterialTotals,
+    /// Whole gold taken from this turn's recurring income.
+    #[serde(default)]
+    pub gold_tax: u64,
 }
 
 /// What a nation collected in one turn.
@@ -70,6 +71,12 @@ pub struct NationTaxReport {
     pub stock_received: MaterialTotals,
     /// Production taxes that did not fit the stock's capacity; they are lost.
     pub stock_lost: MaterialTotals,
+    /// Gold taxes credited to the national treasury.
+    #[serde(default)]
+    pub gold_received: u64,
+    /// Gold taxes that did not fit the national treasury's balance.
+    #[serde(default)]
+    pub gold_lost: u128,
     /// Every own settlement's taxes, ascending ID.
     pub settlements: BTreeMap<SettlementId, SettlementTaxReport>,
 }

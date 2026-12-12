@@ -1,21 +1,25 @@
-# Unlocked tiers accumulate. 100 inventory units equal one displayed unit.
+# Unlocked tiers accumulate. Each material unit matches one unit in stock.
 
 [[tiers]]
 min_population = 1
-inventory_units_per_resident_per_turn = { wood = 20 }
-
-[[tiers]]
-min_population = 100
-inventory_units_per_resident_per_turn = { grain = 75, bread = 25, beer = 5 }
+inventory_units_per_resident_per_turn = { wood = 10, bread = 10 }
 
 [[tiers]]
 min_population = 250
-inventory_units_per_resident_per_turn = { fish = 10, meat = 5, tools = 5 }
+inventory_units_per_resident_per_turn = { meat = 10 }
 
 [[tiers]]
 min_population = 500
-inventory_units_per_resident_per_turn = { dates = 5, furniture = 3 }
+inventory_units_per_resident_per_turn = { fish = 10, beer = 5 }
 
 [[tiers]]
-min_population = 800
+min_population = 750
+inventory_units_per_resident_per_turn = { furniture = 5 }
+
+[[tiers]]
+min_population = 900
+inventory_units_per_resident_per_turn = { dates = 5, tools = 5 }
+
+[[tiers]]
+min_population = 1000
 inventory_units_per_resident_per_turn = { smoked_fish = 5, date_syrup = 5 }

@@ -10,7 +10,6 @@
 //! - 5 declares war on 1 (whose ally 0 joins), then makes peace: a truce.
 use super::runner::NationScript;
 use simulation_core::application::scenario::Scenario;
-use simulation_core::economy::MATERIAL_UNITS_PER_DISPLAY_UNIT;
 use simulation_core::ids::{NationId, SettlementId};
 use simulation_core::military::UnitTypeId;
 use simulation_core::nation::diplomacy::{Relation, Treaty};
@@ -22,7 +21,7 @@ pub const DEMO_SCENARIO: &str = "scenarios/viewer-demo.toml";
 
 /// Gold and grain each nation starts with, for the upkeep of its armies.
 const TREASURY: u32 = 20_000;
-const GRAIN_DISPLAY_UNITS: u32 = 200;
+const STARTING_GRAIN: u32 = 200;
 /// Two units of 50: the conscription pool of settlement 3 (10% of 1000 people).
 const LEVIES: u32 = 2;
 /// When nation 5 goes to war with nation 1, and when it offers peace.
@@ -45,10 +44,9 @@ pub fn load(path: &Path) -> Result<(Simulation, DemoScript), String> {
         .resolve("grain")
         .ok_or("the demo needs grain")?;
     for &nation in &nations {
-        let units = GRAIN_DISPLAY_UNITS * MATERIAL_UNITS_PER_DISPLAY_UNIT;
         world
             .deposit_nation_gold(nation, TREASURY)
-            .and_then(|_| world.deposit_nation_resource(nation, grain.clone(), units))
+            .and_then(|_| world.deposit_nation_resource(nation, grain.clone(), STARTING_GRAIN))
             .map_err(|error| format!("nation {nation}: {error:?}"))?;
     }
     let mut simulation = Simulation::new(world).map_err(|error| error.to_string())?;

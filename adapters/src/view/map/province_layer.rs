@@ -134,7 +134,7 @@ pub fn province_colours(
                 })
                 .collect()
         }
-        MapMode::Terrain | MapMode::Elevation => BTreeMap::new(),
+        MapMode::Terrain | MapMode::Elevation | MapMode::Biomes => BTreeMap::new(),
     }
 }
 

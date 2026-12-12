@@ -34,8 +34,8 @@ gold = 20000
 
 [settlements.start]
 population = 600
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 160, grain = 250, bread = 30 }
+warehouse_capacity = 1200
+materials = { wood = 160, grain = 250, bread = 30 }
 
 [[settlements.buildings]]
 id = 1
@@ -62,8 +62,8 @@ gold = 5000
 
 [settlements.start]
 population = 500
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 120, bread = 40, beer = 10 }
+warehouse_capacity = 1200
+materials = { wood = 120, bread = 40, beer = 10 }
 
 [[settlements.buildings]]
 id = 1
@@ -84,8 +84,8 @@ gold = 5000
 
 [settlements.start]
 population = 400
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 100, grain = 120 }
+warehouse_capacity = 1200
+materials = { wood = 100, grain = 120 }
 
 [[settlements.buildings]]
 id = 1
@@ -106,8 +106,8 @@ gold = 8000
 
 [settlements.start]
 population = 1000
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 160, grain = 300, bread = 40 }
+warehouse_capacity = 1200
+materials = { wood = 160, grain = 300, bread = 40 }
 
 [[settlements.buildings]]
 id = 1
@@ -134,8 +134,8 @@ gold = 2000
 
 [settlements.start]
 population = 200
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 60, grain = 60 }
+warehouse_capacity = 1200
+materials = { wood = 60, grain = 60 }
 
 [[settlements.buildings]]
 id = 1
@@ -150,8 +150,8 @@ gold = 5000
 
 [settlements.start]
 population = 400
-warehouse_capacity_display_units = 1200
-materials_display_units = { wood = 100, grain = 100, beer = 20 }
+warehouse_capacity = 1200
+materials = { wood = 100, grain = 100, beer = 20 }
 
 [[settlements.buildings]]
 id = 1
@@ -170,17 +170,17 @@ workers = 0
 [[opening_decisions]]
 settlement_id = 0
 actions = [
-    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 1000, price_per_unit = 2 }] },
+    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 10, price_per_unit = 2 }] },
 ]
 
 [[opening_decisions]]
 settlement_id = 1
 actions = [
-    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 10, price_per_unit = 2 }] },
 ]
 
 [[opening_decisions]]
 settlement_id = 5
 actions = [
-    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 10, price_per_unit = 2 }] },
 ]

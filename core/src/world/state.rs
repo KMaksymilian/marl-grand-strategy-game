@@ -313,6 +313,7 @@ impl World {
             Arc::clone(&start.needs),
             self.resource_catalog(),
         );
+        settlement.deposit_gold(start.gold);
         for (resource, &units) in &start.stock {
             if settlement.deposit(resource.clone(), units).rejected > 0 {
                 return Err(WorldError::InvalidStartingMaterial(resource.clone()));

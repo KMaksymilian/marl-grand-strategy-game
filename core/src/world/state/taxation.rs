@@ -5,7 +5,7 @@
 //! turn's gross output before it is stored, so warehouse losses never reduce
 //! the nation's share. In short: `tax = rate × produced`, summed per nation.
 use super::{World, WorldError};
-use crate::ids::SettlementId;
+use crate::ids::{NationId, SettlementId};
 use crate::nation::taxation::{MaterialTotals, SettlementTaxReport, TaxStatus};
 use crate::settlement::ProducedTurn;
 
@@ -61,6 +61,7 @@ impl World {
                 nominal_rate,
                 effective_rate,
                 production_tax: production_tax.clone(),
+                gold_tax: 0,
             },
             stock_received: MaterialTotals::new(),
             stock_lost: MaterialTotals::new(),
@@ -78,5 +79,14 @@ impl World {
             }
         }
         Ok(collection)
+    }
+
+    /// Credits the tax levied on recurring settlement gold income.
+    pub(crate) fn collect_gold_tax(
+        &mut self,
+        nation_id: NationId,
+        gold_tax: u64,
+    ) -> Result<u64, WorldError> {
+        Ok(self.nation_mut(nation_id)?.deposit_gold(gold_tax))
     }
 }

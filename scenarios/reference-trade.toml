@@ -14,8 +14,8 @@ capital = { x = 0, y = 0 }
 
 [settlements.start]
 population = 80
-warehouse_capacity_display_units = 500
-materials_display_units = { wood = 100, grain = 100 }
+warehouse_capacity = 500
+materials = { wood = 100, grain = 100 }
 
 [[settlements.buildings]]
 id = 1
@@ -30,8 +30,8 @@ gold = 5000
 
 [settlements.start]
 population = 100
-warehouse_capacity_display_units = 500
-materials_display_units = { wood = 100, bread = 20, beer = 10 }
+warehouse_capacity = 500
+materials = { wood = 100, bread = 20, beer = 10 }
 
 [[settlements.buildings]]
 id = 1
@@ -43,11 +43,11 @@ workers = 25
 [[opening_decisions]]
 settlement_id = 0
 actions = [
-    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 1000, price_per_unit = 2 }] },
+    { type = "publish_market_offers", offers = [{ resource = "Grain", side = "sell", units = 10, price_per_unit = 2 }] },
 ]
 
 [[opening_decisions]]
 settlement_id = 1
 actions = [
-    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 1000, price_per_unit = 2 }] },
+    { type = "order_caravan", receiver_id = 0, offers = [{ resource = "Grain", side = "buy", units = 10, price_per_unit = 2 }] },
 ]

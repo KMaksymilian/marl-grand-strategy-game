@@ -142,7 +142,6 @@ pub(super) fn run_turn(
     // Taxation: the owner's rate × this turn's gross output of every
     // settlement, before storage. Settlements of one nation fill its stock in
     // ascending ID, which decides who meets a full capacity.
-    let mut taxes: BTreeMap<NationId, NationTaxReport> = BTreeMap::new();
     let mut taxed = Vec::with_capacity(produced.len());
     for (id, mut state) in produced {
         execution.push(PhaseExecution {
@@ -152,26 +151,36 @@ pub(super) fn run_turn(
         let collection = world
             .collect_taxes(id, &mut state)
             .expect("every registered settlement has an owner");
-        let nation = taxes.entry(collection.report.nation_id).or_default();
-        add_totals(&mut nation.stock_received, &collection.stock_received);
-        add_totals(&mut nation.stock_lost, &collection.stock_lost);
-        nation.settlements.insert(id, collection.report);
-        taxed.push((id, state));
+        taxed.push((id, state, collection));
     }
 
+    let mut taxes: BTreeMap<NationId, NationTaxReport> = BTreeMap::new();
     let mut settlements = BTreeMap::new();
-    for (id, state) in taxed {
+    for (id, state, mut collection) in taxed {
         execution.push(PhaseExecution {
             phase: TurnPhase::EconomicUpdates,
             settlement_id: id,
         });
         let mut report = world
-            .finish_settlement_turn(id, state, finder)
+            .finish_settlement_turn(id, state, collection.report.effective_rate, finder)
             .expect("registered settlement");
-        report.taxation = taxes
-            .values()
-            .find_map(|nation| nation.settlements.get(&id))
-            .cloned();
+        let gold_tax = report
+            .happiness
+            .as_ref()
+            .map_or(0, |income| income.gold_tax);
+        let nation_id = collection.report.nation_id;
+        let gold_received = world
+            .collect_gold_tax(nation_id, gold_tax)
+            .expect("every registered settlement has an owner");
+
+        collection.report.gold_tax = gold_tax;
+        report.taxation = Some(collection.report.clone());
+        let nation = taxes.entry(nation_id).or_default();
+        add_totals(&mut nation.stock_received, &collection.stock_received);
+        add_totals(&mut nation.stock_lost, &collection.stock_lost);
+        nation.gold_received += gold_received;
+        nation.gold_lost += u128::from(gold_tax - gold_received);
+        nation.settlements.insert(id, collection.report);
         settlements.insert(id, report);
     }
     let locations = world.capital_trade_locations();

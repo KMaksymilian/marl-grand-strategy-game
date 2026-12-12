@@ -6,7 +6,6 @@ conquest_recovery_per_turn = 5
 capital_loss_penalty = 10
 capital_loss_duration = 10
 gold_per_person_basis_points = 10000
-gold_happiness_baseline = 50
 
 [[bands]]
 minimum_happiness = 0
@@ -21,9 +20,9 @@ minimum_happiness = 50
 population_change_basis_points = 0
 
 [[bands]]
-minimum_happiness = 55
-population_change_basis_points = 100
+minimum_happiness = 60
+population_change_basis_points = 500
 
 [[bands]]
-minimum_happiness = 80
-population_change_basis_points = 200
+minimum_happiness = 90
+population_change_basis_points = 1000

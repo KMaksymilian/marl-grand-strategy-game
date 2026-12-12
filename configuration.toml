@@ -1,5 +1,5 @@
 [economy]
-# National material stock capacity contributed by each settlement, in display units.
+# National material stock capacity contributed by each settlement, in material units.
 national_stock_capacity_per_settlement = 500
 
 # A* movement-cost units, not geometric tile distances.
@@ -10,7 +10,7 @@ full_productivity_cost = 100
 zero_productivity_cost = 300
 
 # Shared trade capacity per settlement before market bonuses. Cargo and open
-# offer quantities use display units.
+# offer quantities use material units.
 [economy.trade_limits]
 caravan_slots = 2
 offer_slots = 4

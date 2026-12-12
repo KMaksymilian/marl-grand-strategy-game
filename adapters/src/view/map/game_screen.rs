@@ -275,6 +275,9 @@ impl GameScreen {
             draw_texture(&self.deposit_layer, 0.0, 0.0, WHITE);
         }
         self.camera.end();
+        if mode != MapMode::Elevation {
+            self.textures.draw_borders(&self.camera.camera);
+        }
 
         // In the political, diplomacy and economy modes a settlement takes
         // the colour of its province; otherwise that of its nation.

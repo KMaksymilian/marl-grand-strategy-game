@@ -7,6 +7,7 @@ use simulation_core::{
 
 pub struct MapTextureData {
     pub textures: Vec<Texture2D>,
+    borders: Vec<(Vec2, Vec2)>,
 }
 
 impl MapTextureData {
@@ -19,6 +20,22 @@ impl MapTextureData {
 
         MapTextureData {
             textures: vec![texture_geo, texture_ele],
+            borders: Self::border_edges(world.map()),
+        }
+    }
+
+    pub fn draw_borders(&self, camera: &Camera2D) {
+        let origin = camera.world_to_screen(Vec2::ZERO);
+        let tile_size = camera.world_to_screen(Vec2::ONE) - origin;
+        let thickness = 1.25_f32.min(tile_size.abs().min_element() * 0.2);
+        let half_stroke = Vec2::splat(thickness * 0.5);
+
+        for &(from, to) in &self.borders {
+            let from = origin + from * tile_size;
+            let to = origin + to * tile_size;
+            let corner = from.min(to) - half_stroke;
+            let size = (to - from).abs() + Vec2::splat(thickness);
+            draw_rectangle(corner.x, corner.y, size.x, size.y, BLACK);
         }
     }
 
@@ -51,9 +68,6 @@ impl MapTextureData {
                 image_ele_data[y * width + x] = elevation_color.into();
             }
         }
-
-        MapTextureData::extract_map_borders(&mut image_geo, width, height);
-        MapTextureData::extract_province_borders(map, &mut image_geo, width, height);
 
         [image_geo, image_ele]
     }
@@ -115,32 +129,32 @@ impl MapTextureData {
         )
     }
 
-    fn extract_map_borders(map_image: &mut Image, width: usize, height: usize) {
-        for x in 0..width {
-            map_image.set_pixel(x as u32, 0, BLACK);
-            map_image.set_pixel(x as u32, height as u32 - 1, BLACK);
-        }
+    fn border_edges(map: &Map) -> Vec<(Vec2, Vec2)> {
+        let (width, height) = map.dimensions();
+        let top_right = vec2(width as f32, 0.0);
+        let bottom_left = vec2(0.0, height as f32);
+        let bottom_right = vec2(width as f32, height as f32);
+        let mut edges = vec![
+            (Vec2::ZERO, top_right),
+            (top_right, bottom_right),
+            (bottom_left, bottom_right),
+            (Vec2::ZERO, bottom_left),
+        ];
+
         for y in 0..height {
-            map_image.set_pixel(0, y as u32, BLACK);
-            map_image.set_pixel(width as u32 - 1, y as u32, BLACK);
-        }
-    }
-
-    fn extract_province_borders(map: &Map, map_image: &mut Image, width: usize, height: usize) {
-        let province_at = |x, y| map.province_id_at(Point(x, y)).unwrap();
-        for y in 1..height.saturating_sub(1) {
-            for x in 1..width.saturating_sub(1) {
-                let province_id = province_at(x, y);
-
-                if province_id != province_at(x, y - 1)
-                    || province_id != province_at(x - 1, y)
-                    || province_id != province_at(x, y + 1)
-                    || province_id != province_at(x + 1, y)
-                {
-                    map_image.set_pixel(x as u32, y as u32, BLACK);
+            for x in 0..width {
+                let province = map.province_id_at(Point(x, y));
+                let corner = vec2(x as f32, y as f32);
+                // Each shared edge is visited once, from the left or upper tile.
+                if x + 1 < width && province != map.province_id_at(Point(x + 1, y)) {
+                    edges.push((corner + Vec2::X, corner + Vec2::ONE));
+                }
+                if y + 1 < height && province != map.province_id_at(Point(x, y + 1)) {
+                    edges.push((corner + Vec2::Y, corner + Vec2::ONE));
                 }
             }
         }
+        edges
     }
 }
 
@@ -151,21 +165,31 @@ mod tests {
     use simulation_core::world::terrain::area::Area;
 
     #[test]
-    fn image_modes_keep_borders_and_elevation_separate() {
-        let map = Map::new(
-            5,
-            5,
-            vec![Area::new(0.5, 0.5); 25],
-            (0..25).map(|index| usize::from(index % 5 >= 2)).collect(),
-        );
+    fn province_edges_leave_terrain_and_elevation_pixels_intact() {
+        let map = Map::new(3, 2, vec![Area::new(0.5, 0.5); 6], vec![0, 0, 1, 0, 2, 1]);
         let [geography, elevation] =
             MapTextureData::render_images(&map, &mut StdRng::seed_from_u64(42));
-        assert_eq!((geography.width, geography.height), (5, 5));
-        assert_eq!((elevation.width, elevation.height), (5, 5));
-        for at in [(0, 0), (1, 2), (2, 2), (4, 4)] {
-            assert_eq!(geography.get_pixel(at.0, at.1), BLACK);
-        }
-        assert_ne!(geography.get_pixel(3, 2), BLACK);
+        assert_eq!((geography.width, geography.height), (3, 2));
+        assert_eq!((elevation.width, elevation.height), (3, 2));
+        assert!(
+            geography
+                .get_image_data()
+                .iter()
+                .all(|pixel| *pixel != [0, 0, 0, 255])
+        );
+        assert_eq!(
+            MapTextureData::border_edges(&map),
+            vec![
+                (vec2(0.0, 0.0), vec2(3.0, 0.0)),
+                (vec2(3.0, 0.0), vec2(3.0, 2.0)),
+                (vec2(0.0, 2.0), vec2(3.0, 2.0)),
+                (vec2(0.0, 0.0), vec2(0.0, 2.0)),
+                (vec2(2.0, 0.0), vec2(2.0, 1.0)),
+                (vec2(1.0, 1.0), vec2(2.0, 1.0)),
+                (vec2(1.0, 1.0), vec2(1.0, 2.0)),
+                (vec2(2.0, 1.0), vec2(2.0, 2.0)),
+            ]
+        );
 
         assert!(
             elevation

@@ -24,7 +24,7 @@ impl World {
         }
     }
 
-    fn active_caravan_usage(&self, id: SettlementId) -> CaravanUsage {
+    pub(crate) fn active_caravan_usage(&self, id: SettlementId) -> CaravanUsage {
         let mut usage = CaravanUsage::default();
         for caravan in self
             .caravans()

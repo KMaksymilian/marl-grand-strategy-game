@@ -1,6 +1,7 @@
 use crate::economy::ResourceType;
 use crate::spatial::site::{
-    PROVINCE_DEPOSITS, SiteFactKind, SiteValue, TILE_BIOME, TILE_COASTAL, TILE_DEPOSITS,
+    PROVINCE_DEPOSITS, SiteEvaluation, SiteFactKind, SiteRequirements, SiteValue, TILE_BIOME,
+    TILE_COASTAL, TILE_DEPOSITS,
 };
 use crate::world::{
     Point, Position,
@@ -116,6 +117,21 @@ impl Map {
     pub fn biome_at(&self, position: Position) -> Option<Biome> {
         self.tile_index(position)
             .map(|index| self.terrain[index].determine_biome())
+    }
+
+    pub(crate) fn evaluate_building_site(
+        &self,
+        position: Position,
+        province: Option<usize>,
+        requirements: &SiteRequirements,
+    ) -> Result<SiteEvaluation, super::territory::TerritoryError> {
+        self.validate_building_position(position)?;
+        if province.is_some_and(|province| self.province_at(position) != Some(province)) {
+            return Err(super::territory::TerritoryError::SiteOutsideProvince(
+                position,
+            ));
+        }
+        requirements.evaluate(position, |id| self.site_fact(position, province, id))
     }
 
     /// Reads one live site fact. A settlement cannot use deposits outside its province.

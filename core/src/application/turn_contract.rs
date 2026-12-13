@@ -1,5 +1,7 @@
 //! One atomic turn batch and role-specific observations for the dual-role bridge.
 
+mod candidates;
+
 use super::commands::settlement::contract::ActionKind;
 use super::queries::observation::SettlementObservation;
 use super::simulation::{
@@ -9,6 +11,8 @@ use super::simulation::{
 use crate::ids::{NationId, SettlementId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+
+pub use candidates::{DecisionCandidates, DecisionContractConfig};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,6 +34,8 @@ pub struct TurnState {
     pub settlement_observations: BTreeMap<SettlementId, SettlementObservation>,
     pub nation_action_types: &'static [NationActionKind],
     pub settlement_action_types: &'static [ActionKind],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision_contract: Option<DecisionCandidates>,
 }
 
 #[derive(Debug, Serialize)]
@@ -90,15 +96,34 @@ impl std::fmt::Display for TurnError {
 impl std::error::Error for TurnError {}
 
 pub fn observe(simulation: &Simulation, turn_limit: u64) -> TurnState {
+    observe_with_contract(simulation, turn_limit, None)
+}
+
+pub fn observe_with_contract(
+    simulation: &Simulation,
+    turn_limit: u64,
+    contract: Option<DecisionContractConfig>,
+) -> TurnState {
     let turn = simulation.current_turn();
+    let nation_observations = simulation.observe_all_nations();
+    let settlement_observations = simulation.observe_all();
+    let decision_contract = contract.map(|config| {
+        DecisionCandidates::observe(
+            config,
+            simulation.world(),
+            &settlement_observations,
+            &nation_observations,
+        )
+    });
     TurnState {
         turn,
         turn_limit,
         episode_ended: turn >= turn_limit,
-        nation_observations: simulation.observe_all_nations(),
-        settlement_observations: simulation.observe_all(),
+        nation_observations,
+        settlement_observations,
         nation_action_types: &NationActionKind::ALL,
         settlement_action_types: &ActionKind::ALL,
+        decision_contract,
     }
 }
 
@@ -108,6 +133,15 @@ pub fn step(
     simulation: &mut Simulation,
     turn_limit: u64,
     request: TurnRequest,
+) -> Result<TurnResponse, TurnError> {
+    step_with_contract(simulation, turn_limit, request, None)
+}
+
+pub fn step_with_contract(
+    simulation: &mut Simulation,
+    turn_limit: u64,
+    request: TurnRequest,
+    contract: Option<DecisionContractConfig>,
 ) -> Result<TurnResponse, TurnError> {
     use TurnErrorCode::*;
 
@@ -124,6 +158,39 @@ pub fn step(
             EpisodeEnded,
             format!("episode ended at turn {turn} with limit {turn_limit}"),
         ));
+    }
+    if let Some(config) = contract {
+        let limit = config.command_limit as usize;
+        let overflow = request
+            .nation_decisions
+            .iter()
+            .find(|decision| decision.actions.len() > limit)
+            .map(|decision| {
+                (
+                    "nation",
+                    decision.nation_id.to_string(),
+                    decision.actions.len(),
+                )
+            })
+            .or_else(|| {
+                request
+                    .settlement_decisions
+                    .iter()
+                    .find(|decision| decision.actions.len() > limit)
+                    .map(|decision| {
+                        (
+                            "settlement",
+                            decision.settlement_id.to_string(),
+                            decision.actions.len(),
+                        )
+                    })
+            });
+        if let Some((role, actor, count)) = overflow {
+            return Err(failure(
+                InvalidBatch,
+                format!("{role} {actor} submitted {count} commands with a limit of {limit}"),
+            ));
+        }
     }
 
     let world = simulation.world();
@@ -163,7 +230,7 @@ pub fn step(
     let report = simulation
         .step_with_role_decisions(request.nation_decisions, request.settlement_decisions)
         .map_err(|error| failure(PreflightFailed, error.to_string()))?;
-    let state = observe(simulation, turn_limit);
+    let state = observe_with_contract(simulation, turn_limit, contract);
     let lifecycle = Lifecycle {
         owner_changes: state
             .settlement_observations

@@ -9,10 +9,13 @@ from operator import index
 from typing import Generic, SupportsFloat, SupportsIndex, TypeVar, cast
 
 from ..contracts import Action, DecisionContext, NationChoice, NationObservation, SettlementObservation
+from .candidates import CandidatePacket, CandidateStage
 from .codec import DecisionCodec, InvalidChoiceError
 
 _Observation = TypeVar("_Observation", bound=NationObservation | SettlementObservation)
 _Selection = SupportsIndex | Iterable[SupportsFloat]
+_LegacySelector = Callable[[_Observation, DecisionContext, tuple[NationChoice, ...]], _Selection]
+_CandidateSelector = Callable[[_Observation, DecisionContext, CandidateStage], _Selection]
 
 
 def _nation_actions(observation: NationObservation, context: DecisionContext) -> Iterable[Action]:
@@ -101,17 +104,33 @@ class NumericActionSpace:
 
     def decode(self, selection: _Selection) -> NationChoice:
         """Decode an integer index or one finite score per choice, with first-index ties."""
+        return deepcopy(self._choices[self._selected_index(selection, len(self._choices))])
+
+    @classmethod
+    def choose_packet(
+        cls, observation: _Observation, context: DecisionContext, select: _CandidateSelector[_Observation],
+    ) -> NationChoice:
+        """Build a versioned packet from indices or scores over the current parameter domains."""
+        packet = CandidatePacket(observation, context)
+        while (stage := packet.stage) is not None:
+            selection = select(observation, context, stage)
+            packet.choose(stage.options[cls._selected_index(selection, len(stage.options))])
+        return packet.choice()
+
+    @classmethod
+    def _selected_index(cls, selection: _Selection, size: int) -> int:
         if isinstance(selection, bool):
             raise InvalidChoiceError("an action index must be an integer")
         try:
             selected = index(cast(SupportsIndex, selection))
         except TypeError:
-            selected = self._best_index(cast(Iterable[SupportsFloat], selection))
-        if not 0 <= selected < len(self._choices):
+            selected = cls._best_index(cast(Iterable[SupportsFloat], selection), size)
+        if not 0 <= selected < size:
             raise InvalidChoiceError("action index is outside the current action space")
-        return deepcopy(self._choices[selected])
+        return selected
 
-    def _best_index(self, scores: Iterable[SupportsFloat]) -> int:
+    @staticmethod
+    def _best_index(scores: Iterable[SupportsFloat], size: int) -> int:
         """Return the first highest-scoring index after checking for one finite numeric score per choice."""
         if isinstance(scores, (str, bytes, bytearray, Mapping, Set)):
             raise InvalidChoiceError("expected an action index or one numeric score per choice")
@@ -125,7 +144,7 @@ class NumericActionSpace:
         best_index, best_score = 0, float("-inf")
         count = 0
         for count, value in enumerate(values, start=1):
-            if count > len(self._choices):
+            if count > size:
                 break
             if not isinstance(value, SupportsFloat) or isinstance(value, bool):
                 raise InvalidChoiceError("action scores must be finite numbers")
@@ -137,7 +156,7 @@ class NumericActionSpace:
                 raise InvalidChoiceError("action scores must be finite numbers")
             if score > best_score:
                 best_index, best_score = count - 1, score
-        if count != len(self._choices):
+        if count != size:
             raise InvalidChoiceError("expected one score per choice")
         return best_index
 
@@ -147,7 +166,7 @@ class RLAgent(Generic[_Observation]):
 
     def __init__(
         self,
-        select: Callable[[_Observation, DecisionContext, tuple[NationChoice, ...]], _Selection],
+        select: _LegacySelector[_Observation] | _CandidateSelector[_Observation],
         *,
         candidates: Callable[[_Observation, DecisionContext], Iterable[NationChoice]] | None = None,
     ) -> None:
@@ -157,5 +176,10 @@ class RLAgent(Generic[_Observation]):
 
     def decide(self, observation: _Observation, context: DecisionContext) -> NationChoice:
         """Build the actor's current action space and decode the selector's result into a concrete choice."""
+        if context.candidates is not None:
+            return NumericActionSpace.choose_packet(
+                observation, context, cast(_CandidateSelector[_Observation], self.select),
+            )
         space = NumericActionSpace(observation, context, candidates=self._candidates)
-        return space.decode(self.select(observation, context, space.choices))
+        select = cast(_LegacySelector[_Observation], self.select)
+        return space.decode(select(observation, context, space.choices))

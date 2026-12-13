@@ -8,7 +8,7 @@ use crate::intelligence::{Information, InformationSnapshot};
 use crate::trade::book::TradeBook;
 use crate::trade::caravan::{CaravanCargo, CaravanOutcome, CaravanReturn};
 use crate::trade::offer::TradeOffer;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TradeCommandError {
@@ -98,7 +98,7 @@ impl Settlement {
             .map(|base| base.saturating_add(self.trade_limit_bonuses()))
     }
 
-    fn queued_caravan_usage(&self, mut usage: CaravanUsage) -> CaravanUsage {
+    pub(crate) fn queued_caravan_usage(&self, mut usage: CaravanUsage) -> CaravanUsage {
         for order in &self.trade.orders {
             usage.add(offer_units(&order.offers));
         }
@@ -112,6 +112,10 @@ impl Settlement {
         &self,
     ) -> HashMap<ResourceType, TradeOffer> {
         self.trade.market_offers.fundable(self.trade_limits())
+    }
+
+    pub(crate) fn caravan_market_reservations(&self) -> (BTreeMap<ResourceType, u32>, u128) {
+        TradeBook::funding_demand(&self.fundable_market_offers())
     }
 
     /// Returns the amount admitted to the liquid balance.
@@ -193,7 +197,7 @@ impl Settlement {
         {
             return Err(TradeCommandError::CaravanCapacityExceeded);
         }
-        let (market_goods, market_gold) = TradeBook::funding_demand(&self.fundable_market_offers());
+        let (market_goods, market_gold) = self.caravan_market_reservations();
         for (resource, &requested) in &goods {
             let available = self
                 .inventory()

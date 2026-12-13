@@ -56,7 +56,7 @@ pub enum Treaty {
 }
 
 impl Treaty {
-    fn can_start_from(self, relation: Relation) -> bool {
+    pub(crate) fn can_start_from(self, relation: Relation) -> bool {
         match self {
             Self::TradeAgreement => relation == Relation::Neutral,
             Self::Alliance => matches!(relation, Relation::Neutral | Relation::TradeAgreement),

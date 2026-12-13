@@ -1,15 +1,27 @@
 //! Persistent JSON Lines transport for simulation policy runners.
 use serde::{Deserialize, Serialize};
 use simulation_core::application::scenario::Scenario;
-use simulation_core::application::turn_contract::{self, TurnError, TurnErrorCode, TurnRequest};
+use simulation_core::application::turn_contract::{
+    self, DecisionContractConfig, TurnError, TurnErrorCode, TurnRequest,
+};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
-    Reset { seed: Option<u64> },
-    Step { request: TurnRequest },
+    Reset {
+        seed: Option<u64>,
+        decision_contract: Option<DecisionContractConfig>,
+    },
+    Step {
+        request: TurnRequest,
+    },
+}
+
+struct Session {
+    scenario: Scenario,
+    decision_contract: Option<DecisionContractConfig>,
 }
 
 #[derive(Serialize)]
@@ -39,18 +51,28 @@ fn write_envelope<T: Serialize, E: Serialize>(
 fn handle_request(
     path: &Path,
     line: &[u8],
-    session: &mut Option<Scenario>,
+    session: &mut Option<Session>,
     output: &mut impl Write,
 ) -> io::Result<()> {
     let turn = session
         .as_ref()
-        .map(|scenario| scenario.simulation.current_turn());
+        .map(|session| session.scenario.simulation.current_turn());
     match serde_json::from_slice(line) {
-        Ok(Request::Reset { seed }) => {
+        Ok(Request::Reset {
+            seed,
+            decision_contract,
+        }) => {
             let result = Scenario::load_without_opening_decisions(path, seed)
                 .map(|loaded| {
-                    let state = turn_contract::observe(&loaded.simulation, loaded.turn_limit);
-                    *session = Some(loaded);
+                    let state = turn_contract::observe_with_contract(
+                        &loaded.simulation,
+                        loaded.turn_limit,
+                        decision_contract,
+                    );
+                    *session = Some(Session {
+                        scenario: loaded,
+                        decision_contract,
+                    });
                     state
                 })
                 .map_err(|error| {
@@ -60,9 +82,12 @@ fn handle_request(
         }
         Ok(Request::Step { request }) => {
             let result = match session {
-                Some(scenario) => {
-                    turn_contract::step(&mut scenario.simulation, scenario.turn_limit, request)
-                }
+                Some(session) => turn_contract::step_with_contract(
+                    &mut session.scenario.simulation,
+                    session.scenario.turn_limit,
+                    request,
+                    session.decision_contract,
+                ),
                 None => Err(TurnError::new(
                     TurnErrorCode::WrongSession,
                     "reset is required before step",
@@ -191,6 +216,91 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn configured_limit_rejects_both_roles_before_running_a_turn() {
+        let reset = json!({"op":"reset","decision_contract":{"version":1,"command_limit":1}});
+        let configured_five =
+            json!({"op":"reset","decision_contract":{"version":1,"command_limit":5}});
+        let reset_with_default = json!({"op":"reset","decision_contract":{"version":1}});
+        let reset_unsupported = json!({"op":"reset","decision_contract":{"version":u32::MAX}});
+        let nation = |count| {
+            json!({
+                "op": "step",
+                "request": {
+                    "turn": 0,
+                    "nation_decisions": [{
+                        "nation_id": 0, "actions": vec![json!({"type": "subsidize", "settlement_id": 0, "gold": 1}); count]
+                    }],
+                    "settlement_decisions": []
+                }
+            })
+        };
+        let settlement = |count| {
+            let actions: Vec<_> = (0..count)
+                .map(|site| {
+                    json!({
+                        "type": "construct", "building_type": "bakery",
+                        "position": {"x": site % 3, "y": site / 3}
+                    })
+                })
+                .collect();
+            json!({
+                "op": "step",
+                "request": {
+                    "turn": 0,
+                    "nation_decisions": [{"nation_id": 0, "actions": [{"type": "subsidize", "settlement_id": 0, "gold": 1}]}],
+                    "settlement_decisions": [{
+                        "settlement_id": 0, "actions": actions
+                    }]
+                }
+            })
+        };
+        let replies = exchange(
+            "ml-brains-smoke.toml",
+            [
+                reset.clone(),
+                nation(2),
+                settlement(2),
+                reset_unsupported,
+                settlement(1),
+                reset,
+                settlement(1),
+                reset_with_default,
+                settlement(5),
+                configured_five,
+                settlement(5),
+            ]
+            .into_iter()
+            .map(|request| request.to_string()),
+        );
+        assert_eq!(
+            replies[0]["result"]["decision_contract"]["nations"]["0"]["subsidize"],
+            json!({"settlement_ids": [0, 1], "gold_max": 3})
+        );
+        for reply in [&replies[1], &replies[2], &replies[8]] {
+            assert_eq!(reply["error"]["code"], "invalid_batch");
+            assert_eq!(reply["error"]["turn"], 0);
+        }
+        assert_eq!(replies[3]["error"]["code"], "invalid_request");
+        assert_eq!(replies[4], replies[6]);
+        assert_eq!(replies[4]["result"]["state"]["turn"], 1);
+        assert_eq!(
+            replies[7]["result"]["decision_contract"]["command_limit"],
+            4
+        );
+        let wide = &replies[10]["result"];
+        assert_eq!(wide["state"]["decision_contract"]["command_limit"], 5);
+        let results = wide["settlement_decisions"][0]["results"]
+            .as_array()
+            .unwrap();
+        assert_eq!(results.len(), 5);
+        assert!(
+            results
+                .iter()
+                .all(|result| result["outcome"]["status"] == "applied")
+        );
     }
 
     #[test]

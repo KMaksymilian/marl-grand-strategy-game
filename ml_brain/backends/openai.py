@@ -102,6 +102,11 @@ def _choice_text(text: str) -> str:
                             del action[field]
                     if "resources" in action:
                         action["resources"] = _resource_map(action["resources"])
+        selections = choice.get("selections")
+        if type(selections) is list:
+            for selection in selections:
+                if type(selection) is dict and selection.get("type") == "subsidize" and "resources" in selection:
+                    selection["resources"] = _resource_map(selection["resources"])
         return json.dumps(choice, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     except (ValueError, KeyError, RecursionError):
         return ""

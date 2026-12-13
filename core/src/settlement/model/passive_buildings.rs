@@ -46,7 +46,14 @@ impl Settlement {
         &self,
         definition: &BuildingDefinition,
     ) -> Result<(), BuildingRuleError> {
-        validate_building_rules(
+        self.new_building_capacity(definition).map(|_| ())
+    }
+
+    pub(super) fn new_building_capacity(
+        &self,
+        definition: &BuildingDefinition,
+    ) -> Result<Option<u32>, BuildingRuleError> {
+        building_rule_capacity(
             &self.building_manager,
             self.active_projects(),
             definition,
@@ -96,6 +103,15 @@ pub(super) fn validate_building_rules(
     definition: &BuildingDefinition,
     replacing: Option<&crate::buildings::Building>,
 ) -> Result<(), BuildingRuleError> {
+    building_rule_capacity(buildings, projects, definition, replacing).map(|_| ())
+}
+
+fn building_rule_capacity(
+    buildings: &BuildingManager,
+    projects: &[Project],
+    definition: &BuildingDefinition,
+    replacing: Option<&crate::buildings::Building>,
+) -> Result<Option<u32>, BuildingRuleError> {
     let rules = definition.passive_rules();
     match &rules.upgrade {
         BuildingUpgradeRule::ConstructionOnly if replacing.is_some() => {
@@ -138,14 +154,16 @@ pub(super) fn validate_building_rules(
                 ProjectResult::RecruitUnit { .. } => false,
             })
             .count();
-        if built.saturating_add(pending) >= limit.maximum as usize {
+        let used = built.saturating_add(pending);
+        if used >= limit.maximum as usize {
             return Err(BuildingRuleError::LimitReached {
                 group: limit.group.clone(),
                 maximum: limit.maximum,
             });
         }
+        return Ok(Some(limit.maximum - used as u32));
     }
-    Ok(())
+    Ok(None)
 }
 
 fn in_group(definition: &BuildingDefinition, group: &str) -> bool {

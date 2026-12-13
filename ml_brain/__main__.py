@@ -232,7 +232,7 @@ class _Runtime:
 def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed, assignments, revision, variant):
     """Run one seeded episode with its configured agents and return the summary and journal path."""
     if destination.exists():
-        raise FileExistsError(destination)
+        raise FileExistsError(f"Output directory already exists: {destination}")
     agents = runtime.selected_agents(assignments)
     execution = {
         "variant": variant, "agents": agents,

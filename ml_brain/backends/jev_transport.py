@@ -9,6 +9,14 @@ from time import monotonic
 MAX_RESPONSE_BYTES = 1024 * 1024
 
 
+class JevHTTPError(OSError):
+    """Keep the numeric status only. The reason and body may echo credentials."""
+
+    def __init__(self, status: int):
+        self.status = status
+        super().__init__(f"TypeSafe HTTP request failed ({status})")
+
+
 def _remaining(deadline: float) -> float:
     remaining = deadline - monotonic()
     if not isfinite(remaining) or remaining <= 0:
@@ -72,7 +80,7 @@ class JevTransport:
             sock.settimeout(_remaining(deadline))
             with connection.getresponse() as response:
                 if response.status != 200:
-                    raise OSError(f"TypeSafe HTTP request failed ({response.status})")
+                    raise JevHTTPError(response.status)
                 data = bytearray()
                 while True:
                     sock.settimeout(_remaining(deadline))

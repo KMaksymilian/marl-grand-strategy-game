@@ -116,10 +116,16 @@ konstruktorów nie wykonuje inferencji. Nieużywane backendy nie są
 uruchamiane.
 
 [Diagnostyka dostawcy](../../../ml_brain/scripts/ml_brains_provider_probe.py)
-sprawdza po jednej decyzji modelowej dla każdej roli na obserwacji z Rust.
+z nazwą dostawcy jako argumentem pozycyjnym i `--bridge` sprawdza po jednej
+decyzji modelowej dla każdej roli na obserwacji z Rust. Opcja `--provider jev`
+wykonuje jedno płatne żądanie bez Rust.
 Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
 
 ### Jev i budżet wywołań
+
+Pierwsze uruchomienie opisuje [Jev Stage II krok po kroku](jev-smoke.md).
+Znajdziesz tam bezpłatny tryb domyślny, próbę łączności i dwa eksperymenty
+z limitem 40 żądań każdy.
 
 [Scenariusz demonstracyjny](../../../scenarios/experiments/ml-brains-jev-demo.toml)
 przypisuje Jeva do osady 0 na cztery tury. Pozostali aktorzy używają
@@ -129,7 +135,7 @@ i parametrów może wymagać kilku żądań.
 
 Uruchomienie `run` z tym plikiem lub diagnostyki dostawcy `jev` wysyła
 płatne żądania do TypeSafe. Przed takim eksperymentem ustal budżet
-i ustaw `TYPESAFE_API_KEY` wyłącznie w środowisku procesu.
+i ustaw `TYPESAFE_API_KEY` w środowisku procesu lub lokalnym pliku `.env`.
 Przykładowa zmiana tabeli w kopii pliku demonstracyjnego ogranicza
 każdą decyzję do sześciu żądań, czyli maksymalnie 24 dla tej jednej osady
 w czterech turach.

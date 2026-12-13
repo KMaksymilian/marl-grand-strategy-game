@@ -9,22 +9,70 @@ from time import monotonic
 
 from ..contracts import DECISION_CONTRACT_VERSION
 from ..environment import _load_json
+from ..jev_config import require_api_key
 from ..policies.agents import BackendError
 from ..policies.candidates import InvalidChoiceError
 from ..policies.discretization import policy_packet
 from ..policies.space import PolicySpace
 from ..policies.observations import CatalogCache, compact as encode
 from .base import BackendIdentity, CallMetrics, ModelReply
-from .jev_plan import resolve_packet
-from .jev_transport import MAX_RESPONSE_BYTES, JevTransport, _remaining
+from .jev_plan import question, resolve_packet
+from .jev_transport import MAX_RESPONSE_BYTES, JevHTTPError, JevTransport, _remaining
 
 DEFAULT_JEV_MODEL = "jev-1.14.0"
 _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_.-]{0,255}")
 
 
+class JevProviderError(BackendError):
+    def __init__(self, status: int):
+        self.status = status
+        category = {
+            401: "authentication", 402: "billing", 403: "access denied",
+            408: "timeout", 429: "rate limit",
+        }.get(status, "provider" if 500 <= status < 600 else "HTTP")
+        super().__init__(f"TypeSafe {category} error (HTTP {status})")
+
+
+class JevResponseError(BackendError):
+    """Malformed response received over a successful HTTP connection."""
+
+
+class JevChoiceError(JevResponseError):
+    """The returned choice does not belong to the requested domain."""
+
+    def __init__(self, usage):
+        super().__init__("invalid TypeSafe Choice response")
+        self.usage = _token_counts(usage)
+
+
+def _decode(data):
+    try:
+        if not isinstance(data, bytes) or len(data) > MAX_RESPONSE_BYTES:
+            raise ValueError
+        return _load_json(data)
+    except (TypeError, ValueError, RecursionError):
+        raise JevResponseError("invalid TypeSafe JSON response") from None
+
+
+def _choices(payload, questions):
+    answers = payload.get("answers")
+    result = {}
+    for qid, q in questions.items():
+        answer = answers.get(qid) if isinstance(answers, dict) else None
+        if (not isinstance(answer, dict) or answer.get("type") != "choice"
+                or type(answer.get("choice")) is not str or answer["choice"] not in q["criteria"]):
+            raise JevChoiceError(payload.get("usage"))
+        result[qid] = answer["choice"]
+    return result
+
+
 def _count(usage, key):
     value = usage.get(key) if isinstance(usage, dict) else None
     return value if type(value) is int and value >= 0 else None
+
+
+def _token_counts(usage):
+    return {name: _count(usage, name) for name in ("input_tokens", "output_tokens", "cached_tokens")}
 
 
 def _confirmed(calls, field):
@@ -40,8 +88,8 @@ class JevBackend:
     def __init__(self, model=DEFAULT_JEV_MODEL, *, transport=None, max_connections=4,
                  strategy="adaptive", bins=None, compact=True, keep_alive=True, max_requests=None,
                  cache_catalog=True, space=None, on_stage=None):
-        key = os.environ.get("TYPESAFE_API_KEY", "").strip()
-        if (not key and transport is None) or any(not 33 <= ord(c) <= 126 for c in key):
+        key = require_api_key() if transport is None else os.environ.get("TYPESAFE_API_KEY", "")
+        if any(not 33 <= ord(c) <= 126 for c in key):
             raise ValueError("a valid TYPESAFE_API_KEY environment variable is required")
         if type(model) is not str or not _MODEL_ID.fullmatch(model) or (key and key in model):
             raise ValueError("invalid TypeSafe model ID")
@@ -94,6 +142,8 @@ class JevBackend:
                 future.set_result(self._transport(body, key, deadline))
             except TimeoutError:
                 future.set_exception(TimeoutError("TypeSafe decision deadline elapsed"))
+            except JevHTTPError as error:
+                future.set_exception(JevProviderError(error.status))
             except Exception:
                 future.set_exception(BackendError("TypeSafe request failed"))
             finally:
@@ -109,6 +159,19 @@ class JevBackend:
             self._slots.release()
             raise
         return future.result(timeout=_remaining(deadline)), key
+
+    def probe_choice(self, deadline: float, on_dispatch) -> tuple[str, dict[str, int | None]]:
+        """Check a single System One choice independently of the simulation."""
+        criteria = {"produce_food": "Produce food", "produce_wood": "Produce wood"}
+        state = dict(population=100, grain=0, wood=100, available_actions=list(criteria))
+        questions = {"decision": question(
+            "Which action should be prioritized to address the food shortage?", criteria,
+        )}
+        body = encode(dict(model=self._model, state=encode(state), questions=questions)).encode()
+        data, _ = self._send(body, deadline, on_dispatch)
+        payload = _decode(data)
+        choice = _choices(payload, questions)["decision"]
+        return choice, _token_counts(payload.get("usage"))
 
     def decide_candidates(self, observation, context, *, on_reply=None):
         started = monotonic()
@@ -148,17 +211,9 @@ class JevBackend:
             data, key = self._send(body, context.deadline, dispatch)
             received = monotonic()
             calls[-1] = replace(calls[-1], transport_s=received - encoded - calls[-1].queue_s)
-            try:
-                if not isinstance(data, bytes) or len(data) > MAX_RESPONSE_BYTES:
-                    raise ValueError
-                payload = _load_json(data)
-            except (TypeError, ValueError, RecursionError):
-                raise BackendError("invalid TypeSafe Choice response") from None
-            usage = payload.get("usage")
+            payload = _decode(data)
             calls[-1] = replace(calls[-1], decode_s=monotonic() - received,
-                                input_tokens=_count(usage, "input_tokens"),
-                                output_tokens=_count(usage, "output_tokens"),
-                                cached_tokens=_count(usage, "cached_tokens"))
+                                **_token_counts(payload.get("usage")))
             name = payload.get("model")
             if type(name) is str and _MODEL_ID.fullmatch(name) and not (key and key in name):
                 if model is not None and name != model:
@@ -167,15 +222,7 @@ class JevBackend:
                 model = name
             # The next stage can outlive the caller while planning or waiting for a slot.
             report("pending")
-            answers = payload.get("answers")
-            result = {}
-            for qid, q in questions.items():
-                answer = answers.get(qid) if isinstance(answers, dict) else None
-                if (not isinstance(answer, dict) or answer.get("type") != "choice"
-                        or type(answer.get("choice")) is not str or answer["choice"] not in q["criteria"]):
-                    raise BackendError("invalid TypeSafe Choice response")
-                result[qid] = answer["choice"]
-            return result
+            return _choices(payload, questions)
 
         try:
             _remaining(context.deadline)

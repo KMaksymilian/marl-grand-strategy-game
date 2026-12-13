@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import json
+from math import isfinite
 from pathlib import Path
 
 from ..environment import _load_json
@@ -14,6 +15,8 @@ def _decision(counts, choice):
     counts["decisions"] += 1
     counts["timeouts"] += choice["status"] == "timeout"
     counts["errors"] += choice["status"] in ("backend_error", "invalid_output")
+    counts["backend_errors"] += choice["status"] == "backend_error"
+    counts["invalid_outputs"] += choice["status"] == "invalid_output"
     provider = choice.get("provider")
     if provider is None:
         # A queued actor can expire before the first provider callback.
@@ -27,7 +30,13 @@ def _decision(counts, choice):
         raise ValueError("invalid provider request count")
     counts["requests"] += requests
     counts["unitemized_requests"] += requests - len(calls)
+    if provider.get("elapsed_s") is not None:
+        counts["decision_seconds"] += provider["elapsed_s"]
+        counts["timed_decisions"] += 1
     for call in calls:
+        if call.get("transport_s") is not None:
+            counts["transport_seconds"] += call["transport_s"]
+            counts["timed_requests"] += 1
         for field in ("questions", "context_bytes", "request_bytes"):
             counts[field] += call[field]
     for kind in ("input", "output", "cached"):
@@ -37,7 +46,10 @@ def _decision(counts, choice):
         counts[f"unknown_{kind}_calls"] += requests - len(known)
         if not calls and requests and provider.get(field) is not None:
             known = [provider[field]]
-        counts[f"confirmed_{field}"] += sum(known)
+        if known:
+            if any(type(n) is not int or n < 0 for n in known):
+                raise ValueError("invalid provider token count")
+            counts[f"confirmed_{field}"] += sum(known)
 
 
 def estimate(counts, input_per_million, output_per_million):
@@ -88,20 +100,41 @@ def _episode(directory, counts, by_role):
     counts["episodes"] += 1
 
 
-def summarize(directories):
+class _RateError(ValueError):
+    """Rates that cannot yield a finite estimate."""
+
+
+def summarize(directories, *, input_rate=None, output_rate=None):
     """Pool counts before dividing. Cached tokens are a separate provider statistic."""
+    if input_rate is not None or output_rate is not None:
+        if any(rate is None or not isfinite(rate) or rate < 0 for rate in (input_rate, output_rate)):
+            raise _RateError("supply both finite nonnegative USD rates per million tokens")
     counts = Counter(dict.fromkeys((
         "episodes", "turns", "decisions", "timeouts", "errors", "requests", "questions",
+        "backend_errors", "invalid_outputs", "timed_decisions", "timed_requests",
         "applied", "rejected", "catalog_lookups", "catalog_hits", "request_bytes", "context_bytes",
         "unreported_decisions", "unitemized_requests", "unknown_input_calls", "unknown_output_calls",
-        "unknown_cached_calls", "confirmed_input_tokens", "confirmed_output_tokens", "confirmed_cached_tokens",
+        "unknown_cached_calls",
     ), 0))
     by_role = {role: counts.copy() for role in ("nation", "settlement")}
     for directory in directories:
         _episode(Path(directory), counts, by_role)
-    return {**_ratios(counts), "by_role": {
+    result = {**_ratios(counts), "by_role": {
         role: _ratios(row, include_episodes=False) for role, row in by_role.items()
     }}
+    # A two-rate estimate uses reported input and output as-is. The provider
+    # does not supply an invoice or specify cache billing in these records.
+    result.update(estimated_usd=None, billed_usd=None)
+    if input_rate is not None:
+        result.update(input_usd_per_million=input_rate, output_usd_per_million=output_rate)
+        if result["usage_complete"] and counts["requests"]:
+            result["estimated_usd"] = (
+                counts["confirmed_input_tokens"] / 1e6 * input_rate
+                + counts["confirmed_output_tokens"] / 1e6 * output_rate
+            )
+            if not isfinite(result["estimated_usd"]):
+                raise _RateError("estimated cost exceeds numeric range")
+    return result
 
 
 def _ratios(counts, include_episodes=True):
@@ -111,8 +144,14 @@ def _ratios(counts, include_episodes=True):
     commands = counts["applied"] + counts["rejected"]
     complete = not (counts["unreported_decisions"] or counts["unknown_input_calls"] or counts["unknown_output_calls"])
     tokens = counts["confirmed_input_tokens"] + counts["confirmed_output_tokens"]
+    for kind in ("input", "output", "cached"):
+        unknown = counts["unreported_decisions"] or counts[f"unknown_{kind}_calls"]
+        counts.setdefault(f"confirmed_{kind}_tokens", None if unknown else 0)
     return {
         **counts,
+        "decision_seconds": counts.get("decision_seconds"),
+        "transport_seconds": counts.get("transport_seconds"),
+        "usage_complete": complete,
         "commands": commands,
         "requests_per_command": counts["requests"] / commands if commands else None,
         "tokens_per_decision": tokens / counts["decisions"] if complete and counts["decisions"] else None,
@@ -120,12 +159,16 @@ def _ratios(counts, include_episodes=True):
     }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("episodes", nargs="+", type=Path)
-    args = parser.parse_args()
+    parser.add_argument("--input-rate", type=float, help="USD per million reported input tokens.")
+    parser.add_argument("--output-rate", type=float, help="USD per million reported output tokens.")
+    args = parser.parse_args(argv)
     try:
-        result = summarize(args.episodes)
+        result = summarize(args.episodes, input_rate=args.input_rate, output_rate=args.output_rate)
+    except _RateError as exc:
+        parser.error(str(exc))
     except (OSError, KeyError, ValueError, TypeError, AttributeError, StopIteration):
         parser.error("expected complete CLI episodes with verified turn journals")
     print(json.dumps(result, sort_keys=True))

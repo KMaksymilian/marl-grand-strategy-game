@@ -1,4 +1,4 @@
-"""Probe one model decision for each role on a V3 Rust opening."""
+"""Use --provider jev for one paid request, or a positional provider for a Rust V3 opening."""
 
 import argparse
 import json
@@ -125,22 +125,95 @@ def _build_backend(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
         parser.error(str(error))
 
 
+def _connection_probe(model: str | None, timeout: float) -> int:
+    from ml_brain.backends.jev import (
+        DEFAULT_JEV_MODEL, JevBackend, JevChoiceError, JevProviderError, JevResponseError,
+    )
+
+    print("[JEV SMOKE TEST]")
+    try:
+        backend = JevBackend(model=DEFAULT_JEV_MODEL if model is None else model,
+                             max_connections=1, keep_alive=False, max_requests=1)
+    except ValueError as error:
+        print(f"Configuration error: {error}\nRequests: 0\nRESULT: FAIL")
+        return 2
+
+    requests = 0
+
+    def dispatched(_wait):
+        nonlocal requests
+        requests += 1
+
+    print("API key configured: YES")
+    print(f"Requested model: {backend.identity().model}")
+    started = monotonic()
+    status = None
+    failure = None
+    usage = {}
+    try:
+        choice, usage = backend.probe_choice(started + timeout, dispatched)
+        status = 200
+    except JevProviderError as error:
+        status = error.status
+        failure = str(error)
+    except JevChoiceError as error:
+        status = 200
+        usage = error.usage
+        failure = "Choice validation error"
+    except JevResponseError:
+        status = 200
+        failure = "Invalid JSON response"
+    except TimeoutError:
+        failure = "TypeSafe response timeout"
+    except BackendError:
+        failure = "TypeSafe transport error"
+    finally:
+        elapsed = monotonic() - started
+        backend.close()
+    print("Connection:", "OK" if status is not None else "FAILED")
+    print("HTTP status:", status if status is not None else "unknown")
+    if failure:
+        print("Error:", failure)
+    else:
+        print("Response validation: OK")
+        print("Selected option:", choice)
+    print("Requests:", requests)
+    for label in ("Input", "Output", "Cached"):
+        count = usage.get(f"{label.lower()}_tokens")
+        print(f"{label} tokens:", count if count is not None else "unknown")
+    print(f"Latency: {elapsed:.3f} s")
+    print("RESULT:", "FAIL" if failure else "PASS")
+    return int(failure is not None)
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run the provider probe and report success when both decisions include the required usage data."""
+    """Keep the one-call probe separate from the existing two-role probe."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("provider", choices=("falcon", "openai", "jev"))
-    parser.add_argument("--bridge", required=True, type=Path)
-    parser.add_argument("--deadline-s", required=True, type=float)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("provider", nargs="?", choices=("falcon", "openai", "jev"))
+    mode.add_argument("--provider", dest="connection", choices=("jev",), help="one paid call without Rust")
+    parser.add_argument("--bridge", type=Path)
+    parser.add_argument("--deadline-s", type=float)
     parser.add_argument("--command-limit", type=int, default=DEFAULT_COMMAND_LIMIT)
     parser.add_argument("--max-output-tokens", type=int, default=512)
     parser.add_argument("--model")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16")
     args = parser.parse_args(argv)
+    if args.deadline_s is None:
+        if not args.connection:
+            parser.error("a positional provider requires --deadline-s")
+        args.deadline_s = 60
     if not isfinite(args.deadline_s) or args.deadline_s <= 0:
         parser.error("--deadline-s must be positive and finite")
     if not 1 <= args.command_limit < 2**32:
         parser.error("--command-limit must be a positive unsigned 32-bit integer")
+    if args.connection:
+        if args.bridge is not None:
+            parser.error("--provider jev does not use --bridge")
+        return _connection_probe(args.model, args.deadline_s)
+    if args.bridge is None:
+        parser.error("a positional provider requires --bridge")
     backend = _build_backend(args, parser)
     try:
         report = probe(backend, args.bridge, args.deadline_s, command_limit=args.command_limit)

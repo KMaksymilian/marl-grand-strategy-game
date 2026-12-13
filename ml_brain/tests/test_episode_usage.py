@@ -59,6 +59,10 @@ class EpisodeUsageTest(unittest.TestCase):
         self.assertEqual((result["decisions"], result["requests"], result["questions"]), (2, 2, 4))
         self.assertEqual((result["applied"], result["rejected"], result["catalog_hits"]), (4, 2, 2))
         self.assertEqual((result["tokens_per_decision"], result["tokens_per_applied_action"]), (10, 5))
+        self.assertEqual(result["by_role"]["settlement"]["commands"], 6)
+        self.assertEqual(result["by_role"]["settlement"]["requests_per_command"], 1 / 3)
+        self.assertEqual(result["by_role"]["nation"]["decisions"], 0)
+        self.assertIsNone(result["by_role"]["nation"]["requests_per_command"])
         self.assertEqual(result["confirmed_cached_tokens"], 4)
         self.assertNotIn("private-sentinel", json.dumps(result))
 

@@ -139,3 +139,96 @@ def details(obs, catalog, stage, selected, fields):
                 for m in trade["known_markets"]
             ]
     return result
+
+
+def _records(rows):
+    """Keep row order and optional fields. Expand repeated nested keys only once."""
+    if isinstance(rows, list) and (len(rows) < 2 or not all(isinstance(row, dict) for row in rows)):
+        return rows
+    data = table(rows) if isinstance(rows, list) else rows
+    if not data or not isinstance(data, dict) or "columns" not in data:
+        return rows
+    columns, values = data["columns"], data["rows"]
+    if len(values) < 2:
+        return rows
+    header = []
+    result = [[] for _ in values]
+    for key, cells in zip(columns, zip(*values, strict=True), strict=True):
+        if key == "extras" and not any(cells):
+            continue
+        if key in ("position", "occupancy", "relation") and all(
+            isinstance(cell, dict) and cell and cell.keys() == cells[0].keys() for cell in cells
+        ):
+            fields = sorted(cells[0])
+            header.extend(f"{key}.{field}" for field in fields)
+            for row, cell in zip(result, cells):
+                row.extend(cell[field] for field in fields)
+        else:
+            header.append(key)
+            for row, cell in zip(result, cells):
+                row.append(cell)
+    if not header or header == ["extras"]:
+        return rows
+    return {"columns": header, "rows": result}
+
+
+def _resources(view, observation):
+    """Missing cells are absent map entries. Explicit zero and last-turn flows survive."""
+    result = dict(view)
+    if observation["inventory"].get("pending"):
+        result["pending"] = observation["inventory"]["pending"]
+    last = observation.get("last_turn") or {}
+    if last.get("trade_reserved"):
+        result["last_trade_reserved"] = last["trade_reserved"]
+    fields = [k for k in ("stock", "needs", "stock_minus_needs",
+                          "last_production_minus_consumption", "last_trade_reserved", "pending")
+              if k in result]
+    names = sorted({name for field in fields for name in result[field]})
+    if names:
+        maps = {field: result[field] for field in fields}
+        resources = {
+            "columns": ["resource", *fields],
+            "rows": [[name, *(m.get(name) for m in maps.values())] for name in names],
+        }
+        # A table of mostly absent cells can be larger than separate sparse maps.
+        if len(compact({"resources": resources}).encode()) < len(compact(maps).encode()):
+            for key in fields:
+                del result[key]
+            result["resources"] = resources
+    return result
+
+
+def compress_state(state, observation):
+    """Stage II Jev view of a single actor after overview/details filtering."""
+    result = dict(state)
+    if state["ordered_commands"]:
+        result["commands_pending"] = True
+    if "sites" in state:
+        result["sites"] = _records(state["sites"])
+    view = dict(state["opening_observation"])
+    if "stock_minus_needs" in view:
+        view = _resources(view, observation)
+    elif "stock_minus_needs" in view.get("inventory", {}):
+        view["inventory"] = _resources(view["inventory"], observation)
+    for key in ("sites", "territory", "trade_partners", "buildings", "building_types",
+                "projects", "settlements", "troops"):
+        if isinstance(view.get(key), (dict, list)):
+            view[key] = _records(view[key])
+    for section, records, mapping, id_field in (
+        ("trade", ("market_offers", "known_markets"), None, None),
+        ("military", ("armies", "recruitments"), "conscription", "settlement_id"),
+        ("diplomacy", ("incoming_proposals", "outgoing_proposals"), "relations", "nation_id"),
+    ):
+        if section not in view:
+            continue
+        part = dict(view[section])
+        for key in records:
+            if key in part:
+                part[key] = _records(part[key])
+        if mapping and len(part.get(mapping, {})) > 1:
+            part[mapping] = _records([{id_field: key, **value} for key, value in part[mapping].items()])
+        if "known_markets" in part:
+            part["historical_markets"] = part.pop("known_markets")
+        view[section] = part
+    result["opening_observation"] = view
+    return result

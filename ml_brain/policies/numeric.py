@@ -64,10 +64,12 @@ class Head:
     def valid_indices(self) -> tuple[int, ...] | range:
         if self.stage.parameter == "type":
             return tuple(ACTION_TYPES.index(kind) for kind in self.stage.options)
-        return range(len(self.stage.options))
+        return self.stage.slots or range(len(self.stage.options))
 
     @property
     def width(self) -> int:
+        if self.stage.levels:
+            return len(self.stage.levels)
         return len(ACTION_TYPES) if self.stage.parameter == "type" else len(self.stage.options)
 
     def mask(self, width: int | None = None) -> tuple[bool, ...]:

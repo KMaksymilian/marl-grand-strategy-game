@@ -5,16 +5,20 @@ from collections import Counter
 from contextlib import closing
 from hashlib import sha256
 import json
+from math import isfinite
 from pathlib import Path
 from time import perf_counter, sleep
 import tracemalloc
 
 from ml_brain import (
     AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator, NationModelAgent, SettlementModelAgent,
+    TurnRequest, serialize_step_request,
 )
 from ml_brain.backends.jev import JevBackend
-from ml_brain.contracts import DECISION_CONTRACT_VERSION
+from ml_brain.contracts import DECISION_CONTRACT_VERSION, NationDecision, SettlementDecision
 from ml_brain.episodes.metrics import _percentile
+from ml_brain.scripts.decision_benchmark import OfflinePlanner, WORKLOADS, actors, stage_two_spaces
+from ml_brain.scripts.episode_usage import estimate
 
 
 def offline_transport(delay_ms):
@@ -88,15 +92,86 @@ def run(args, workers):
     return row, (requests, state, outcomes)
 
 
+def stage_two(args, variant, target, workload):
+    """Run a full serial episode. Keep the engine limit at five in every arm."""
+    counts = {role: Counter(applied=0, rejected=0) for role in ("nation", "settlement")}
+    digest = sha256()
+    with closing(OfflinePlanner(variant, target, workload)) as backend, DualRoleEnvironment(
+        args.bridge, args.scenario, command_limit=5,
+    ) as env:
+        state = env.reset(args.seed)
+        if args.turns > state.turn_limit:
+            raise ValueError("requested horizon exceeds the scenario turn limit")
+        sizes = [len(obs["territory"]) for obs in state.settlement_observations.values()]
+        start = perf_counter()
+        for _ in range(args.turns):
+            batch = {"nation": [], "settlement": []}
+            for obs, ctx in actors(state):
+                row = counts[ctx.role]
+                # Bound tracing overhead by sampling the first actor per role.
+                trace = not row["decisions"] or args.trace
+                if trace:
+                    tracemalloc.start()
+                try:
+                    actions = backend.decision(obs, ctx, row)
+                    if trace:
+                        row["peak_bytes"] = max(row["peak_bytes"], tracemalloc.get_traced_memory()[1])
+                finally:
+                    if trace:
+                        tracemalloc.stop()
+                if actions:
+                    decision = NationDecision if ctx.role == "nation" else SettlementDecision
+                    batch[ctx.role].append(decision(ctx.entity_id, actions))
+            request = TurnRequest(state.turn, batch["nation"], batch["settlement"])
+            digest.update(serialize_step_request(request))
+            response = env.step(request)
+            for role, row in counts.items():
+                for decision in getattr(response, role + "_decisions"):
+                    for item in decision.results:
+                        row[item["outcome"]["status"]] += 1
+            state = response.state
+        elapsed = perf_counter() - start
+        settings = backend.identity().settings
+    for row in counts.values():
+        if row["commands"] != row["applied"] + row["rejected"]:
+            raise RuntimeError("submitted actions and outcomes disagree")
+        row["requests_per_command"] = row["requests"] / row["commands"] if row["commands"] else None
+        row["automatic_fraction"] = row["automatic"] / row["stages"] if row["stages"] else None
+        row.update(estimate(row, args.input_rate, args.output_rate))
+    return dict(variant=variant, settings=settings, seed=args.seed, scenario=str(args.scenario),
+                turns=state.turn, target=target, workload=workload, limit=5, elapsed_s=elapsed,
+                territory_sizes=sizes, steps_sha256=digest.hexdigest(), roles=counts,
+                peak_sample="all decisions" if args.trace else "first decision per role",
+                estimate_method="JSON body and scripted response bytes / 4, illustrative USD per million",
+                input_rate=args.input_rate, output_rate=args.output_rate)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bridge", type=Path)
-    parser.add_argument("--scenario", type=Path, default=Path("scenarios/ml-brains-evaluation.toml"))
+    parser.add_argument("--scenario", type=Path)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--delay-ms", type=int, default=10)
     parser.add_argument("--trace", action="store_true", help="Trace Python allocations separately from timing runs.")
+    parser.add_argument("--stage-2", action="store_true", help="Measure serial offline Stage II episodes.")
+    parser.add_argument("--variants", nargs="+", choices=stage_two_spaces(), default=["A", "I"])
+    parser.add_argument("--workload", nargs="+", choices=WORKLOADS, default=["mixed"])
+    parser.add_argument("--turns", type=int, default=100)
+    parser.add_argument("--packets", nargs="+", type=int, choices=(1, 3, 5), default=[1, 3, 5])
+    parser.add_argument("--input-rate", type=float, default=1, help="Hypothetical USD per million input tokens.")
+    parser.add_argument("--output-rate", type=float, default=5, help="Hypothetical USD per million output tokens.")
     args = parser.parse_args()
+    if args.stage_2:
+        args.scenario = args.scenario or Path("scenarios/continental-training.toml")
+        if args.turns < 1 or any(not isfinite(x) or x < 0 for x in (args.input_rate, args.output_rate)):
+            parser.error("require positive turns and finite nonnegative rates")
+        for workload in args.workload:
+            for target in args.packets:
+                for variant in args.variants:
+                    print(json.dumps(stage_two(args, variant, target, workload)), flush=True)
+        return
+    args.scenario = args.scenario or Path("scenarios/ml-brains-evaluation.toml")
     if args.delay_ms < 0 or not 2 <= args.workers <= 64:
         parser.error("require nonnegative delay and 2 to 64 workers")
     serial, expected = run(args, 1)

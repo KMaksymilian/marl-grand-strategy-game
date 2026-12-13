@@ -149,7 +149,8 @@ max_requests = 6
 | --- | --- |
 | `model` | Domyślnie `jev-1.14.0`. Zapisz też identyfikator zwrócony przez dostawcę, zwłaszcza gdy używasz aliasu. |
 | `strategy` | `sequential` wybiera kolejno, `batch` grupuje wybrane pytania warunkowe, a domyślne `adaptive` może dodatkowo przedstawić małą grupę par parametrów jako pojedynczy wybór. Jednoznaczne etapy rozstrzyga klient. |
-| `bins` | Pominięcie zachowuje pełne domeny. Liczba całkowita od 2 do 65536 ogranicza rozdzielczość wybranych parametrów liczbowych, m.in. podatku, ceny i liczby pracowników. Część legalnych wartości staje się niedostępna dla modelu. |
+| `bins` | Starsza siatka od 2 do 65536 punktów, wyklucza się z `space`. Pominięcie obu ustawień zachowuje pełne domeny V3. |
+| `space` | Opcjonalna tabela konfiguracji przestrzeni decyzji Stage II. Wersja i rozwinięte ustawienia trafiają do metadanych backendu. |
 | `compact` | Domyślnie `true`. Klient buduje skrót przy wyborze typu akcji i dobiera szczegóły do pytania. |
 | `keep_alive`, `max_connections` | Domyślnie klient ponownie używa połączeń i obsługuje do 4 żądań równocześnie na instancję backendu. Dozwolony limit wynosi 1–64. |
 | `max_requests` | Opcjonalna dodatnia liczba całkowita. Jeśli następny etap wymagałby przekroczenia limitu, aktor kończy z `backend_error` i traci cały pakiet. Bez pola nie ma dodatkowego limitu liczby żądań. |
@@ -165,6 +166,39 @@ tury, każdy w granicach własnej widoczności. Współdzielony backend musi
 jawnie obsługiwać współbieżność, jak Jev. Przy pracy równoległej oczekiwanie
 w kolejce zużywa czas aktora. Orkiestrator przywraca kolejność ról i ID
 przed wysłaniem jednego kroku do silnika.
+
+### Stage II w konfiguracji eksperymentu
+
+W kopii konfiguracji Jeva ustaw poniższe tabele. Zachowaj pozostałe
+ustawienia backendu w tabeli nadrzędnej `[backends.jev]`. Jeśli klucz
+backendu jest inny, wstaw jego nazwę zamiast `jev`.
+
+```toml
+[decision_contract]
+version = 3
+command_limit = 5
+
+[backends.jev.space]
+version = "discrete-v1"
+quantities = true
+prices = true
+single_offer = true
+trade_pairs = true
+storage = true
+compress = true
+top_k = 8
+```
+
+W tabeli `space` wymagane jest tylko pole `version`. Pozostałe wartości
+powyżej są domyślne. Kolejne przełączniki włączają poziomy ilości i podatku,
+skalę cen, jedną pozycję handlową, planowanie par w handlu, profile magazynu
+i dodatkową kompresję stanu. `strategy = "sequential"` wyłącza grupowanie.
+`compact` steruje wcześniejszym doborem treści do pytania.
+Ustaw `top_k = "all"`, aby wyłączyć ranking pól, lub podaj dodatnią liczbę
+całkowitą. Do odtworzenia kontroli z PR #83 usuń tabelę `space` i pole
+`bins`. Sprawdź budżet żądań osobno, bo sześć wywołań z przykładu
+demonstracyjnego może nie wystarczyć do ukończenia pakietu.
+[Definicje i ograniczenia Stage II](../../research/agent-infrastructure/stage-2-design.md)
 
 ### Weryfikacja offline
 
@@ -186,6 +220,25 @@ Pomiń `--capture` wraz z argumentem, aby ponownie użyć zapisanych stanów.
 Ostatni benchmark porównuje pełne rozgrywki z symulowanym czasem odpowiedzi.
 Opcja `--trace` służy do osobnego pomiaru alokacji Pythona. Zobacz
 [wyniki i ograniczenia pomiarów](../../research/agent-infrastructure/results.md).
+
+Do porównania Stage II użyj osobnego katalogu migawek z limitem pięciu komend.
+Pierwsze polecenie porównuje warianty A–I na tych samych stanach.
+Drugie uruchamia krótką próbę z Rustem, a trzecie porównuje pełne epizody.
+Wszystkie korzystają z lokalnych odpowiedzi skryptowych.
+
+```powershell
+python -m ml_brain.scripts.decision_benchmark target/ml-brains/states-stage-2 --stage-2 --capture $env:SIMULATION_BRIDGE --packets 1 3 5
+python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 5 --turns 1 --workload trade
+python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 1 3 5 --turns 100 --workload mixed
+```
+
+Opcja `--packets` podaje docelowe długości pakietów polityki skryptowej.
+W każdym wariancie limit silnika wynosi pięć. Do wyboru są też obciążenia
+`construction`, `workers`, `storage`, `tax` i `subsidies`.
+`actor_benchmark --stage-2` używa domyślnie mapy `continental-training`
+i seeda 2026. Parametry `--input-rate` i `--output-rate` określają hipotetyczne
+stawki w USD za milion tokenów. Raport `episode_usage` dla zakończonych
+epizodów CLI zawiera dodatkowy podział na role w `by_role`.
 
 ## Artefakty i kody wyjścia
 

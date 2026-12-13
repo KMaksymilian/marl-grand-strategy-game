@@ -3,14 +3,16 @@
 import os
 import re
 from concurrent.futures import Future
-from dataclasses import replace
+from dataclasses import asdict, replace
 from threading import BoundedSemaphore, Thread
 from time import monotonic
 
 from ..contracts import DECISION_CONTRACT_VERSION
 from ..environment import _load_json
 from ..policies.agents import BackendError
-from ..policies.candidates import CandidatePacket, InvalidChoiceError
+from ..policies.candidates import InvalidChoiceError
+from ..policies.discretization import policy_packet
+from ..policies.space import PolicySpace
 from ..policies.observations import CatalogCache, compact as encode
 from .base import BackendIdentity, CallMetrics, ModelReply
 from .jev_plan import resolve_packet
@@ -37,7 +39,7 @@ class JevBackend:
 
     def __init__(self, model=DEFAULT_JEV_MODEL, *, transport=None, max_connections=4,
                  strategy="adaptive", bins=None, compact=True, keep_alive=True, max_requests=None,
-                 cache_catalog=True):
+                 cache_catalog=True, space=None, on_stage=None):
         key = os.environ.get("TYPESAFE_API_KEY", "").strip()
         if (not key and transport is None) or any(not 33 <= ord(c) <= 126 for c in key):
             raise ValueError("a valid TYPESAFE_API_KEY environment variable is required")
@@ -56,6 +58,12 @@ class JevBackend:
         self._settings = dict(strategy=strategy, bins=bins, compact=compact, keep_alive=keep_alive,
                               max_connections=max_connections, max_requests=max_requests,
                               cache_catalog=cache_catalog)
+        if space is not None:
+            if not isinstance(space, PolicySpace) or bins is not None:
+                raise ValueError("use PolicySpace without bins")
+            self._settings["space"] = asdict(space)
+        self._space = space
+        self._on_stage = on_stage
         self._model = model
         self._key = key
         self._pool = JevTransport(max_connections, keep_alive=keep_alive) if transport is None else None
@@ -173,7 +181,7 @@ class JevBackend:
             _remaining(context.deadline)
             if context.decision_contract_version != DECISION_CONTRACT_VERSION:
                 raise InvalidChoiceError("TypeSafe Jev requires decision contract V3")
-            packet = CandidatePacket(observation, context)
+            packet = policy_packet(observation, context, self._space)
             catalog, dynamic = None, observation
             if self._settings["compact"]:
                 cache = self._catalogs if self._settings["cache_catalog"] else CatalogCache()
@@ -181,7 +189,8 @@ class JevBackend:
                 if "building_types" not in observation:
                     hit = None
             choice = resolve_packet(packet, observation, context, catalog, dynamic,
-                                    self._settings["strategy"], self._settings["bins"], ask, requests_left)
+                                    self._settings["strategy"], self._settings["bins"], ask, requests_left,
+                                    self._space, self._on_stage)
             _remaining(context.deadline)
             status = "ok"
             return choice

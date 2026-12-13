@@ -149,6 +149,31 @@ class JevDemoTest(unittest.TestCase):
                 attempted.assert_not_called()
             self.assertEqual(replay["confirmed_turns"], 4)
 
+    def test_discrete_manifest_and_canonical_storage_replay(self):
+        def storage(body, key, deadline):
+            options = _criteria(body)
+            if "stop" in options:
+                return _answer("set_storage_order")
+            return _answer(next(k for k, v in options.items() if "food_first" in v))
+
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "config.toml"
+            artifact = Path(directory) / "episode"
+            config.write_text(CONFIG.read_text(encoding="utf-8") +
+                              '\n[backends.jev.space]\nversion = "discrete-v1"\n', encoding="utf-8")
+            with patch.dict(os.environ, {"TYPESAFE_API_KEY": TEST_KEY}):
+                with patch("ml_brain.backends.jev.JevTransport.__call__", side_effect=storage) as sent:
+                    self._invoke("run", config, "--output", artifact, "--revision", "test")
+            self.assertEqual(sent.call_count, 8)
+            manifest = json.loads((artifact / "manifest.json").read_text(encoding="utf-8"))
+            space = manifest["backends"]["jev"]["settings"]["space"]
+            self.assertEqual((space["version"], space["top_k"]), ("discrete-v1", 8))
+            journal = (artifact / "turns.jsonl").read_text(encoding="utf-8")
+            self.assertIn("set_storage_order", journal)
+            self.assertNotIn("food_first", journal)
+            with patch("ml_brain.backends.jev.JevTransport.__call__", side_effect=AssertionError):
+                self.assertEqual(self._invoke("replay", artifact, "--mode", "full")["confirmed_turns"], 4)
+
     def test_decision_timeout_records_dispatched_api_call(self):
         release = Event()
 

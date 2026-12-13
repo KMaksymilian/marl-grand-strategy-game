@@ -34,7 +34,7 @@ _MODEL_AGENTS = {"nation": NationModelAgent, "settlement": SettlementModelAgent}
 _BACKEND_OPTIONS = {
     "falcon": {"device", "dtype", "max_new_tokens", "local_files_only"},
     "openai": {"model", "max_output_tokens"},
-    "jev": {"model", "strategy", "bins", "max_connections", "max_requests", "compact", "keep_alive"},
+    "jev": {"space", "model", "strategy", "bins", "max_connections", "max_requests", "compact", "keep_alive"},
 }
 
 
@@ -87,6 +87,16 @@ def _build_backend(config):
     if config["kind"] == "jev":
         from .backends.jev import JevBackend
 
+        if "space" in options:
+            from .policies.space import PolicySpace
+
+            config = _options(options["space"], set(PolicySpace.__dataclass_fields__), "space")
+            if config.get("version") != "discrete-v1":
+                raise ValueError("specify space.version = 'discrete-v1'")
+            # TOML has no null literal.
+            if config.get("top_k") == "all":
+                config = dict(config, top_k=None)
+            options["space"] = PolicySpace(**config)
         return JevBackend(**options)
     from .backends.openai import OpenAIBackend
 

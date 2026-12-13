@@ -1,5 +1,8 @@
 # Od badań do implementacji
 
+Kolejny etap opisuje [wersjonowaną przestrzeń decyzji Stage II](stage-2-design.md).
+Poniższy opis zachowuje punkt odniesienia z PR #83.
+
 Autorów, lata, tytuły i identyfikatory podano w [przeglądzie](literature-review.md) i [bibliografii](references.bib). Poniższe decyzje dotyczą gałęzi `feature/adaptive-decision-infrastructure`. Punktem odniesienia był lokalny `develop` (49a08a2). `feature/jev-demo` (9eb89fb) miała jeden własny commit i brakowało jej dziewięciu z develop. Przenieśliśmy obsługę Choice, scenariusz, integrację CLI i testy selektywnie. Zachowaliśmy m.in. uwzględnianie plików startowych w skrótach i odtwarzanie dzienników z wielocyfrowymi ID.
 
 ## Granice systemu

@@ -40,7 +40,15 @@ def _decision(counts, choice):
         counts[f"confirmed_{field}"] += sum(known)
 
 
-def _episode(directory, counts):
+def estimate(counts, input_per_million, output_per_million):
+    """Illustrative sensitivity model. Size proxies do not represent provider usage."""
+    incoming = counts["request_bytes"] / 4
+    outgoing = counts["response_bytes"] / 4
+    return dict(estimated_input_tokens=incoming, estimated_output_tokens=outgoing,
+                estimated_usd=(incoming * input_per_million + outgoing * output_per_million) / 1e6)
+
+
+def _episode(directory, counts, by_role):
     manifest = _load_json((directory / "manifest.json").read_bytes())
     path = directory / "turns.jsonl"
     if manifest["status"] != "complete" or _file_sha256(path) != manifest["checksums"][path.name]:
@@ -61,6 +69,7 @@ def _episode(directory, counts):
         for choice in intent["choices"]:
             if (choice["role"], choice["entity_id"]) in actors:
                 _decision(counts, choice)
+                _decision(by_role[choice["role"]], choice)
         event = next(records)
         if event["kind"] != "result" or event["turn"] != turn + 1:
             raise ValueError("missing result")
@@ -72,6 +81,7 @@ def _episode(directory, counts):
                         if status not in ("applied", "rejected"):
                             raise ValueError("invalid action result")
                         counts[status] += 1
+                        by_role[role][status] += 1
         counts["turns"] += 1
     if next(records, None) is not None:
         raise ValueError("unexpected trailing record")
@@ -86,12 +96,25 @@ def summarize(directories):
         "unreported_decisions", "unitemized_requests", "unknown_input_calls", "unknown_output_calls",
         "unknown_cached_calls", "confirmed_input_tokens", "confirmed_output_tokens", "confirmed_cached_tokens",
     ), 0))
+    by_role = {role: counts.copy() for role in ("nation", "settlement")}
     for directory in directories:
-        _episode(Path(directory), counts)
+        _episode(Path(directory), counts, by_role)
+    return {**_ratios(counts), "by_role": {
+        role: _ratios(row, include_episodes=False) for role, row in by_role.items()
+    }}
+
+
+def _ratios(counts, include_episodes=True):
+    if not include_episodes:
+        counts.pop("episodes")
+        counts.pop("turns")
+    commands = counts["applied"] + counts["rejected"]
     complete = not (counts["unreported_decisions"] or counts["unknown_input_calls"] or counts["unknown_output_calls"])
     tokens = counts["confirmed_input_tokens"] + counts["confirmed_output_tokens"]
     return {
         **counts,
+        "commands": commands,
+        "requests_per_command": counts["requests"] / commands if commands else None,
         "tokens_per_decision": tokens / counts["decisions"] if complete and counts["decisions"] else None,
         "tokens_per_applied_action": tokens / counts["applied"] if complete and counts["applied"] else None,
     }

@@ -1,7 +1,7 @@
 """Resolve actor-local, ordered candidate selections to canonical game actions."""
 
 from collections.abc import Sequence
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from struct import pack, unpack
 from typing import cast
@@ -22,6 +22,9 @@ class CandidateStage:
 
     parameter: str
     options: Sequence[CandidateValue]
+    # Stable policy slots, including holes for illegal or duplicate levels.
+    slots: tuple[int, ...] = ()
+    levels: tuple[CandidateValue, ...] = ()
 
 
 _BUILTIN_PARAMETERS = {
@@ -325,6 +328,28 @@ class CandidatePacket:
             if targets:
                 options[building] = targets
         return options
+
+    @property
+    def pending(self):
+        return self._pending.copy()
+
+    @property
+    def items(self):
+        return tuple(item.copy() for item in self._items)
+
+    def _trade_prefix(self):
+        """One non-final trade field. The cursor writes only its pending parameters."""
+        if (self._pending.get("type") not in ("order_caravan", "publish_market_offers")
+                or self.stage.parameter not in ("receiver_id", "resource", "units")):
+            raise InvalidChoiceError("expected an unfinished trade prefix")
+        branch = copy(self)
+        branch._pending = self.pending
+        return branch
+
+    def remaining_trade_units(self, kind):
+        if self._trade_limits:
+            return self._remaining_trade_units(kind)
+        return None
 
     def _remaining_trade_units(self, kind: str) -> int:
         if kind == "publish_market_offers":

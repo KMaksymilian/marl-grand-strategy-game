@@ -11,6 +11,7 @@ from typing import Generic, SupportsFloat, SupportsIndex, TypeVar, cast
 from ..contracts import Action, DecisionContext, NationChoice, NationObservation, SettlementObservation
 from .candidates import CandidatePacket, CandidateStage
 from .codec import DecisionCodec, InvalidChoiceError
+from .numeric import EncodedObservation, Encoder, Head, Selection, discretize
 
 _Observation = TypeVar("_Observation", bound=NationObservation | SettlementObservation)
 _Selection = SupportsIndex | Iterable[SupportsFloat]
@@ -109,10 +110,12 @@ class NumericActionSpace:
     @classmethod
     def choose_packet(
         cls, observation: _Observation, context: DecisionContext, select: _CandidateSelector[_Observation],
+        *, bins: int | None = None,
     ) -> NationChoice:
         """Build a versioned packet from indices or scores over the current parameter domains."""
         packet = CandidatePacket(observation, context)
         while (stage := packet.stage) is not None:
+            stage = discretize(stage, bins)
             selection = select(observation, context, stage)
             packet.choose(stage.options[cls._selected_index(selection, len(stage.options))])
         return packet.choice()
@@ -169,17 +172,75 @@ class RLAgent(Generic[_Observation]):
         select: _LegacySelector[_Observation] | _CandidateSelector[_Observation],
         *,
         candidates: Callable[[_Observation, DecisionContext], Iterable[NationChoice]] | None = None,
+        bins: int | None = None,
     ) -> None:
         """Store the numeric selector and any custom candidate generator for later turns."""
         self.select = select
         self._candidates = candidates
+        self._bins = bins
 
     def decide(self, observation: _Observation, context: DecisionContext) -> NationChoice:
         """Build the actor's current action space and decode the selector's result into a concrete choice."""
         if context.candidates is not None:
             return NumericActionSpace.choose_packet(
                 observation, context, cast(_CandidateSelector[_Observation], self.select),
+                bins=self._bins,
             )
         space = NumericActionSpace(observation, context, candidates=self._candidates)
         select = cast(_LegacySelector[_Observation], self.select)
         return space.decode(select(observation, context, space.choices))
+
+
+class MaskedAgent:
+    """One encoded observation per actor turn, with packet-local autoregressive history.
+
+    The selector returns a valid head index. Callers apply the mask before sampling
+    and reuse the recorded mask when computing training-time log probabilities.
+    """
+
+    def __init__(
+        self,
+        select: Callable[[EncodedObservation, Head, tuple[Selection, ...]], SupportsIndex],
+        *,
+        bins: int | None = None,
+        encoder: Encoder | None = None,
+    ) -> None:
+        self.select = select
+        self.bins = bins
+        self.encoder = encoder or Encoder()
+
+    def decide(self, observation: _Observation, context: DecisionContext) -> NationChoice:
+        return self.decide_with_trace(observation, context)[0]
+
+    def decide_with_trace(
+        self, observation: _Observation, context: DecisionContext,
+    ) -> tuple[NationChoice, tuple[Selection, ...]]:
+        encoded = self.encoder.encode(observation)
+        history: list[Selection] = []
+
+        def choose(_, __, stage: CandidateStage) -> int:
+            head = Head(stage)
+            selected = self.select(encoded, head, tuple(history))
+            position = NumericActionSpace._selected_index(selected, head.width)
+            local = head.local_index(position)
+            history.append(Selection(head, position))
+            return local
+
+        choice = NumericActionSpace.choose_packet(observation, context, choose, bins=self.bins)
+        return choice, tuple(history)
+
+
+def replay_trace(
+    observation: _Observation, context: DecisionContext, trace: tuple[Selection, ...],
+    *, bins: int | None = None,
+) -> NationChoice:
+    """Recheck the recorded domains against the original opening and decode one packet."""
+    packet = CandidatePacket(observation, context)
+    for selection in trace:
+        stage = packet.stage
+        if stage is None or discretize(stage, bins) != selection.head.stage:
+            raise InvalidChoiceError("trace does not match the current candidate domain")
+        packet.choose(selection.head.stage.options[selection.head.local_index(selection.index)])
+    if packet.stage is not None:
+        raise InvalidChoiceError("incomplete trace")
+    return packet.choice()

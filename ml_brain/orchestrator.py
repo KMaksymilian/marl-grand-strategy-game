@@ -1,18 +1,18 @@
 """Collect both roles' opening choices and commit one Rust batch per turn."""
 
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from math import isfinite
-from threading import Thread
-from time import monotonic
+from threading import Lock, Thread
+from time import monotonic, perf_counter
 from typing import Literal, Protocol
 
 from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
 from .policies.assignment import AgentBinding, AssignmentPolicy
-from .policies.rl import RLAgent
-from .backends.base import ModelReply
+from .policies.rl import MaskedAgent, RLAgent
+from .backends.base import CallMetrics, ModelReply
 from .policies.codec import DecisionCodec, InvalidChoiceError
 from .contracts import (
     DEFAULT_COMMAND_LIMIT, Action, DecisionContext, JsonObject, NationDecision, NationObservation, Role,
@@ -21,6 +21,19 @@ from .contracts import (
 from .environment import StepOutcomeUnknown, StepRejected, serialize_step_request
 
 ChoiceStatus = Literal["unassigned", "abstain", "submitted", "timeout", "backend_error", "invalid_output"]
+_WorkerKey = int | tuple[int, Role, int]
+
+
+def _worker_key(agent: NationAgent | SettlementAgent, role: Role, entity_id: int) -> _WorkerKey:
+    """Only explicitly concurrent backends may share a worker across actors."""
+    if isinstance(agent, (NationModelAgent, SettlementModelAgent)):
+        if getattr(agent.backend, "concurrent_decisions", False) is True:
+            return id(agent.backend), role, entity_id
+        return id(agent.backend)
+    if isinstance(agent, (RLAgent, MaskedAgent)):
+        # Two registrations may hold distinct bound methods on one policy.
+        return id(getattr(agent.select, "__self__", agent.select))
+    return id(agent)
 
 
 class EpisodeEnvironment(Protocol):
@@ -46,6 +59,11 @@ class ActorChoice:
     elapsed_s: float | None = field(default=None, compare=False)
     input_tokens: int | None = field(default=None, compare=False)
     output_tokens: int | None = field(default=None, compare=False)
+    api_calls: int | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
+    calls: tuple[CallMetrics, ...] = field(default=(), compare=False)
+    catalog_hit: bool | None = field(default=None, compare=False)
+    queue_s: float = field(default=0.0, compare=False)
 
 
 @dataclass(frozen=True)
@@ -137,6 +155,7 @@ class EpisodeOrchestrator:
         settlement_agents: Mapping[str, SettlementAgent],
         policy_seed: int = 0,
         actor_timeout_s: float = 30,
+        actor_workers: int = 1,
         turn_decision_timeout_s: float = 60,
         journal: EpisodeJournal | None = None,
         evaluator: TurnEvaluator | None = None,
@@ -157,12 +176,16 @@ class EpisodeOrchestrator:
         if type(policy_seed) is not int:
             raise ValueError("policy seed must be an integer")
         self._policy_seed = policy_seed
+        if type(actor_workers) is not int or not 1 <= actor_workers <= 64:
+            raise ValueError("actor_workers must be an integer from 1 to 64")
+        self._actor_workers = actor_workers
         self._actor_timeout_s = actor_timeout_s
         self._turn_decision_timeout_s = turn_decision_timeout_s
         self._journal = journal
         self._evaluator = evaluator
         self._codec = DecisionCodec()
-        self._pending: dict[int, Future[tuple[float, object | BaseException, bool]]] = {}
+        self._pending: set[_WorkerKey] = set()
+        self._pending_lock = Lock()
 
     def run_episode(self, seed: int | None = None) -> EpisodeSummary:
         """Reset the environment and run turns until the episode ends or a step fails."""
@@ -187,24 +210,17 @@ class EpisodeOrchestrator:
         """Collect both roles' decisions from one opening state and submit them as a single batch."""
         if opening.episode_ended:
             raise ValueError("cannot collect choices after the episode has ended")
-        started = monotonic()
-        deadline = started + self._turn_decision_timeout_s
+        started = perf_counter()
+        deadline = monotonic() + self._turn_decision_timeout_s
         bindings = self._assignments.resolve(opening, self._policy_seed)
         by_actor = {(binding.role, binding.entity_id): binding for binding in bindings}
-        nations = tuple(
-            self._collect("nation", entity_id, by_actor.get(("nation", entity_id)), opening, deadline)
-            for entity_id in sorted(opening.nation_observations)
-        )
-        settlements = tuple(
-            self._collect("settlement", entity_id, by_actor.get(("settlement", entity_id)), opening, deadline)
-            for entity_id in sorted(opening.settlement_observations)
-        )
+        choices = self._collect_opening(opening, by_actor, deadline)
         request = TurnRequest(
             opening.turn,
-            tuple(NationDecision(choice.entity_id, choice.actions) for choice in nations if choice.actions),
-            tuple(SettlementDecision(choice.entity_id, choice.actions) for choice in settlements if choice.actions),
+            tuple(NationDecision(c.entity_id, c.actions) for c in choices if c.role == "nation" and c.actions),
+            tuple(SettlementDecision(c.entity_id, c.actions) for c in choices if c.role == "settlement" and c.actions),
         )
-        intent = TurnIntent(opening, bindings, nations + settlements, request, serialize_step_request(request))
+        intent = TurnIntent(opening, bindings, choices, request, serialize_step_request(request))
         if self._journal is not None:
             self._journal.append_intent(deepcopy(intent))
 
@@ -216,11 +232,43 @@ class EpisodeOrchestrator:
             self._environment.close()
             failure = StepFailure("step_unknown", opening.turn, str(error))
         else:
-            return self._confirm(replace(intent, elapsed_s=monotonic() - started), result, by_actor)
+            return self._confirm(replace(intent, elapsed_s=perf_counter() - started), result, by_actor)
 
         if self._journal is not None:
             self._journal.append_failure(failure)
-        return TurnRecord(replace(intent, elapsed_s=monotonic() - started), failure=failure)
+        return TurnRecord(replace(intent, elapsed_s=perf_counter() - started), failure=failure)
+
+    def _collect_opening(
+        self, opening: TurnState, bindings: Mapping[tuple[Role, int], AgentBinding], deadline: float,
+    ) -> tuple[ActorChoice, ...]:
+        """Resolve seeds before scheduling and restore roster order before submission."""
+        roster: list[tuple[Role, int]] = [
+            *(("nation", entity) for entity in sorted(opening.nation_observations)),
+            *(("settlement", entity) for entity in sorted(opening.settlement_observations)),
+        ]
+        if self._actor_workers == 1:
+            return tuple(self._collect(*actor, bindings.get(actor), opening, deadline) for actor in roster)
+
+        # A single task owns all calls on a stateful worker, including across roles.
+        # Other workers can run without waiting for that worker's earlier actors.
+        queued_at = monotonic()
+        groups: dict[_WorkerKey, list[AgentBinding]] = {}
+        for binding in bindings.values():
+            registry = self._nation_agents if binding.role == "nation" else self._settlement_agents
+            key = _worker_key(registry[binding.agent_key], binding.role, binding.entity_id)
+            groups.setdefault(key, []).append(binding)
+
+        def collect_group(group: list[AgentBinding]) -> list[ActorChoice]:
+            return [
+                self._collect(b.role, b.entity_id, b, opening, deadline, queued_at) for b in group
+            ]
+
+        with ThreadPoolExecutor(max_workers=self._actor_workers) as pool:
+            results = {
+                (choice.role, choice.entity_id): choice
+                for group in pool.map(collect_group, groups.values()) for choice in group
+            }
+        return tuple(results[actor] if actor in results else ActorChoice(*actor, "unassigned") for actor in roster)
 
     def _collect(
         self,
@@ -229,14 +277,17 @@ class EpisodeOrchestrator:
         binding: AgentBinding | None,
         opening: TurnState,
         turn_deadline: float,
+        queued_at: float | None = None,
     ) -> ActorChoice:
         """Resolve one actor's assignment and collect its decision within both actor and turn deadlines."""
         if binding is None:
             return ActorChoice(role, entity_id, "unassigned")
-        started = monotonic()
+        now = monotonic()
+        started = now if queued_at is None else queued_at
+        queue_s = now - started
         deadline = min(turn_deadline, started + self._actor_timeout_s)
-        if started >= deadline:
-            return ActorChoice(role, entity_id, "timeout")
+        if now >= deadline:
+            return ActorChoice(role, entity_id, "timeout", elapsed_s=queue_s, queue_s=queue_s)
 
         if role == "nation":
             agent = self._nation_agents[binding.agent_key]
@@ -257,20 +308,14 @@ class EpisodeOrchestrator:
             candidates=deepcopy(candidates),
             decision_contract_version=contract.version if contract is not None else 1,
         )
-        return self._invoke_agent(agent, observation, context, started)
+        return self._invoke_agent(agent, observation, context, started, queue_s)
 
     def _invoke_agent(
         self, agent: NationAgent | SettlementAgent, observation: NationObservation | SettlementObservation,
-        context: DecisionContext, started: float,
+        context: DecisionContext, started: float, queue_s: float,
     ) -> ActorChoice:
         """Run the agent within its deadline and record elapsed seconds and provider token counts."""
         role, entity_id = context.role, context.entity_id
-        if isinstance(agent, (NationModelAgent, SettlementModelAgent)):
-            worker = agent.backend
-        elif isinstance(agent, RLAgent):
-            worker = agent.select
-        else:
-            worker = agent
         reply: ModelReply | None = None
 
         def capture(value: ModelReply) -> None:
@@ -285,18 +330,21 @@ class EpisodeOrchestrator:
             return agent.decide(observation, context)
 
         try:
-            choice = self._call_until(id(worker), decide, context.deadline)
+            choice = self._call_until(_worker_key(agent, role, entity_id), decide, context.deadline)
             status, actions = self._normalize_choice(choice, context)
         except TimeoutError:
-            return ActorChoice(role, entity_id, "timeout", elapsed_s=monotonic() - started)
+            status, actions = "timeout", ()
         except InvalidChoiceError:
             status, actions = "invalid_output", ()
         except Exception:
             status, actions = "backend_error", ()
+        # A late callback may update reply while the caller records the timeout.
+        usage = reply or ModelReply("")
         return ActorChoice(
             role, entity_id, status, actions, monotonic() - started,
-            input_tokens=reply.input_tokens if reply is not None else None,
-            output_tokens=reply.output_tokens if reply is not None else None,
+            input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+            api_calls=usage.api_calls, model=usage.model, calls=usage.calls,
+            catalog_hit=usage.catalog_hit, queue_s=queue_s,
         )
 
     def _normalize_choice(
@@ -310,42 +358,44 @@ class EpisodeOrchestrator:
             return "submitted", tuple(normalized["actions"])
         return "abstain", ()
 
-    def _call_until(self, worker_id: int, decide: Callable[[], object], deadline: float) -> object:
+    def _call_until(self, worker_id: _WorkerKey, decide: Callable[[], object], deadline: float) -> object:
         """Run one decision per worker at a time and accept its result only before the deadline."""
-        previous = self._pending.get(worker_id)
-        if monotonic() >= deadline or (previous is not None and not previous.done()):
-            raise TimeoutError("decision worker unavailable before deadline")
-
         future: Future[tuple[float, object | BaseException, bool]] = Future()
-        self._pending[worker_id] = future
+        with self._pending_lock:
+            saturated = self._actor_workers > 1 and len(self._pending) >= self._actor_workers
+            if monotonic() >= deadline or worker_id in self._pending or saturated:
+                raise TimeoutError("decision worker unavailable before deadline")
+            self._pending.add(worker_id)
 
         def run() -> None:
             """Publish the decision or exception with its completion time for the waiting caller."""
             try:
+                if monotonic() >= deadline:
+                    raise TimeoutError("decision deadline elapsed")
                 choice = decide()
             except BaseException as error:
-                future.set_result((monotonic(), error, False))
+                outcome = (monotonic(), error, False)
             else:
-                future.set_result((monotonic(), choice, True))
+                outcome = (monotonic(), choice, True)
+            with self._pending_lock:
+                self._pending.remove(worker_id)
+            future.set_result(outcome)
 
         # A provider may miss its deadline. A daemon can finish late without blocking
         # the episode or starting another call on the same agent or shared backend.
         try:
             Thread(target=run, daemon=True).start()
         except BaseException:
-            self._pending.pop(worker_id)
+            with self._pending_lock:
+                self._pending.remove(worker_id)
             raise
-        try:
-            completed_at, choice, succeeded = future.result(timeout=max(0, deadline - monotonic()))
-            if completed_at >= deadline:
-                raise TimeoutError("decision arrived after its deadline")
-            if not succeeded:
-                assert isinstance(choice, BaseException)
-                raise choice
-            return choice
-        finally:
-            if future.done():
-                self._pending.pop(worker_id)
+        completed_at, choice, succeeded = future.result(timeout=max(0, deadline - monotonic()))
+        if completed_at >= deadline:
+            raise TimeoutError("decision arrived after its deadline")
+        if not succeeded:
+            assert isinstance(choice, BaseException)
+            raise choice
+        return choice
 
     def _confirm(
         self,

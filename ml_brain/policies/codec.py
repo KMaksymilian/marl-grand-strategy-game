@@ -14,8 +14,9 @@ from ..contracts import (
 from .candidates import (
     COMPOUND_FIELDS, COMPLETE_COMPOUND_FIELDS, SCALAR_ITEMS, CandidatePacket, InvalidChoiceError,
 )
+from .observations import table
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 MAX_ACTIONS = DEFAULT_COMMAND_LIMIT
 MAX_REPLY_BYTES = 16 * 1024
 
@@ -266,6 +267,9 @@ class DecisionCodec:
                 "or earlier settlement commands. An earlier cancellation or demolition can free its site. "
                 "Use next_project_id for the first project queued in this packet and consecutive IDs for later projects. "
             )
+        if context.decision_contract_version == 3 and context.role == "settlement":
+            observation = {**observation, "building_types": table(observation["building_types"]),
+                           "territory": table(observation["territory"])}
         prompt = (
             f"You choose {context.role} actions for turn {context.turn} using decision contract "
             f"version {context.decision_contract_version}. Return exactly one JSON object. "

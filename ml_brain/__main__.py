@@ -34,6 +34,7 @@ _MODEL_AGENTS = {"nation": NationModelAgent, "settlement": SettlementModelAgent}
 _BACKEND_OPTIONS = {
     "falcon": {"device", "dtype", "max_new_tokens", "local_files_only"},
     "openai": {"model", "max_output_tokens"},
+    "jev": {"model", "strategy", "bins", "max_connections", "max_requests", "compact", "keep_alive"},
 }
 
 
@@ -83,6 +84,10 @@ def _build_backend(config):
         from .backends.falcon import FalconBackend
 
         return FalconBackend(**options)
+    if config["kind"] == "jev":
+        from .backends.jev import JevBackend
+
+        return JevBackend(**options)
     from .backends.openai import OpenAIBackend
 
     return OpenAIBackend(**options)
@@ -95,7 +100,7 @@ def _validate_backends(config):
         name = f"backends.{key}"
         kind = _table(spec, name).get("kind")
         if kind not in _BACKEND_OPTIONS:
-            raise ValueError(f"{name} must select falcon or openai")
+            raise ValueError(f"{name} must select one of: {', '.join(_BACKEND_OPTIONS)}")
         _options(spec, _BACKEND_OPTIONS[kind] | {"kind"}, name)
         if kind == "openai" and "model" not in spec:
             raise ValueError(f"{name}.model is required")
@@ -109,6 +114,7 @@ class _Runtime:
     actor_timeout_s: float
     turn_decision_timeout_s: float
     bridge_timeout_s: float
+    actor_workers: int
     agents: dict
     roles: dict
     backends: dict
@@ -158,8 +164,11 @@ class _Runtime:
             if kind == "model" and spec.get("backend") not in backends:
                 raise ValueError(f"{name} must select a configured backend")
             roles[key] = role
+        workers = config.get("actor_workers", 1)
+        if type(workers) is not int or not 1 <= workers <= 64:
+            raise ValueError("actor_workers must be between 1 and 64")
         return cls(
-            **timeouts, agents=agents, roles=roles, backends=backends,
+            actor_workers=workers, **timeouts, agents=agents, roles=roles, backends=backends,
             command_limit=command_limit, decision_contract_version=decision_contract_version,
         )
 
@@ -169,6 +178,13 @@ class _Runtime:
             {key for key, role in self.roles.items() if role == "nation"},
             {key for key, role in self.roles.items() if role == "settlement"},
         )
+        if self.command_limit is not None and self.decision_contract_version == DECISION_CONTRACT_VERSION:
+            return
+        if any(
+            agent["kind"] == "model" and self.backends[agent["backend"]]["kind"] == "jev"
+            for agent in self.selected_agents(assignments).values()
+        ):
+            raise ValueError(f"Jev requires a [decision_contract] table with version = {DECISION_CONTRACT_VERSION}")
 
     def selected_agents(self, assignments):
         """Return the role-resolved specifications for all agents referenced by the assignments."""
@@ -210,6 +226,7 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
     agents = runtime.selected_agents(assignments)
     execution = {
         "variant": variant, "agents": agents,
+        **({"actor_workers": runtime.actor_workers} if runtime.actor_workers != 1 else {}),
         "actor_timeout_s": runtime.actor_timeout_s,
         "turn_decision_timeout_s": runtime.turn_decision_timeout_s,
         "bridge_timeout_s": runtime.bridge_timeout_s,
@@ -237,6 +254,7 @@ def _episode(runtime, bridge, destination, scenario, horizon, seed, policy_seed,
         summary = EpisodeOrchestrator(
             environment, assignments, nation_agents=registries["nation"],
             settlement_agents=registries["settlement"], policy_seed=policy_seed,
+            actor_workers=runtime.actor_workers,
             actor_timeout_s=runtime.actor_timeout_s,
             turn_decision_timeout_s=runtime.turn_decision_timeout_s,
             evaluator=TurnEvaluator(), journal=journal,
@@ -248,7 +266,7 @@ def _run(args, config, runtime):
     """Validate a single-run configuration and return the episode status and artifact location."""
     _options(config, {
         "version", "scenario", "scenario_seed", "policy_seed", "expected_turn_limit", "variant",
-        "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
+        "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "actor_workers", "agents", "backends", "assignment",
         "decision_contract",
     }, "run configuration")
     scenario = Path(config["scenario"])
@@ -301,7 +319,7 @@ def _compare(args, config, runtime):
     """Compare paired runs and write the report with each run linked to its journal artifact."""
     _options(config, {
         "version", "policy_seed", "baseline_id", "seeds", "scenarios", "alternative", "metrics",
-        "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "agents", "backends", "assignment",
+        "actor_timeout_s", "turn_decision_timeout_s", "bridge_timeout_s", "actor_workers", "agents", "backends", "assignment",
         "decision_contract",
     }, "compare configuration")
     experiment = PairedExperimentRunner.from_config(config, directory=args.config.resolve().parent, revision=args.revision)

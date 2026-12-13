@@ -1,0 +1,112 @@
+"""Aggregate Jev usage from complete CLI episode directories, without contacting providers."""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+
+from ..environment import _load_json
+from ..episodes.journal import _file_sha256
+from ..episodes.replay import _records
+
+
+def _decision(counts, choice):
+    counts["decisions"] += 1
+    counts["timeouts"] += choice["status"] == "timeout"
+    counts["errors"] += choice["status"] in ("backend_error", "invalid_output")
+    provider = choice.get("provider")
+    if provider is None:
+        # A queued actor can expire before the first provider callback.
+        counts["unreported_decisions"] += 1
+        return
+    counts["catalog_lookups"] += provider.get("catalog_hit") is not None
+    counts["catalog_hits"] += provider.get("catalog_hit") is True
+    calls = provider.get("calls", [])
+    requests = provider["api_calls"]
+    if type(requests) is not int or requests < len(calls):
+        raise ValueError("invalid provider request count")
+    counts["requests"] += requests
+    counts["unitemized_requests"] += requests - len(calls)
+    for call in calls:
+        for field in ("questions", "context_bytes", "request_bytes"):
+            counts[field] += call[field]
+    for kind in ("input", "output", "cached"):
+        field = f"{kind}_tokens"
+        # Older records may only supply an aggregate. Never infer full coverage.
+        known = [c[field] for c in calls if c.get(field) is not None]
+        counts[f"unknown_{kind}_calls"] += requests - len(known)
+        if not calls and requests and provider.get(field) is not None:
+            known = [provider[field]]
+        counts[f"confirmed_{field}"] += sum(known)
+
+
+def _episode(directory, counts):
+    manifest = _load_json((directory / "manifest.json").read_bytes())
+    path = directory / "turns.jsonl"
+    if manifest["status"] != "complete" or _file_sha256(path) != manifest["checksums"][path.name]:
+        raise ValueError("incomplete or modified episode")
+    agents = {
+        key for key, spec in manifest["execution"]["agents"].items()
+        if spec["kind"] == "model" and manifest["backends"][spec["backend"]]["provider"] == "typesafe"
+    }
+    records = _records(path, partial=False)
+    if next(records)["kind"] != "reset":
+        raise ValueError("missing reset")
+    for turn in range(manifest["horizon"]):
+        intent = next(records)
+        if intent["kind"] != "intent" or intent["turn"] != turn:
+            raise ValueError("missing intent")
+        # Actor IDs are role-local and assignments can change after a step.
+        actors = {(b["role"], b["entity_id"]) for b in intent["bindings"] if b["agent_key"] in agents}
+        for choice in intent["choices"]:
+            if (choice["role"], choice["entity_id"]) in actors:
+                _decision(counts, choice)
+        event = next(records)
+        if event["kind"] != "result" or event["turn"] != turn + 1:
+            raise ValueError("missing result")
+        for role in ("nation", "settlement"):
+            for row in event["result"][f"{role}_decisions"]:
+                if (role, row[f"{role}_id"]) in actors:
+                    for item in row["results"]:
+                        status = item["outcome"]["status"]
+                        if status not in ("applied", "rejected"):
+                            raise ValueError("invalid action result")
+                        counts[status] += 1
+        counts["turns"] += 1
+    if next(records, None) is not None:
+        raise ValueError("unexpected trailing record")
+    counts["episodes"] += 1
+
+
+def summarize(directories):
+    """Pool counts before dividing. Cached tokens are a separate provider statistic."""
+    counts = Counter(dict.fromkeys((
+        "episodes", "turns", "decisions", "timeouts", "errors", "requests", "questions",
+        "applied", "rejected", "catalog_lookups", "catalog_hits", "request_bytes", "context_bytes",
+        "unreported_decisions", "unitemized_requests", "unknown_input_calls", "unknown_output_calls",
+        "unknown_cached_calls", "confirmed_input_tokens", "confirmed_output_tokens", "confirmed_cached_tokens",
+    ), 0))
+    for directory in directories:
+        _episode(Path(directory), counts)
+    complete = not (counts["unreported_decisions"] or counts["unknown_input_calls"] or counts["unknown_output_calls"])
+    tokens = counts["confirmed_input_tokens"] + counts["confirmed_output_tokens"]
+    return {
+        **counts,
+        "tokens_per_decision": tokens / counts["decisions"] if complete and counts["decisions"] else None,
+        "tokens_per_applied_action": tokens / counts["applied"] if complete and counts["applied"] else None,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("episodes", nargs="+", type=Path)
+    args = parser.parse_args()
+    try:
+        result = summarize(args.episodes)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, StopIteration):
+        parser.error("expected complete CLI episodes with verified turn journals")
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

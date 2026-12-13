@@ -1,0 +1,192 @@
+"""TypeSafe System One backend for typed V3 packets."""
+
+import os
+import re
+from concurrent.futures import Future
+from dataclasses import replace
+from threading import BoundedSemaphore, Thread
+from time import monotonic
+
+from ..contracts import DECISION_CONTRACT_VERSION
+from ..environment import _load_json
+from ..policies.agents import BackendError
+from ..policies.candidates import CandidatePacket, InvalidChoiceError
+from ..policies.observations import CatalogCache, compact as encode
+from .base import BackendIdentity, CallMetrics, ModelReply
+from .jev_plan import resolve_packet
+from .jev_transport import MAX_RESPONSE_BYTES, JevTransport, _remaining
+
+DEFAULT_JEV_MODEL = "jev-1.14.0"
+_MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_.-]{0,255}")
+
+
+def _count(usage, key):
+    value = usage.get(key) if isinstance(usage, dict) else None
+    return value if type(value) is int and value >= 0 else None
+
+
+def _confirmed(calls, field):
+    values = [getattr(call, field) for call in calls if getattr(call, field) is not None]
+    return sum(values) if values or not calls else None
+
+
+class JevBackend:
+    """Independent packet state per decision, with one shared bounded connection pool."""
+
+    concurrent_decisions = True
+
+    def __init__(self, model=DEFAULT_JEV_MODEL, *, transport=None, max_connections=4,
+                 strategy="adaptive", bins=None, compact=True, keep_alive=True, max_requests=None,
+                 cache_catalog=True):
+        key = os.environ.get("TYPESAFE_API_KEY", "").strip()
+        if (not key and transport is None) or any(not 33 <= ord(c) <= 126 for c in key):
+            raise ValueError("a valid TYPESAFE_API_KEY environment variable is required")
+        if type(model) is not str or not _MODEL_ID.fullmatch(model) or (key and key in model):
+            raise ValueError("invalid TypeSafe model ID")
+        if strategy not in ("sequential", "batch", "adaptive"):
+            raise ValueError("invalid Jev strategy")
+        if type(max_connections) is not int or not 1 <= max_connections <= 64:
+            raise ValueError("max_connections must be between 1 and 64")
+        if bins is not None and (type(bins) is not int or not 2 <= bins <= 65536):
+            raise ValueError("bins must be between 2 and 65536")
+        if max_requests is not None and (type(max_requests) is not int or max_requests < 1):
+            raise ValueError("max_requests must be a positive integer")
+        if any(type(x) is not bool for x in (compact, keep_alive, cache_catalog)):
+            raise ValueError("expected boolean Jev settings")
+        self._settings = dict(strategy=strategy, bins=bins, compact=compact, keep_alive=keep_alive,
+                              max_connections=max_connections, max_requests=max_requests,
+                              cache_catalog=cache_catalog)
+        self._model = model
+        self._key = key
+        self._pool = JevTransport(max_connections, keep_alive=keep_alive) if transport is None else None
+        self._transport = self._pool if transport is None else transport
+        self._slots = BoundedSemaphore(max_connections)
+        self._catalogs = CatalogCache()
+
+    def identity(self):
+        revision = self._model if re.fullmatch(r"jev-\d+\.\d+\.\d+", self._model) else None
+        return BackendIdentity("typesafe", self._model, revision, self._settings.copy())
+
+    def close(self):
+        self._key = None
+        if self._pool is not None:
+            self._pool.close()
+
+    def _send(self, body, deadline, dispatch):
+        # A stuck DNS lookup retains its slot even after its caller times out.
+        future = Future()
+        queued = monotonic()
+        if not self._slots.acquire(timeout=_remaining(deadline)):
+            raise TimeoutError
+
+        def run(key):
+            try:
+                _remaining(deadline)
+                dispatch(monotonic() - queued)
+                future.set_result(self._transport(body, key, deadline))
+            except TimeoutError:
+                future.set_exception(TimeoutError("TypeSafe decision deadline elapsed"))
+            except Exception:
+                future.set_exception(BackendError("TypeSafe request failed"))
+            finally:
+                self._slots.release()
+
+        try:
+            key = self._key
+            if key is None:
+                raise BackendError("TypeSafe backend closed")
+            _remaining(deadline)
+            Thread(target=run, args=(key,), daemon=True).start()
+        except BaseException:
+            self._slots.release()
+            raise
+        return future.result(timeout=_remaining(deadline)), key
+
+    def decide_candidates(self, observation, context, *, on_reply=None):
+        started = monotonic()
+        calls = []
+        model = hit = None
+        status = "error"
+
+        def requests_left():
+            limit = self._settings["max_requests"]
+            return None if limit is None else limit - len(calls)
+
+        def report(current):
+            if on_reply is not None:
+                on_reply(ModelReply(
+                    "", current, monotonic() - started, _confirmed(calls, "input_tokens"),
+                    _confirmed(calls, "output_tokens"), model, len(calls), tuple(calls), hit,
+                ))
+
+        def ask(state, questions, strategy, depth, size):
+            nonlocal model
+            if requests_left() == 0:
+                raise BackendError("TypeSafe request budget exhausted")
+            start = monotonic()
+            if any(not 2 <= len(q["criteria"]) <= 255 for q in questions.values()):
+                raise InvalidChoiceError("invalid TypeSafe Choice size")
+            text = encode(state)
+            body = encode(dict(model=self._model, state=text, questions=questions)).encode()
+            if len(body) > 32 * 1024 * 1024:
+                raise BackendError("TypeSafe request too large")
+            encoded = monotonic()
+
+            def dispatch(wait):
+                calls.append(CallMetrics(strategy, depth, size, len(questions), len(text.encode()),
+                                         len(body), encoded - start, wait))
+                report("pending")
+
+            data, key = self._send(body, context.deadline, dispatch)
+            received = monotonic()
+            calls[-1] = replace(calls[-1], transport_s=received - encoded - calls[-1].queue_s)
+            try:
+                if not isinstance(data, bytes) or len(data) > MAX_RESPONSE_BYTES:
+                    raise ValueError
+                payload = _load_json(data)
+            except (TypeError, ValueError, RecursionError):
+                raise BackendError("invalid TypeSafe Choice response") from None
+            usage = payload.get("usage")
+            calls[-1] = replace(calls[-1], decode_s=monotonic() - received,
+                                input_tokens=_count(usage, "input_tokens"),
+                                output_tokens=_count(usage, "output_tokens"),
+                                cached_tokens=_count(usage, "cached_tokens"))
+            name = payload.get("model")
+            if type(name) is str and _MODEL_ID.fullmatch(name) and not (key and key in name):
+                if model is not None and name != model:
+                    model = None
+                    raise BackendError("TypeSafe model changed during the decision")
+                model = name
+            # The next stage can outlive the caller while planning or waiting for a slot.
+            report("pending")
+            answers = payload.get("answers")
+            result = {}
+            for qid, q in questions.items():
+                answer = answers.get(qid) if isinstance(answers, dict) else None
+                if (not isinstance(answer, dict) or answer.get("type") != "choice"
+                        or type(answer.get("choice")) is not str or answer["choice"] not in q["criteria"]):
+                    raise BackendError("invalid TypeSafe Choice response")
+                result[qid] = answer["choice"]
+            return result
+
+        try:
+            _remaining(context.deadline)
+            if context.decision_contract_version != DECISION_CONTRACT_VERSION:
+                raise InvalidChoiceError("TypeSafe Jev requires decision contract V3")
+            packet = CandidatePacket(observation, context)
+            catalog, dynamic = None, observation
+            if self._settings["compact"]:
+                cache = self._catalogs if self._settings["cache_catalog"] else CatalogCache()
+                catalog, dynamic, hit = cache.lookup(observation)
+                if "building_types" not in observation:
+                    hit = None
+            choice = resolve_packet(packet, observation, context, catalog, dynamic,
+                                    self._settings["strategy"], self._settings["bins"], ask, requests_left)
+            _remaining(context.deadline)
+            status = "ok"
+            return choice
+        except TimeoutError:
+            status = "timeout"
+            raise
+        finally:
+            report(status)

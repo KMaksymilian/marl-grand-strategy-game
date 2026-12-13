@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from ..backends.base import ModelBackend, ModelReply
+from ..backends.base import CandidateModelBackend, ModelBackend, ModelReply
 from .codec import DecisionCodec
 from ..contracts import DecisionContext, NationChoice, NationObservation, SettlementChoice, SettlementObservation
 
@@ -51,7 +51,7 @@ def _generate(
 
 @dataclass(frozen=True)
 class NationModelAgent:
-    backend: ModelBackend
+    backend: ModelBackend | CandidateModelBackend
     codec: DecisionCodec = field(default_factory=DecisionCodec)
 
     def decide(
@@ -59,6 +59,8 @@ class NationModelAgent:
         on_reply: Callable[[ModelReply], None] | None = None,
     ) -> NationChoice:
         """Generate a model reply and decode it against the nation's allowed actions."""
+        if isinstance(self.backend, CandidateModelBackend):
+            return self.backend.decide_candidates(observation, context, on_reply=on_reply)
         text = _generate(self.backend, self.codec, observation, context, on_reply)
         if context.candidates is not None:
             return self.codec.decode_candidates(text, observation, context)
@@ -67,7 +69,7 @@ class NationModelAgent:
 
 @dataclass(frozen=True)
 class SettlementModelAgent:
-    backend: ModelBackend
+    backend: ModelBackend | CandidateModelBackend
     codec: DecisionCodec = field(default_factory=DecisionCodec)
 
     def decide(
@@ -75,6 +77,8 @@ class SettlementModelAgent:
         on_reply: Callable[[ModelReply], None] | None = None,
     ) -> SettlementChoice:
         """Generate a model reply and decode it against the settlement's allowed actions."""
+        if isinstance(self.backend, CandidateModelBackend):
+            return self.backend.decide_candidates(observation, context, on_reply=on_reply)
         text = _generate(self.backend, self.codec, observation, context, on_reply)
         if context.candidates is not None:
             return self.codec.decode_candidates(text, observation, context)

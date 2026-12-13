@@ -37,7 +37,8 @@ def completion(choice=None, *, content=None, status="completed", model=_EFFECTIV
         "object": "response",
         "status": status,
         "model": model,
-        "usage": {"input_tokens": 40, "output_tokens": 12, "total_tokens": 52},
+        "usage": {"input_tokens": 40, "output_tokens": 12, "total_tokens": 52,
+                  "input_tokens_details": {"cached_tokens": 8}},
         "output": [
             {"type": "reasoning", "summary": []},
             {"type": "message", "role": "assistant", "status": "completed", "content": [content]},
@@ -137,6 +138,7 @@ class OpenAIBackendTest(unittest.TestCase):
                 self.assertEqual((reply.status, reply.model, reply.input_tokens, reply.output_tokens),
                                  ("ok", _EFFECTIVE_MODEL, 40, 12))
                 self.assertGreaterEqual(reply.elapsed_s, 0)
+                self.assertEqual(reply.calls[0].cached_tokens, 8)
                 connection.assert_called_once()
                 self.assertEqual(connection.call_args.args, ("api.openai.com",))
                 self.assertGreater(connection.call_args.kwargs["timeout"], 0)

@@ -181,6 +181,9 @@ pub struct LastTurnObservation {
     pub missing_needs: Vec<ResourceType>,
     pub produced: ResourceTotals,
     pub population_consumed: ResourceTotals,
+    /// Demand used in this turn's consumption, before demographic changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_required: Option<ResourceTotals>,
     pub project_consumed: ResourceTotals,
     pub production_consumed: ResourceTotals,
     /// Materials that did not fit the buffer or warehouse.

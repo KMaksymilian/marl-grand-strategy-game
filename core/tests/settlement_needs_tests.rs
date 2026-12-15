@@ -190,6 +190,10 @@ fn a_product_shortage_leaves_other_products_in_stock() {
     );
     assert!(report.inventory.is_balanced());
     let observation = simulation.observe(id).unwrap();
+    let last = observation.last_turn.unwrap();
+    let required = last.population_required.unwrap();
+    assert_eq!(required, report.consumption.required);
+    assert!(required[&material("bread")] > last.population_consumed[&material("bread")]);
     assert_eq!(observation.workforce.available, 120);
 }
 

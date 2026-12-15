@@ -393,6 +393,7 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
         missing_needs: report.consumption.missing_resources.clone(),
         produced: report.inventory.produced.clone(),
         population_consumed: report.inventory.population_consumed.clone(),
+        population_required: Some(report.consumption.required.clone()),
         project_consumed: report.inventory.project_consumed.clone(),
         production_consumed: report.inventory.production_consumed.clone(),
         lost,

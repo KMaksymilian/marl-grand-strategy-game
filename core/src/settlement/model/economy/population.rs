@@ -11,6 +11,8 @@ pub use config::NeedsConfigError;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ConsumptionResult {
+    /// Whole settlement demand at allocation, after commands and combat.
+    pub required: std::collections::BTreeMap<ResourceType, u64>,
     pub satisfaction_percent: f32,
     pub missing_resources: Vec<ResourceType>,
 }
@@ -119,12 +121,13 @@ impl PopulationManager {
             )
         };
 
-        for (resource, required) in self.material_demand() {
+        let demand = self.material_demand();
+        for (resource, &required) in &demand {
             material_required += u128::from(required);
-            let satisfied = received(&resource).min(required);
+            let satisfied = received(resource).min(required);
             material_satisfied += u128::from(satisfied);
             if satisfied < required {
-                missing_resources.push(resource);
+                missing_resources.push(resource.clone());
             }
         }
 
@@ -136,6 +139,7 @@ impl PopulationManager {
         };
 
         ConsumptionResult {
+            required: demand.into_iter().collect(),
             satisfaction_percent,
             missing_resources,
         }
@@ -171,6 +175,7 @@ mod tests {
         let requests = manager.generate_requests();
         assert_eq!(requests[0].demand[&material("grain")], 12);
         let result = manager.process_allocation(Some(&requests[0].demand));
+        assert_eq!(result.required[&material("grain")], 12);
         assert_eq!(result.satisfaction_percent, 1.0);
         assert!(result.missing_resources.is_empty());
     }

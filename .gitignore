@@ -10,6 +10,10 @@ debug/
 *.pdb
 
 ### 2. MACHINE LEARNING & AI SAFEGUARDS ###
+# Local benchmark measurements, observations, traces, usage reports and logs
+/.local/experiments/
+
+# Model checkpoints and training outputs
 *.pt
 *.pth
 *.pkl

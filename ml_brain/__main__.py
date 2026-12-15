@@ -401,7 +401,7 @@ def _parser():
     return parser
 
 
-def main(argv=None):
+def main(argv=None, *, configure_run=None):
     """Dispatch the requested experiment command and print its report or an error for that command."""
     args = _parser().parse_args(argv)
     try:
@@ -417,6 +417,8 @@ def main(argv=None):
             if not args.bridge.is_file():
                 raise FileNotFoundError(args.bridge)
             config = tomllib.loads(args.config.read_text(encoding="utf-8"))
+            if args.command == "run" and configure_run is not None:
+                configure_run(config)
             runtime = _Runtime.from_config(config)
             execute = _run if args.command == "run" else _compare
             payload, status = execute(args, config, runtime)

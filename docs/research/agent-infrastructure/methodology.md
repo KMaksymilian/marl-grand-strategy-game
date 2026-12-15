@@ -2,16 +2,20 @@
 
 Pilotaż 13 grudnia 2026, Windows AMD64, Python 3.13.5, debugowy `simulation_bridge`, seedy scenariuszy 2026, kontrakt V3. Polecenia PowerShell wykonuje się z katalogu głównego. Nie wymagają kluczy ani połączeń z usługami modeli.
 
+Każdy przebieg zapisuje osobne pliki JSONL i migawki w nowym katalogu `$run`. Czasy zależą od sprzętu i obciążenia.
+
 ```powershell
 cargo build --offline --bin simulation_bridge
 $bridge = "target/debug/simulation_bridge.exe"
 python -m unittest discover -s ml_brain/tests
-python -m ml_brain.scripts.bridge_benchmark --binary $bridge --repeat 7
-python -m ml_brain.scripts.decision_benchmark target/ml-brains/states --capture $bridge
-python -m ml_brain.scripts.decision_benchmark target/ml-brains/states
-python -m ml_brain.scripts.actor_benchmark $bridge
-python -m ml_brain.scripts.actor_benchmark $bridge --trace
-python -m ml_brain.scripts.actor_benchmark $bridge --scenario scenarios/continental-training.toml --delay-ms 2
+$run = ".local/experiments/agent-infrastructure/pilot/$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $run | Out-Null
+python -m ml_brain.scripts.bridge_benchmark --binary $bridge --repeat 7 | Out-File "$run/bridge.jsonl" -Encoding utf8
+python -m ml_brain.scripts.decision_benchmark "$run/states" --capture $bridge | Out-File "$run/capture.jsonl" -Encoding utf8
+python -m ml_brain.scripts.decision_benchmark "$run/states" | Out-File "$run/repeat.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $bridge | Out-File "$run/actors.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $bridge --trace | Out-File "$run/trace.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $bridge --scenario scenarios/continental-training.toml --delay-ms 2 | Out-File "$run/continental.jsonl" -Encoding utf8
 ```
 
 ## Próby sparowane

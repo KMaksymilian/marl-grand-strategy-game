@@ -1,50 +1,22 @@
 """Verify the Jev transport and shared V3 packet resolution offline."""
 
+from functools import partial
 import json
 import os
 import unittest
 from math import copysign
 from threading import Event
-from time import monotonic
 from unittest.mock import patch
 
-from ml_brain import DecisionContext, NationModelAgent, SettlementModelAgent
+from ml_brain import NationModelAgent, SettlementModelAgent
 from ml_brain.backends.jev import DEFAULT_JEV_MODEL, JevBackend
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.codec import DecisionCodec
+from ml_brain.tests.helpers.jev import NATION, SETTLEMENT, STAFFING, make_context, response
 
 
 _KEY = "typesafe-test-key-sentinel"
-_NATION = {"turn": 7, "nation_id": 1, "treasury": 0}
-_SETTLEMENT = {
-    "turn": 7, "settlement_id": 1, "building_types": [], "territory": [], "next_project_id": 2, "projects": [],
-    "buildings": [{"building_id": 4, "building_type": "Farm", "max_workers": 1},
-                  {"building_id": 9, "building_type": "Farm", "max_workers": 2}],
-    "inventory": {"Wood": 3},
-    "workforce": {"available": 3},
-}
-_STAFFING = {
-    "set_building_workers": [
-        [{"name": "building_id", "values": [4]}, {"name": "workers", "min": 0, "max": 1}],
-        [{"name": "building_id", "values": [9]}, {"name": "workers", "min": 0, "max": 2}],
-    ],
-}
-
-
-def _context(role, actions, *, limit=1, timeout=2):
-    candidates = {"subsidize": None} if role == "nation" else {"construct": [], "construction_limits": {}}
-    return DecisionContext(
-        7, 1, role, tuple(actions), 3, monotonic() + timeout, command_limit=limit,
-        candidates={**candidates, "actions": actions}, decision_contract_version=3,
-    )
-
-
-def _response(choice):
-    return json.dumps({
-        "model": DEFAULT_JEV_MODEL,
-        "answers": {"decision": {"type": "choice", "choice": choice}},
-        "usage": {"input_tokens": 17, "output_tokens": 5},
-    }).encode()
+_response = partial(response, model=DEFAULT_JEV_MODEL, usage={"input_tokens": 17, "output_tokens": 5})
 
 
 class JevBackendTest(unittest.TestCase):
@@ -70,9 +42,9 @@ class JevBackendTest(unittest.TestCase):
         backend, requests = self._backend(lambda _: next(scripted))
         agent = SettlementModelAgent(backend)
         replies = []
-        ctx = _context("settlement", {"clear_market_offers": [[]]}, limit=3)
+        ctx = make_context("settlement", {"clear_market_offers": [[]]}, limit=3)
 
-        self.assertEqual(agent.decide(_SETTLEMENT, ctx, on_reply=replies.append), {
+        self.assertEqual(agent.decide(SETTLEMENT, ctx, on_reply=replies.append), {
             "kind": "actions", "actions": [{"type": "clear_market_offers"}],
         })
         self.assertEqual(backend.identity().revision, DEFAULT_JEV_MODEL)
@@ -82,7 +54,7 @@ class JevBackendTest(unittest.TestCase):
         self.assertNotIn(_KEY, json.dumps(request))
         self.assertEqual(deadline, ctx.deadline)
         state = json.loads(request["state"])
-        self.assertEqual(state["opening_observation"], _SETTLEMENT)
+        self.assertEqual(state["opening_observation"], SETTLEMENT)
         question = request["questions"]["decision"]
         self.assertEqual(question["type"], "choice")
         self.assertEqual(set(question["criteria"]), {"stop", "clear_market_offers"})
@@ -96,17 +68,17 @@ class JevBackendTest(unittest.TestCase):
         self.assertGreater(reply.elapsed_s, 0)
 
         backend, _ = self._backend(lambda _: "stop")
-        self.assertEqual(SettlementModelAgent(backend).decide(_SETTLEMENT, ctx), {"kind": "abstain"})
+        self.assertEqual(SettlementModelAgent(backend).decide(SETTLEMENT, ctx), {"kind": "abstain"})
 
     def test_invalid_choice_id_preserves_usage_and_discards_partial_packet(self):
         scripted = iter(("clear_market_offers", _KEY))
         backend, _ = self._backend(lambda _: next(scripted))
         agent = SettlementModelAgent(backend)
         replies = []
-        ctx = _context("settlement", {"clear_market_offers": [[]]}, limit=3)
+        ctx = make_context("settlement", {"clear_market_offers": [[]]}, limit=3)
 
         with self.assertRaisesRegex(BackendError, "^invalid TypeSafe Choice response$"):
-            agent.decide(_SETTLEMENT, ctx, on_reply=replies.append)
+            agent.decide(SETTLEMENT, ctx, on_reply=replies.append)
         reply = replies[-1]
         self.assertEqual((reply.status, reply.api_calls, reply.input_tokens, reply.output_tokens), ("error", 2, 34, 10))
         self.assertNotIn(_KEY, repr(reply))
@@ -114,13 +86,13 @@ class JevBackendTest(unittest.TestCase):
     def test_dependent_choice_uses_only_eligible_values_and_needed_observation(self):
         scripted = iter(("set_building_workers", "value_1", "value_2"))
         backend, requests = self._backend(lambda _: next(scripted))
-        ctx = _context("settlement", _STAFFING)
-        result = SettlementModelAgent(backend).decide(_SETTLEMENT, ctx)
+        ctx = make_context("settlement", STAFFING)
+        result = SettlementModelAgent(backend).decide(SETTLEMENT, ctx)
 
         expected = DecisionCodec().decode_candidates(json.dumps({
             "kind": "selections",
             "selections": [{"type": "set_building_workers", "building_id": 9, "workers": 2}],
-        }), _SETTLEMENT, ctx)
+        }), SETTLEMENT, ctx)
         self.assertEqual(result, expected)
         state = json.loads(requests[-1][0]["state"])
         self.assertEqual(state["selected_parameters"], [["type", "set_building_workers"], ["building_id", 9]])
@@ -140,8 +112,8 @@ class JevBackendTest(unittest.TestCase):
             return "set_tax_rate" if "set_tax_rate" in criteria else next(reversed(criteria))
 
         backend, requests = self._backend(chooser)
-        ctx = _context("nation", actions)
-        result = NationModelAgent(backend).decide(_NATION, ctx)
+        ctx = make_context("nation", actions)
+        result = NationModelAgent(backend).decide(NATION, ctx)
 
         self.assertEqual(result["actions"][0]["rate"], 0)
         self.assertEqual(copysign(1, result["actions"][0]["rate"]), -1)
@@ -168,11 +140,11 @@ class JevBackendTest(unittest.TestCase):
 
         backend = JevBackend(transport=transport, strategy="sequential", compact=False)
         self.addCleanup(backend.close)
-        ctx = _context("settlement", _STAFFING, timeout=0.25)
+        ctx = make_context("settlement", STAFFING, timeout=0.25)
         replies = []
 
         with self.assertRaises(TimeoutError):
-            SettlementModelAgent(backend).decide(_SETTLEMENT, ctx, on_reply=replies.append)
+            SettlementModelAgent(backend).decide(SETTLEMENT, ctx, on_reply=replies.append)
         pending = replies[-2]
         self.assertEqual((pending.status, pending.api_calls, pending.model), ("pending", 2, DEFAULT_JEV_MODEL))
         self.assertEqual(pending.input_tokens, 17)

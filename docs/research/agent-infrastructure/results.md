@@ -1,6 +1,8 @@
 # Infrastruktura decyzji agentów · wyniki pilotażu
 
-13 grudnia 2026 · [Pomiary JSON](pilot.json) · [Metoda i komendy](methodology.md) · [Decyzje projektowe](research-to-design.md) · [Hipotezy](hypotheses.md) · [Literatura](literature-review.md) · [BibTeX](references.bib)
+13 grudnia 2026 · [Metoda i komendy](methodology.md) · [Decyzje projektowe](research-to-design.md) · [Hipotezy](hypotheses.md) · [Literatura](literature-review.md) · [BibTeX](references.bib)
+
+Lokalne archiwum pomiarów z 13 grudnia 2026 to `.local/experiments/agent-infrastructure/pilot/pilot.json`. Git nie przechowuje tego pliku.
 
 **Najważniejszy wynik.** Na 81 tych samych obserwacjach konfiguracja domyślna Jeva ograniczyła żądania z 550 do 409 (−25,6%) i objętość ich treści o 79,9% względem A. Wszystkie wartości parametrów nadal były dostępne. Siatka dziewięciu punktów obniżyła liczbę żądań do 307 (−44,2%), kosztem wykluczenia części wartości. Nie uruchomiono płatnej inferencji. **Cel redukcji tokenów o 70% pozostaje niezweryfikowany**, podobnie jak wpływ na strategię prawdziwego modelu.
 

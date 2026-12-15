@@ -13,62 +13,50 @@ from ml_brain.__main__ import main
 from ml_brain.backends.jev import JevBackend
 from ml_brain.policies.space import PolicySpace
 from ml_brain.scripts.episode_usage import summarize
-from ml_brain.tests.test_brains_jev import _context, _NATION
-from ml_brain.tests.test_brains_jev_demo import ROOT, TEST_KEY
-
-
-def scripted_transport(*commands):
-    remaining = iter(commands)
-
-    def respond(body, key, deadline):
-        answers = {}
-        for name, question in json.loads(body)["questions"].items():
-            options = question["criteria"]
-            choice = next(remaining) if "stop" in options else next(iter(options))
-            answers[name] = {"type": "choice", "choice": choice}
-        return json.dumps({"answers": answers, "usage": {"input_tokens": 25, "output_tokens": 4}}).encode()
-
-    return respond
+from ml_brain.scripts.jev_smoke import CONFIG, select_nation
+from ml_brain.tests.helpers.jev import NATION, ROOT, TEST_KEY, make_context, scripted_transport
 
 
 class JevExperiments(unittest.TestCase):
     @patch.dict(os.environ, {"TYPESAFE_API_KEY": TEST_KEY})
     def test_diplomacy_with_other_nations_available(self):
         # The single-nation map cannot supply a treaty partner.
-        backend = JevBackend(space=PolicySpace(), transport=scripted_transport("propose_treaty"))
+        backend = JevBackend(space=PolicySpace(), transport=scripted_transport(["propose_treaty"]))
         self.addCleanup(backend.close)
-        context = _context("nation", {"propose_treaty": [[
+        context = make_context("nation", {"propose_treaty": [[
             {"name": "target", "values": [2, 3]},
             {"name": "treaty", "values": ["trade_agreement", "alliance"]},
         ]]})
-        result = backend.decide_candidates(_NATION, context)
+        result = backend.decide_candidates(NATION, context)
         self.assertEqual(result["actions"], [
             {"type": "propose_treaty", "target": 2, "treaty": "trade_agreement"},
         ])
 
-    def invoke(self, *args):
+    def invoke(self, *args, configure_run=None):
         binary = "simulation_bridge.exe" if os.name == "nt" else "simulation_bridge"
         target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
         bridge = Path(os.environ.get("SIMULATION_BRIDGE", target / "debug" / binary))
         if not bridge.is_file():
             self.skipTest("Build simulation_bridge or set SIMULATION_BRIDGE.")
         with redirect_stdout(StringIO()) as stdout:
-            self.assertEqual(main([*map(str, args), "--bridge", str(bridge)]), 0)
+            self.assertEqual(main([*map(str, args), "--bridge", str(bridge)], configure_run=configure_run), 0)
         return json.loads(stdout.getvalue())
 
     def test_both_experiments_and_keyless_replay(self):
-        for variant, role, commands in (
-            ("jev-smoke", "settlement", ("clear_market_offers", "set_storage_order")),
-            ("jev-nation-smoke", "nation", ("subsidize", "set_tax_rate")),
+        for role, configure_run, commands in (
+            ("settlement", None, ("clear_market_offers", "set_storage_order")),
+            ("nation", select_nation, ("subsidize", "set_tax_rate")),
         ):
             with self.subTest(role=role), TemporaryDirectory() as directory:
-                config = ROOT / f"scenarios/experiments/ml-brains-{variant}.toml"
                 output = Path(directory) / "episode"
-                transport = scripted_transport(*commands, "stop", "stop")
+                transport = scripted_transport(
+                    [*commands, "stop", "stop"], usage={"input_tokens": 25, "output_tokens": 4},
+                )
                 with patch.dict(os.environ, {"TYPESAFE_API_KEY": TEST_KEY}), patch(
                     "ml_brain.backends.jev.JevTransport.__call__", side_effect=transport,
                 ) as sent:
-                    run = self.invoke("run", config, "--output", output, "--revision", "test")
+                    run = self.invoke("run", CONFIG, "--output", output, "--revision", "test",
+                                      configure_run=configure_run)
                 self.assertTrue(run["complete"])
                 self.assertEqual(run["last_turn"], 4)
                 self.assertLessEqual(sent.call_count, 40)

@@ -1,15 +1,14 @@
 """TypeSafe System One backend for typed V3 packets."""
 
-import os
 import re
 from concurrent.futures import Future
 from dataclasses import asdict, replace
 from threading import BoundedSemaphore, Thread
-from time import monotonic
+from time import perf_counter
 
 from ..contracts import DECISION_CONTRACT_VERSION
 from ..environment import _load_json
-from ..jev_config import require_api_key
+from ..jev_config import require_api_key, transport_api_key
 from ..policies.agents import BackendError
 from ..policies.candidates import InvalidChoiceError
 from ..policies.discretization import policy_packet
@@ -88,9 +87,7 @@ class JevBackend:
     def __init__(self, model=DEFAULT_JEV_MODEL, *, transport=None, max_connections=4,
                  strategy="adaptive", bins=None, compact=True, keep_alive=True, max_requests=None,
                  cache_catalog=True, space=None, on_stage=None):
-        key = require_api_key() if transport is None else os.environ.get("TYPESAFE_API_KEY", "")
-        if any(not 33 <= ord(c) <= 126 for c in key):
-            raise ValueError("a valid TYPESAFE_API_KEY environment variable is required")
+        key = require_api_key() if transport is None else transport_api_key()
         if type(model) is not str or not _MODEL_ID.fullmatch(model) or (key and key in model):
             raise ValueError("invalid TypeSafe model ID")
         if strategy not in ("sequential", "batch", "adaptive"):
@@ -131,14 +128,14 @@ class JevBackend:
     def _send(self, body, deadline, dispatch):
         # A stuck DNS lookup retains its slot even after its caller times out.
         future = Future()
-        queued = monotonic()
+        queued = perf_counter()
         if not self._slots.acquire(timeout=_remaining(deadline)):
             raise TimeoutError
 
         def run(key):
             try:
                 _remaining(deadline)
-                dispatch(monotonic() - queued)
+                dispatch(perf_counter() - queued)
                 future.set_result(self._transport(body, key, deadline))
             except TimeoutError:
                 future.set_exception(TimeoutError("TypeSafe decision deadline elapsed"))
@@ -174,7 +171,7 @@ class JevBackend:
         return choice, _token_counts(payload.get("usage"))
 
     def decide_candidates(self, observation, context, *, on_reply=None):
-        started = monotonic()
+        started = perf_counter()
         calls = []
         model = hit = None
         status = "error"
@@ -186,7 +183,7 @@ class JevBackend:
         def report(current):
             if on_reply is not None:
                 on_reply(ModelReply(
-                    "", current, monotonic() - started, _confirmed(calls, "input_tokens"),
+                    "", current, perf_counter() - started, _confirmed(calls, "input_tokens"),
                     _confirmed(calls, "output_tokens"), model, len(calls), tuple(calls), hit,
                 ))
 
@@ -194,14 +191,14 @@ class JevBackend:
             nonlocal model
             if requests_left() == 0:
                 raise BackendError("TypeSafe request budget exhausted")
-            start = monotonic()
+            start = perf_counter()
             if any(not 2 <= len(q["criteria"]) <= 255 for q in questions.values()):
                 raise InvalidChoiceError("invalid TypeSafe Choice size")
             text = encode(state)
             body = encode(dict(model=self._model, state=text, questions=questions)).encode()
             if len(body) > 32 * 1024 * 1024:
                 raise BackendError("TypeSafe request too large")
-            encoded = monotonic()
+            encoded = perf_counter()
 
             def dispatch(wait):
                 calls.append(CallMetrics(strategy, depth, size, len(questions), len(text.encode()),
@@ -209,10 +206,10 @@ class JevBackend:
                 report("pending")
 
             data, key = self._send(body, context.deadline, dispatch)
-            received = monotonic()
+            received = perf_counter()
             calls[-1] = replace(calls[-1], transport_s=received - encoded - calls[-1].queue_s)
             payload = _decode(data)
-            calls[-1] = replace(calls[-1], decode_s=monotonic() - received,
+            calls[-1] = replace(calls[-1], decode_s=perf_counter() - received,
                                 **_token_counts(payload.get("usage")))
             name = payload.get("model")
             if type(name) is str and _MODEL_ID.fullmatch(name) and not (key and key in name):

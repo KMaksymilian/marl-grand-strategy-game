@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 from io import StringIO
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -13,11 +14,10 @@ from unittest.mock import patch
 from ml_brain.__main__ import main
 from ml_brain.backends.jev import DEFAULT_JEV_MODEL
 from ml_brain.scripts import ml_brains_provider_probe
+from ml_brain.tests.helpers.jev import ROOT, TEST_KEY, response
 
 
-ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "scenarios/experiments/ml-brains-jev-demo.toml"
-TEST_KEY = "local-jev-transport-test-key"
 
 
 def _criteria(body):
@@ -27,12 +27,7 @@ def _criteria(body):
     return request["questions"]["decision"]["criteria"]
 
 
-def _answer(choice):
-    return json.dumps({
-        "model": DEFAULT_JEV_MODEL,
-        "answers": {"decision": {"type": "choice", "choice": choice}},
-        "usage": {"input_tokens": 25, "output_tokens": 4},
-    }).encode()
+_answer = partial(response, model=DEFAULT_JEV_MODEL, usage={"input_tokens": 25, "output_tokens": 4})
 
 
 class DemoTransport:

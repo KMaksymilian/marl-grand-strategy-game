@@ -117,54 +117,10 @@ uruchamiane.
 
 [Diagnostyka dostawcy](../../../ml_brain/scripts/ml_brains_provider_probe.py)
 z nazwą dostawcy jako argumentem pozycyjnym i `--bridge` sprawdza po jednej
-decyzji modelowej dla każdej roli na obserwacji z Rust. Opcja `--provider jev`
-wykonuje jedno płatne żądanie bez Rust.
-Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
-
-### Jev i budżet wywołań
-
-Pierwsze uruchomienie opisuje [Jev Stage II krok po kroku](jev-smoke.md).
-Znajdziesz tam bezpłatny tryb domyślny, próbę łączności i dwa eksperymenty
-z limitem 40 żądań każdy.
-
-[Scenariusz demonstracyjny](../../../scenarios/experiments/ml-brains-jev-demo.toml)
-przypisuje Jeva do osady 0 na cztery tury. Pozostali aktorzy używają
-polityk referencyjnych. Jev wymaga sekcji `[decision_contract]` z wersją 3.
-Limit jednej komendy w przykładzie dotyczy akcji gry. Wybór jej typu
-i parametrów może wymagać kilku żądań.
-
-Uruchomienie `run` z tym plikiem lub diagnostyki dostawcy `jev` wysyła
-płatne żądania do TypeSafe. Przed takim eksperymentem ustal budżet
-i ustaw `TYPESAFE_API_KEY` w środowisku procesu lub lokalnym pliku `.env`.
-Przykładowa zmiana tabeli w kopii pliku demonstracyjnego ogranicza
-każdą decyzję do sześciu żądań, czyli maksymalnie 24 dla tej jednej osady
-w czterech turach.
-
-```toml
-[backends.jev]
-kind = "jev"
-model = "jev-1.14.0"
-strategy = "adaptive"
-compact = true
-keep_alive = true
-max_connections = 4
-max_requests = 6
-```
-
-| Ustawienie | Działanie |
-| --- | --- |
-| `model` | Domyślnie `jev-1.14.0`. Zapisz też identyfikator zwrócony przez dostawcę, zwłaszcza gdy używasz aliasu. |
-| `strategy` | `sequential` wybiera kolejno, `batch` grupuje wybrane pytania warunkowe, a domyślne `adaptive` może dodatkowo przedstawić małą grupę par parametrów jako pojedynczy wybór. Jednoznaczne etapy rozstrzyga klient. |
-| `bins` | Starsza siatka od 2 do 65536 punktów, wyklucza się z `space`. Pominięcie obu ustawień zachowuje pełne domeny V3. |
-| `space` | Opcjonalna tabela konfiguracji przestrzeni decyzji Stage II. Wersja i rozwinięte ustawienia trafiają do metadanych backendu. |
-| `compact` | Domyślnie `true`. Klient buduje skrót przy wyborze typu akcji i dobiera szczegóły do pytania. |
-| `keep_alive`, `max_connections` | Domyślnie klient ponownie używa połączeń i obsługuje do 4 żądań równocześnie na instancję backendu. Dozwolony limit wynosi 1–64. |
-| `max_requests` | Opcjonalna dodatnia liczba całkowita. Jeśli następny etap wymagałby przekroczenia limitu, aktor kończy z `backend_error` i traci cały pakiet. Bez pola nie ma dodatkowego limitu liczby żądań. |
-
-`max_requests` nie ogranicza liczby tokenów ani kwoty wydatków.
-[TypeSafe](https://typesafe.ai/pricing) rozlicza wspólny stan raz na
-żądanie i dolicza wszystkie pytania. Diagnostyka dostawcy ma własne
-ustawienia i nie czyta tabeli z pliku eksperymentu.
+decyzji modelowej dla każdej roli na obserwacji z Rust. Wywołania Jeva
+mogą być płatne, także przy `run` ze [scenariuszem demonstracyjnym](../../../scenarios/experiments/ml-brains-jev-demo.toml).
+[Przewodnik Jeva](jev-smoke.md) opisuje klucz, konfigurację backendu,
+limity, testy obu ról i diagnostykę.
 
 Aby równolegle zbierać decyzje, wpisz np. `actor_workers = 4` przed
 pierwszą tabelą TOML. Aktorzy decydują na podstawie tego samego otwarcia
@@ -173,78 +129,14 @@ jawnie obsługiwać współbieżność, jak Jev. Przy pracy równoległej oczeki
 w kolejce zużywa czas aktora. Orkiestrator przywraca kolejność ról i ID
 przed wysłaniem jednego kroku do silnika.
 
-### Stage II w konfiguracji eksperymentu
+### Benchmarki offline
 
-W kopii konfiguracji Jeva ustaw poniższe tabele. Zachowaj pozostałe
-ustawienia backendu w tabeli nadrzędnej `[backends.jev]`. Jeśli klucz
-backendu jest inny, wstaw jego nazwę zamiast `jev`.
-
-```toml
-[decision_contract]
-version = 3
-command_limit = 5
-
-[backends.jev.space]
-version = "discrete-v1"
-quantities = true
-prices = true
-single_offer = true
-trade_pairs = true
-storage = true
-compress = true
-top_k = 8
-```
-
-W tabeli `space` wymagane jest tylko pole `version`. Pozostałe wartości
-powyżej są domyślne. Kolejne przełączniki włączają poziomy ilości i podatku,
-skalę cen, jedną pozycję handlową, planowanie par w handlu, profile magazynu
-i dodatkową kompresję stanu. `strategy = "sequential"` wyłącza grupowanie.
-`compact` steruje wcześniejszym doborem treści do pytania.
-Ustaw `top_k = "all"`, aby wyłączyć ranking pól, lub podaj dodatnią liczbę
-całkowitą. Do odtworzenia kontroli z PR #83 usuń tabelę `space` i pole
-`bins`. Sprawdź budżet żądań osobno, bo sześć wywołań z przykładu
-demonstracyjnego może nie wystarczyć do ukończenia pakietu.
-[Definicje i ograniczenia Stage II](../../research/agent-infrastructure/stage-2-design.md)
-
-### Weryfikacja offline
-
-Po zbudowaniu bridge’a i ustawieniu `SIMULATION_BRIDGE` jak na początku
-przewodnika uruchom poniższe polecenia bez klucza API.
-
-```powershell
-python -m unittest ml_brain.tests.test_brains_jev_demo ml_brain.tests.test_actor_scheduler
-python -m ml_brain.scripts.bridge_benchmark --binary $env:SIMULATION_BRIDGE --repeat 1
-python -m ml_brain.scripts.decision_benchmark target/ml-brains/states --capture $env:SIMULATION_BRIDGE
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE
-```
-
-Testy zastępują transport Jeva i sprawdzają m.in. odtworzenie demonstracji.
-Pierwszy benchmark mierzy wymianę z Rustem i kodowanie danych. Drugi
-zapisuje migawki do wskazanego katalogu i porównuje strategie na tych
-samych danych. Wybierz nowy katalog, aby nie nadpisać poprzednich migawek.
-Pomiń `--capture` wraz z argumentem, aby ponownie użyć zapisanych stanów.
-Ostatni benchmark porównuje pełne rozgrywki z symulowanym czasem odpowiedzi.
-Opcja `--trace` służy do osobnego pomiaru alokacji Pythona. Zobacz
-[wyniki i ograniczenia pomiarów](../../research/agent-infrastructure/results.md).
-
-Do porównania Stage II użyj osobnego katalogu migawek z limitem pięciu komend.
-Pierwsze polecenie porównuje warianty A–I na tych samych stanach.
-Drugie uruchamia krótką próbę z Rustem, a trzecie porównuje pełne epizody.
-Wszystkie korzystają z lokalnych odpowiedzi skryptowych.
-
-```powershell
-python -m ml_brain.scripts.decision_benchmark target/ml-brains/states-stage-2 --stage-2 --capture $env:SIMULATION_BRIDGE --packets 1 3 5
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 5 --turns 1 --workload trade
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 1 3 5 --turns 100 --workload mixed
-```
-
-Opcja `--packets` podaje docelowe długości pakietów polityki skryptowej.
-W każdym wariancie limit silnika wynosi pięć. Do wyboru są też obciążenia
-`construction`, `workers`, `storage`, `tax` i `subsidies`.
-`actor_benchmark --stage-2` używa domyślnie mapy `continental-training`
-i seeda 2026. Parametry `--input-rate` i `--output-rate` określają hipotetyczne
-stawki w USD za milion tokenów. Raport `episode_usage` dla zakończonych
-epizodów CLI zawiera dodatkowy podział na role w `by_role`.
+Surowe dane zapisuj lokalnie w `.local/experiments/agent-infrastructure/`.
+Instrukcje ponownego pomiaru obejmują [pilotaż](../../research/agent-infrastructure/methodology.md)
+oraz [Stage II](../../research/agent-infrastructure/stage-2-methodology.md).
+Bez argumentu katalogu `decision_benchmark` używa `pilot/states` lub
+`stage-2/states` z opcją `--stage-2`. Flaga `--capture` odświeża migawki.
+Do zachowania kilku serii wskaż każdorazowo nowy katalog.
 
 ## Artefakty i kody wyjścia
 
@@ -262,19 +154,8 @@ przekroczeniu czasu suma może obejmować tylko potwierdzoną część zużycia.
 Brak danych ma postać `null` w JSON i pustej komórki w CSV. Rozmiar
 w bajtach nie określa liczby tokenów.
 
-Zestawienie dla Jeva można policzyć offline z jednego lub kilku katalogów
-ukończonych epizodów. Przykład zakłada artefakt pod `target/ml-brains/jev-demo`.
-
-```powershell
-python -m ml_brain.scripts.episode_usage target/ml-brains/jev-demo
-```
-
-Skrypt sprawdza sumę kontrolną dziennika i uwzględnia wyłącznie aktorów
-przypisanych do TypeSafe w danej turze. Wskaźniki `tokens_per_decision`
-i `tokens_per_applied_action` dzielą łączną liczbę tokenów wejścia i wyjścia
-przez odpowiednio liczbę decyzji i liczbę komend zastosowanych przez Rust.
-Przy niepełnych danych o zużyciu lub zerowym mianowniku wynik to `null`.
-Pola `confirmed_*` pozwalają odczytać potwierdzoną część sum.
+[Raport zużycia Jeva](jev-smoke.md#4-sprawdź-wynik-i-zużycie)
+możesz obliczyć offline dla jednego lub kilku ukończonych epizodów.
 
 `compare` zapisuje przebiegi pod
 `<output>/<scenario-id>/<scenario-seed>/<variant-id>/` i raport

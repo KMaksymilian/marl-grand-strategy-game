@@ -251,7 +251,7 @@ class EpisodeOrchestrator:
 
         # A single task owns all calls on a stateful worker, including across roles.
         # Other workers can run without waiting for that worker's earlier actors.
-        queued_at = monotonic()
+        queued_at = monotonic(), perf_counter()
         groups: dict[_WorkerKey, list[AgentBinding]] = {}
         for binding in bindings.values():
             registry = self._nation_agents if binding.role == "nation" else self._settlement_agents
@@ -277,15 +277,16 @@ class EpisodeOrchestrator:
         binding: AgentBinding | None,
         opening: TurnState,
         turn_deadline: float,
-        queued_at: float | None = None,
+        queued_at: tuple[float, float] | None = None,
     ) -> ActorChoice:
         """Resolve one actor's assignment and collect its decision within both actor and turn deadlines."""
         if binding is None:
             return ActorChoice(role, entity_id, "unassigned")
         now = monotonic()
-        started = now if queued_at is None else queued_at
-        queue_s = now - started
-        deadline = min(turn_deadline, started + self._actor_timeout_s)
+        measured_at = perf_counter()
+        deadline_origin, started = queued_at or (now, measured_at)
+        queue_s = measured_at - started
+        deadline = min(turn_deadline, deadline_origin + self._actor_timeout_s)
         if now >= deadline:
             return ActorChoice(role, entity_id, "timeout", elapsed_s=queue_s, queue_s=queue_s)
 
@@ -341,7 +342,7 @@ class EpisodeOrchestrator:
         # A late callback may update reply while the caller records the timeout.
         usage = reply or ModelReply("")
         return ActorChoice(
-            role, entity_id, status, actions, monotonic() - started,
+            role, entity_id, status, actions, perf_counter() - started,
             input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
             api_calls=usage.api_calls, model=usage.model, calls=usage.calls,
             catalog_hit=usage.catalog_hit, queue_s=queue_s,
@@ -389,7 +390,14 @@ class EpisodeOrchestrator:
             with self._pending_lock:
                 self._pending.remove(worker_id)
             raise
-        completed_at, choice, succeeded = future.result(timeout=max(0, deadline - monotonic()))
+        # A Windows timed wait can expire before the next monotonic clock tick.
+        while True:
+            try:
+                completed_at, choice, succeeded = future.result(timeout=max(0, deadline - monotonic()))
+                break
+            except TimeoutError:
+                if monotonic() >= deadline:
+                    raise
         if completed_at >= deadline:
             raise TimeoutError("decision arrived after its deadline")
         if not succeeded:

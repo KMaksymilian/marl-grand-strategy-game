@@ -8,7 +8,7 @@ from ml_brain.backends.jev import JevBackend
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.candidates import CandidateStage
 from ml_brain.policies.observations import CatalogCache, details, economy, table
-from ml_brain.tests.test_brains_jev import _context, _SETTLEMENT, _STAFFING
+from ml_brain.tests.helpers.jev import SETTLEMENT, STAFFING, make_context, response
 
 
 class PlanningTest(TestCase):
@@ -19,14 +19,12 @@ class PlanningTest(TestCase):
         def respond(body, *_):
             req = json.loads(body)
             self.requests.append(req)
-            answers = {}
-            for key, q in req["questions"].items():
-                answers[key] = {"type": "choice", "choice": next(reversed(q["criteria"]))}
-            return json.dumps({"answers": answers, "usage": {"input_tokens": 2, "output_tokens": 0}}).encode()
+            choices = {key: next(reversed(q["criteria"])) for key, q in req["questions"].items()}
+            return response(choices, usage={"input_tokens": 2, "output_tokens": 0})
 
         backend = JevBackend(transport=respond, strategy=strategy, **kwargs)
         self.addCleanup(backend.close)
-        return backend.decide_candidates(_SETTLEMENT, _context("settlement", _STAFFING),
+        return backend.decide_candidates(SETTLEMENT, make_context("settlement", STAFFING),
                                          on_reply=self.replies.append)
 
     def test_strategies_resolve_same_conditional_path(self):
@@ -62,7 +60,7 @@ class PlanningTest(TestCase):
     def test_only_stop_never_dispatches(self):
         backend = JevBackend(transport=lambda *_: self.fail('unexpected request'))
         self.addCleanup(backend.close)
-        self.assertEqual(backend.decide_candidates(_SETTLEMENT, _context("settlement", {})),
+        self.assertEqual(backend.decide_candidates(SETTLEMENT, make_context("settlement", {})),
                          {"kind": "abstain"})
 
     def test_catalog_invalidation_and_zero_preservation(self):

@@ -15,14 +15,18 @@ W obu próbach skrypt dostaje serializację żądania Jeva. Zastępuje wysyłkę
 
 Z katalogu repozytorium w PowerShell, po zainstalowaniu zależności Rust, wykonaj poniższe polecenia. Migawki dla limitu pięciu mają osobny katalog.
 
+Każdy przebieg zapisuje osobne pliki JSONL i migawki w nowym katalogu `$run`. Czasy zależą od sprzętu i obciążenia.
+
 ```powershell
 cargo build --offline --release --bin simulation_bridge
 $env:SIMULATION_BRIDGE = (Resolve-Path target/release/simulation_bridge.exe).Path
 python -m unittest discover -s ml_brain/tests
-python -m ml_brain.scripts.decision_benchmark target/ml-brains/s2 --stage-2 --capture $env:SIMULATION_BRIDGE --packets 5
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A B C D E F G H I --packets 1 3 5
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 5 --workload trade construction storage workers tax subsidies
-python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --delay-ms 0
+$run = ".local/experiments/agent-infrastructure/stage-2/$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $run | Out-Null
+python -m ml_brain.scripts.decision_benchmark "$run/states" --stage-2 --capture $env:SIMULATION_BRIDGE --packets 5 | Out-File "$run/snapshots.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A B C D E F G H I --packets 1 3 5 | Out-File "$run/episodes.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --stage-2 --variants A I --packets 5 --workload trade construction storage workers tax subsidies | Out-File "$run/workloads.jsonl" -Encoding utf8
+python -m ml_brain.scripts.actor_benchmark $env:SIMULATION_BRIDGE --delay-ms 0 | Out-File "$run/no-delay.jsonl" -Encoding utf8
 ```
 
 Skrypty emitują po jednym rekordzie JSON na próbę. Porównuj klucze `workload`, `target`, `variant` i rolę. Warianty pełnej gry zawierają skrót SHA-256 kolejnych żądań kroku silnika, a próby sparowane skrót propozycji. Brak zgodności skrótów może wynikać z różnych wartości, kolejności lub dalszej ewolucji świata.

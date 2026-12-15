@@ -28,12 +28,21 @@ def _local_key():
     return key
 
 
+def _validated(key: str) -> str:
+    if any(not 33 <= ord(char) <= 126 for char in key):
+        raise ValueError("Invalid TYPESAFE_API_KEY format.")
+    return key
+
+
+def transport_api_key() -> str:
+    """Injected transports use only the optional process key, never .env."""
+    return _validated(os.environ.get(_NAME, ""))
+
+
 def require_api_key() -> str:
     key = os.environ.get(_NAME)
     if key is None:
         key = _local_key()
     if not key or not key.strip():
         raise ValueError("TYPESAFE_API_KEY is missing.\nConfigure the environment variable or local .env file.")
-    if any(not 33 <= ord(char) <= 126 for char in key):
-        raise ValueError("Invalid TYPESAFE_API_KEY format.")
-    return key
+    return _validated(key)

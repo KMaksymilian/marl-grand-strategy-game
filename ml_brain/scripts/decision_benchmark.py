@@ -280,13 +280,17 @@ def paired_snapshots(states, variant, target, workload, repeats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
+    parser.add_argument("directory", type=Path, nargs="?",
+                        help="Snapshot directory (default: .local/experiments/agent-infrastructure/<phase>/states).")
     parser.add_argument("--capture", metavar="BRIDGE")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--stage-2", action="store_true", help="Use a separate capture directory for V3 limit five.")
     parser.add_argument("--packets", nargs="+", type=int, choices=(1, 3, 5), default=[1, 3, 5])
     parser.add_argument("--workload", choices=WORKLOADS, default="mixed")
     args = parser.parse_args()
+    if args.directory is None:
+        phase = "stage-2" if args.stage_2 else "pilot"
+        args.directory = Path(".local/experiments/agent-infrastructure") / phase / "states"
     if args.repeats < 1:
         parser.error("repeats must be positive")
     if args.capture:

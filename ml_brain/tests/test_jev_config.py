@@ -11,7 +11,7 @@ from unittest.mock import patch
 from ml_brain import DualRoleEnvironment, jev_config
 from ml_brain.backends.jev import JevBackend
 from ml_brain.scripts import jev_smoke
-from ml_brain.scripts.actor_benchmark import offline_transport
+from ml_brain.tests.helpers.jev import scripted_transport
 
 
 class JevConfigTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class JevConfigTest(unittest.TestCase):
             JevBackend()
         self.assertEqual(str(error.exception),
                          "TYPESAFE_API_KEY is missing.\nConfigure the environment variable or local .env file.")
-        with closing(JevBackend(transport=offline_transport(0))) as backend:
+        with closing(JevBackend(transport=scripted_transport(["stop"]))) as backend:
             self.assertEqual(backend.identity().provider, "typesafe")
 
     def test_literal_assignment_is_local_and_process_wins_even_if_empty(self):
@@ -41,11 +41,14 @@ class JevConfigTest(unittest.TestCase):
 
     def test_invalid_key_is_never_echoed(self):
         for value in ("fake value", "fake\r\nheader", "fake\t", "fakeé"):
-            with self.subTest(), patch.dict(os.environ, TYPESAFE_API_KEY=value):
-                with self.assertRaisesRegex(ValueError, "format") as error:
-                    JevBackend()
-                self.assertNotIn("fake", str(error.exception))
+            for transport in (None, scripted_transport(["stop"])):
+                with self.subTest(), patch.dict(os.environ, TYPESAFE_API_KEY=value):
+                    with self.assertRaisesRegex(ValueError, "format") as error:
+                        JevBackend(transport=transport)
+                    self.assertNotIn("fake", str(error.exception))
         self.path.write_bytes(b"TYPESAFE_API_KEY=fake\xff")
+        with closing(JevBackend(transport=scripted_transport(["stop"]))):
+            pass  # Injected transports never read the local file.
         with self.assertRaisesRegex(ValueError, "UTF-8") as error:
             JevBackend()
         self.assertNotIn("fake", str(error.exception))
@@ -75,6 +78,12 @@ class JevConfigTest(unittest.TestCase):
             self.assertIn("TYPESAFE_API_KEY is missing.", errors.getvalue())
             build.assert_not_called()
 
+    def test_offline_cannot_opt_into_paid_role(self):
+        with patch.object(jev_smoke, "require_api_key") as key, redirect_stderr(StringIO()):
+            with self.assertRaises(SystemExit):
+                jev_smoke.main(["offline", "--role", "nation"])
+            key.assert_not_called()
+
     def test_unique_outputs_and_failed_decisions(self):
         self.path.write_text("TYPESAFE_API_KEY=fake-local", encoding="utf-8")
         report = dict(turns=4, decisions=4, requests=40, errors=0, timeouts=0)
@@ -83,9 +92,13 @@ class JevConfigTest(unittest.TestCase):
         ), patch.object(jev_smoke, "brains", return_value=0) as run, patch.object(
             jev_smoke.episode_usage, "summarize", return_value=report,
         ), redirect_stdout(StringIO()) as output, redirect_stderr(StringIO()):
-            self.assertEqual(jev_smoke.main(["Nation"]), 0)
+            for args in (["live"], ["--role", "settlement"], ["--role", "nation"]):
+                self.assertEqual(jev_smoke.main(args), 0)
+                self.assertIn(str(jev_smoke.CONFIG), run.call_args.args[0])
+                expected = jev_smoke.select_nation if "nation" in args else None
+                self.assertIs(run.call_args.kwargs["configure_run"], expected)
             report["errors"] = 1
             self.assertEqual(jev_smoke.main(["Nation"]), 1)
-            first, second = [call.args[0] for call in run.call_args_list]
+            first, second = [call.args[0] for call in run.call_args_list[-2:]]
             self.assertNotEqual(first[first.index("--output") + 1], second[second.index("--output") + 1])
             self.assertNotIn("fake-local", output.getvalue() + str(run.call_args_list))

@@ -1,5 +1,6 @@
 """Verify the single-request probe with a fake HTTPS connection and no Rust process."""
 
+from functools import partial
 import json
 import os
 import unittest
@@ -8,17 +9,13 @@ from io import StringIO
 from unittest.mock import patch
 
 from ml_brain.scripts.ml_brains_provider_probe import main
+from ml_brain.tests.helpers.jev import response
 
 
 _KEY = "probe-key-sentinel"
 
 
-def _reply(choice, usage=None):
-    return json.dumps({
-        "answers": {"decision": {"type": "choice", "choice": choice}},
-        "model": _KEY,
-        "usage": usage,
-    }).encode()
+_reply = partial(response, model=_KEY)
 
 
 class JevConnectionTests(unittest.TestCase):
@@ -46,7 +43,7 @@ class JevConnectionTests(unittest.TestCase):
         return code, report
 
     def test_wire_and_usage(self):
-        code, report = self._invoke(data=_reply("produce_food", {
+        code, report = self._invoke(data=_reply("produce_food", usage={
             "input_tokens": 25, "output_tokens": 4, "cached_tokens": 0,
         }))
         self.assertEqual(code, 0)
@@ -68,7 +65,7 @@ class JevConnectionTests(unittest.TestCase):
         self.assertEqual(report.count("tokens: unknown"), 3)
 
     def test_bad_choice_preserves_confirmed_usage(self):
-        code, report = self._invoke(data=_reply(_KEY, {"input_tokens": 15, "output_tokens": _KEY}))
+        code, report = self._invoke(data=_reply(_KEY, usage={"input_tokens": 15, "output_tokens": _KEY}))
         self.assertEqual(code, 1)
         self.assertIn("Input tokens: 15", report)
         self.assertIn("Output tokens: unknown", report)

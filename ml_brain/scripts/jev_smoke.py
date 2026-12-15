@@ -1,4 +1,4 @@
-"""Local Jev checks. Only explicit Connection, Settlement and Nation modes use TypeSafe."""
+"""Offline by default. Connection, live, settlement, nation and --role opt into paid TypeSafe calls."""
 
 import argparse
 import json
@@ -14,6 +14,16 @@ from . import episode_usage, ml_brains_provider_probe
 
 
 ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "scenarios/experiments/ml-brains-jev-smoke.toml"
+
+
+def select_nation(config):
+    """Move the model to nation 0 before normal assignment and backend validation."""
+    config["variant"] = "jev-nation-smoke"
+    model = config["agents"].pop("jev_settlement")
+    config["agents"]["jev_nation"] = dict(model, role="nation")
+    assignment = config["assignment"]
+    assignment["nation"] = {entity: "jev_nation" for entity in assignment.pop("settlement")}
 
 
 def _bridge(env):
@@ -30,9 +40,14 @@ def _bridge(env):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", nargs="?", default="offline", type=str.lower,
-                        choices=("offline", "connection", "settlement", "nation"))
-    mode = parser.parse_args(argv).mode
+    parser.add_argument("mode", nargs="?", type=str.lower,
+                        choices=("offline", "connection", "live", "settlement", "nation"))
+    parser.add_argument("--role", type=str.lower, choices=("settlement", "nation"),
+                        help="Run a paid episode (live defaults to settlement).")
+    args = parser.parse_args(argv)
+    if args.role and args.mode not in (None, "live"):
+        parser.error("--role can only be used alone or with live")
+    mode = args.role or ("settlement" if args.mode == "live" else args.mode or "offline")
     if mode == "connection":
         return ml_brains_provider_probe.main(["--provider", "jev"])
     if Path.cwd() != ROOT:
@@ -51,10 +66,10 @@ def main(argv=None):
 
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, env=env).strip()
         variant = "jev-smoke" if mode == "settlement" else "jev-nation-smoke"
-        output = Path("target/ml-brains") / f"{variant}-{uuid4().hex}"
+        output = Path(".local/experiments/agent-infrastructure/smoke") / f"{variant}-{uuid4().hex}"
         print(f"Episode directory: {output}", flush=True)
-        status = brains(["run", f"scenarios/experiments/ml-brains-{variant}.toml",
-                         "--bridge", bridge, "--output", str(output), "--revision", revision])
+        status = brains(["run", str(CONFIG), "--bridge", bridge, "--output", str(output),
+                         "--revision", revision], configure_run=select_nation if mode == "nation" else None)
         if status:
             return status
         report = episode_usage.summarize([output])

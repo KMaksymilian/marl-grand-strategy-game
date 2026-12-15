@@ -1,5 +1,6 @@
 """Exercise the actual V3 planner with a deterministic local Choice transport."""
 
+from itertools import repeat
 import json
 import os
 import unittest
@@ -10,7 +11,7 @@ from ml_brain.__main__ import _build_backend
 from ml_brain.backends.jev import JevBackend
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.space import PolicySpace
-from ml_brain.tests.test_brains_jev import _context, _NATION, _SETTLEMENT
+from ml_brain.tests.helpers.jev import NATION, SETTLEMENT, make_context, scripted_transport
 
 
 def trade_actions():
@@ -26,7 +27,7 @@ def trade_actions():
     }
 
 
-OPENING = dict(_SETTLEMENT, gold=6, inventory={"stored": {"Wood": 4}}, needs_per_turn={},
+OPENING = dict(SETTLEMENT, gold=6, inventory={"stored": {"Wood": 4}}, needs_per_turn={},
                trade={"market_offers": [], "known_markets": []}, trade_partners=[])
 
 
@@ -34,27 +35,18 @@ class StageTwoJev(unittest.TestCase):
     def backend(self, command, **kwargs):
         calls = []
 
-        def respond(body, key, deadline):
-            payload = json.loads(body)
-            calls.append(payload)
-            answers = {}
-            for name, question in payload["questions"].items():
-                choices = question["criteria"]
-                value = command if "stop" in choices else next(iter(choices))
-                answers[name] = {"type": "choice", "choice": value}
-            return json.dumps({"answers": answers}).encode()
-
+        respond = scripted_transport(repeat(command), calls=calls)
         backend = JevBackend(transport=respond, space=PolicySpace(), **kwargs)
         self.addCleanup(backend.close)
         return backend, calls
 
     def test_two_calls_for_tax_and_storage(self):
         for kind, obs, domain, role in (
-            ("set_tax_rate", _NATION, {"name": "rate_bits", "min": 0, "max": 1065353216}, "nation"),
+            ("set_tax_rate", NATION, {"name": "rate_bits", "min": 0, "max": 1065353216}, "nation"),
             ("set_storage_order", OPENING, {"name": "resource", "values": ["Wood", "Grain"]}, "settlement"),
         ):
             backend, calls = self.backend(kind, max_requests=2)
-            action = backend.decide_candidates(obs, _context(role, {kind: [[domain]]}))["actions"][0]
+            action = backend.decide_candidates(obs, make_context(role, {kind: [[domain]]}))["actions"][0]
             self.assertEqual(len(calls), 2)
             options = calls[1]["questions"]["decision"]["criteria"]
             if role == "nation":
@@ -67,7 +59,7 @@ class StageTwoJev(unittest.TestCase):
     def test_conditional_pairs_and_single_item(self):
         for kind in trade_actions():
             backend, calls = self.backend(kind, max_requests=4 if kind == "order_caravan" else 3)
-            result = backend.decide_candidates(OPENING, _context("settlement", trade_actions()))
+            result = backend.decide_candidates(OPENING, make_context("settlement", trade_actions()))
             self.assertEqual(result["actions"][0]["offers"], [
                 dict(resource="Wood", side="buy", units=1, price_per_unit=1)
             ])
@@ -89,7 +81,7 @@ class StageTwoJev(unittest.TestCase):
             {"position": {"x": i, "y": 2}, "buildable": True, "occupancy": {"state": "empty"}}
             for i in range(16)
         ], building_types=[{"building_type": name} for name in ("farm", "mill")])
-        ctx = _context("settlement", {})
+        ctx = make_context("settlement", {})
         ctx.candidates["construct"] = [
             {"building_type": "farm", "sites": list(range(8))},
             {"building_type": "mill", "sites": list(range(8, 16))},
@@ -103,7 +95,7 @@ class StageTwoJev(unittest.TestCase):
         backend, calls = self.backend("publish_market_offers", strategy="sequential")
         def run(actor):
             from dataclasses import replace
-            context = replace(_context("settlement", trade_actions()), entity_id=actor)
+            context = replace(make_context("settlement", trade_actions()), entity_id=actor)
             return backend.decide_candidates(dict(OPENING, settlement_id=actor), context)
 
         with ThreadPoolExecutor(2) as pool:
@@ -113,9 +105,9 @@ class StageTwoJev(unittest.TestCase):
         self.assertEqual({json.loads(c["state"])["actor_id"] for c in calls}, {1, 2})
         limited, sent = self.backend("order_caravan", max_requests=1)
         with self.assertRaises(BackendError):
-            limited.decide_candidates(OPENING, _context("settlement", trade_actions()))
+            limited.decide_candidates(OPENING, make_context("settlement", trade_actions()))
         with self.assertRaises(TimeoutError):
-            limited.decide_candidates(OPENING, _context("settlement", trade_actions(), timeout=-1))
+            limited.decide_candidates(OPENING, make_context("settlement", trade_actions(), timeout=-1))
         self.assertEqual(len(sent), 1)
 
     @patch.dict(os.environ, {"TYPESAFE_API_KEY": "offline-test"})

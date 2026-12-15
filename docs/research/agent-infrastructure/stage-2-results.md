@@ -1,6 +1,8 @@
 # Etap II · wyniki offline i zakres zmian
 
-13 grudnia 2026 · [Projekt, poziomy i przykłady](stage-2-design.md) · [Metoda i komendy](stage-2-methodology.md) · [Dane wszystkich prób](stage-2-data.json) · [Przewodnik CLI](../../planning/ml-brains/cli.md)
+13 grudnia 2026 · [Projekt, poziomy i przykłady](stage-2-design.md) · [Metoda i komendy](stage-2-methodology.md) · [Przewodnik CLI](../../planning/ml-brains/cli.md)
+
+Lokalne archiwum pomiarów z 13 grudnia 2026 to `.local/experiments/agent-infrastructure/stage-2/stage-2-data.json`. Git nie przechowuje tego pliku.
 
 **W pakiecie pięciu komend liczba symulowanych żądań spadła o 80,29%, a ich łączna objętość o 83,32%.** Silnik wykonał jednak o 663 polecenia mniej. Oszczędności zależą od rozkładu akcji, zwłaszcza częstego wyboru magazynu. Nie uruchomiono płatnej inferencji ani treningu. Jakość decyzji Jeva pozostaje nieznana.
 
@@ -80,4 +82,4 @@ Przeszły 162 testy Pythona z mostem Rust release, w tym odtworzenie czterech tu
 | Polityki w `ml_brain/policies/` | `space.py`, `discretization.py`, `profiles.py`, `candidates.py`, `numeric.py`, `rl.py`, `observations.py` |
 | Pomiary w `ml_brain/scripts/` | `actor_benchmark.py`, `decision_benchmark.py`, `episode_usage.py` |
 | Testy w `ml_brain/tests/` | `test_brains_jev_demo.py`, `test_episode_usage.py`, `test_compression.py`, `test_discretization.py`, `test_policy_rl.py`, `test_profiles.py`, `test_stage_two_benchmark.py`, `test_stage_two_jev.py` |
-| Dokumentacja | `docs/planning/ml-brains/cli.md` oraz w `docs/research/agent-infrastructure/` pliki `research-to-design.md`, `stage-2-design.md`, `stage-2-methodology.md`, `stage-2-results.md`, `stage-2-data.json` |
+| Dokumentacja | `docs/planning/ml-brains/cli.md` oraz w `docs/research/agent-infrastructure/` pliki `research-to-design.md`, `stage-2-design.md`, `stage-2-methodology.md`, `stage-2-results.md` |

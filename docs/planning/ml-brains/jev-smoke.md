@@ -7,14 +7,8 @@ Pierwsza kompilacja może pobrać zależności Cargo.
 
 ## 1. Sprawdź projekt bez opłat
 
-Uruchom jedno z poleceń odpowiednio w PowerShell lub Bash.
-
-```powershell
-.\scripts\jev-smoke.ps1
-```
-
 ```bash
-bash scripts/jev-smoke.sh
+python -m ml_brain.scripts.jev_smoke
 ```
 
 Domyślny tryb `Offline` buduje bridge w profilu release i uruchamia testy
@@ -27,8 +21,8 @@ Wybierz jeden sposób. Zmienna procesu ma pierwszeństwo, nawet gdy jest
 pusta. Tylko przy jej braku rzeczywisty backend szuka pliku `.env`
 w katalogu głównym projektu.
 
-- **Plik lokalny.** Skopiuj [.env.example](../../../.env.example) jako
-  `.env`, jeśli plik jeszcze nie istnieje. W prywatnym edytorze wpisz wartość
+- **Plik lokalny.** Utwórz `.env` w katalogu głównym projektu, jeśli plik
+  jeszcze nie istnieje. W prywatnym edytorze wpisz wartość
   po `TYPESAFE_API_KEY=` i zapisz plik w UTF-8. Użyj jednego przypisania,
   bez komentarza na końcu wiersza. Loader nie wykonuje poleceń powłoki.
   Sprawdź ignorowanie pliku przez `git check-ignore .env`.
@@ -58,14 +52,14 @@ niezaufanym zmianom ani nie uruchamiaj testów płatnych przy każdym pushu lub 
 
 ## 3. Wybierz pojedynczy test płatny
 
-**Każde polecenie z poniższej tabeli może spowodować opłatę.** Wybierz
-jedną komórkę. Zacznij od łączności i sprawdź wynik przed dalszymi próbami.
+**Każde polecenie z tabeli może spowodować opłatę.** Zacznij od
+łączności i sprawdź wynik przed dalszymi próbami.
 
-| Cel | PowerShell | Bash | Maks. żądań |
-| --- | --- | --- | ---: |
-| Łączność bez Rust | `.\scripts\jev-smoke.ps1 -Mode Connection` | `bash scripts/jev-smoke.sh Connection` | 1 |
-| Osada 0 | `.\scripts\jev-smoke.ps1 -Role Settlement` | `bash scripts/jev-smoke.sh --role settlement` | 40 |
-| Państwo 0 | `.\scripts\jev-smoke.ps1 -Role Nation` | `bash scripts/jev-smoke.sh --role nation` | 40 |
+| Cel | Polecenie | Maks. żądań |
+| --- | --- | ---: |
+| Łączność bez Rust | `python -m ml_brain.scripts.jev_smoke connection` | 1 |
+| Osada 0 | `python -m ml_brain.scripts.jev_smoke --role settlement` | 40 |
+| Państwo 0 | `python -m ml_brain.scripts.jev_smoke --role nation` | 40 |
 
 `Connection` wysyła jedno pytanie z opcjami `produce_food` i `produce_wood`.
 Oba identyfikatory są poprawne. `RESULT: PASS` potwierdza łączność
@@ -73,13 +67,8 @@ i dekodowanie. Próba nie ocenia jakości strategii. Raport pokazuje status
 HTTP, czas odpowiedzi i dostępne metadane tokenów. Kody wyjścia to 0
 dla sukcesu, 1 dla nieudanej próby oraz 2 dla błędu konfiguracji lub argumentów.
 
-W Pythonie wybierz jedno z **płatnych** poleceń. Tryb `live` bez roli
+Tryb `live` bez roli
 wybiera osadę. Uruchomienie modułu bez argumentów pozostaje offline.
-
-```bash
-python -m ml_brain.scripts.jev_smoke --role settlement
-python -m ml_brain.scripts.jev_smoke --role nation
-```
 
 [Wspólna konfiguracja](../../../scenarios/experiments/ml-brains-jev-smoke.toml)
 ustala seedy scenariusza 2026 i polityki 17. Dla państwa skrypt zmienia

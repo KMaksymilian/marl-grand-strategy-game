@@ -51,7 +51,6 @@ htmlcov/
 # Env
 .env
 .env.*
-!.env.example
 .venv
 env/
 venv/

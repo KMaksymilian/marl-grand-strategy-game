@@ -13,7 +13,7 @@ from time import monotonic
 from ..policies.codec import MAX_REPLY_BYTES
 from ..contracts import JsonObject
 from ..environment import _load_json
-from .base import BackendIdentity, ModelReply, ModelRequest
+from .base import BackendIdentity, CallMetrics, ModelReply, ModelRequest
 
 _HOST = "api.openai.com"
 _PATH = "/v1/responses"
@@ -138,7 +138,7 @@ def _tokens(usage: JsonObject, key: str) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-def _response(data: bytes, api_key: str) -> ModelReply:
+def _response(data: bytes, api_key: str, call: CallMetrics) -> ModelReply:
     """Parse reply status, decision text, and token counts while suppressing credential echoes."""
     payload = _load_json(data)
     model = payload.get("model")
@@ -147,9 +147,12 @@ def _response(data: bytes, api_key: str) -> ModelReply:
     usage = payload.get("usage")
     if not isinstance(usage, dict):
         usage = {}
+    details = usage.get("input_tokens_details")
+    call = replace(call, input_tokens=_tokens(usage, "input_tokens"), output_tokens=_tokens(usage, "output_tokens"),
+                   cached_tokens=_tokens(details, "cached_tokens") if isinstance(details, dict) else None)
     reply = ModelReply(
         "", status="error", model=model,
-        input_tokens=_tokens(usage, "input_tokens"), output_tokens=_tokens(usage, "output_tokens"),
+        input_tokens=call.input_tokens, output_tokens=call.output_tokens, api_calls=1, calls=(call,),
     )
     if payload.get("status") != "completed":
         return reply
@@ -170,8 +173,9 @@ def _remaining(deadline: float) -> float:
     return remaining
 
 
-def _post(body: bytes, api_key: str, deadline: float) -> ModelReply:
+def _post(body: bytes, api_key: str, deadline: float, call: CallMetrics) -> ModelReply:
     """Send an HTTPS request and decode its size-limited response within the shared deadline."""
+    start = monotonic()
     connection = HTTPSConnection(_HOST, timeout=_remaining(deadline))
     connection.set_debuglevel(0)
     try:
@@ -194,7 +198,9 @@ def _post(body: bytes, api_key: str, deadline: float) -> ModelReply:
                 _remaining(deadline)
                 data = response.read1(min(65536, _MAX_RESPONSE_BYTES + 1 - len(result)))
                 if not data:
-                    return _response(bytes(result), api_key)
+                    received = monotonic()
+                    reply = _response(bytes(result), api_key, replace(call, transport_s=received - start))
+                    return replace(reply, calls=(replace(reply.calls[0], decode_s=monotonic() - received),))
                 result.extend(data)
                 if len(result) > _MAX_RESPONSE_BYTES:
                     return ModelReply("", status="error")
@@ -241,16 +247,23 @@ class OpenAIBackend:
 
         def run(api_key: str, future: Future[ModelReply]) -> None:
             """Post the model request and publish its result or failure with elapsed time."""
+            call = None
             try:
-                reply = _post(self._body(request), api_key, deadline)
+                encoding = monotonic()
+                body = self._body(request)
+                call = CallMetrics("structured", 0, None, 1, len(request.prompt.encode()), len(body),
+                                   monotonic() - encoding, encoding - started)
+                reply = _post(body, api_key, deadline, call)
             except TimeoutError:
                 reply = ModelReply("", status="timeout")
             except Exception:
                 # Exceptions and provider response bodies can echo request data.
                 reply = ModelReply("", status="error")
             finished = monotonic()
+            if call is not None and not reply.calls:
+                reply = replace(reply, api_calls=1, calls=(call,))
             if finished >= deadline:
-                reply = ModelReply("", status="timeout")
+                reply = replace(reply, text="", status="timeout")
             future.set_result(replace(reply, elapsed_s=finished - started))
 
         with self._lock:

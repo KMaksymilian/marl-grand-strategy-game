@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -190,6 +191,7 @@ class DualRoleEnvironment:
         try:
             self._process = subprocess.Popen(
                 [str(path) for path in self._source_paths],
+                env={k: v for k, v in os.environ.items() if k != "TYPESAFE_API_KEY"},
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
             )

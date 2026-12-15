@@ -2,7 +2,7 @@
 
 from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, SettlementModelAgent
 from .policies.assignment import AssignmentPolicy
-from .policies.rl import NumericActionSpace, RLAgent
+from .policies.rl import MaskedAgent, NumericActionSpace, RLAgent, replay_trace
 from .backends.base import BackendIdentity, ModelBackend, ModelReply, ModelRequest
 from .contracts import (
     DecisionContext,
@@ -28,6 +28,7 @@ __all__ = [
     "DualRoleEnvironment",
     "EpisodeOrchestrator",
     "EpisodeSummary",
+    "MaskedAgent",
     "ModelBackend",
     "ModelReply",
     "ModelRequest",
@@ -46,5 +47,6 @@ __all__ = [
     "TurnRequest",
     "TurnResponse",
     "TurnState",
+    "replay_trace",
     "serialize_step_request",
 ]

@@ -3,12 +3,13 @@
 import base64
 import csv
 import hashlib
+import json
 import math
 import os
 import tempfile
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from pathlib import Path
 
 from ..policies.assignment import AssignmentPolicy
@@ -31,6 +32,19 @@ _RULE_FILES = (
 def _sha256(data: bytes) -> str:
     """Return the SHA-256 digest of the supplied bytes as lowercase hexadecimal."""
     return hashlib.sha256(data).hexdigest()
+
+
+def _result_payload(result: TurnResponse) -> JsonObject:
+    """Snapshot dataclasses without recursively copying the already-JSON observations.
+
+    The round trip turns integer actor IDs into strings before the canonical sort
+    for hashing and replay. In particular "10" must sort before "2".
+    """
+    encoded = json.dumps(
+        result, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+        default=lambda obj: {field.name: getattr(obj, field.name) for field in fields(obj)},
+    )
+    return _load_json(encoded.encode("utf-8"))
 
 
 def _file_sha256(path: Path) -> str:
@@ -265,8 +279,17 @@ class EpisodeJournal:
             "turn": self._confirmed_turn,
             "bindings": [asdict(binding) for binding in intent.bindings],
             "choices": [
-                {"role": choice.role, "entity_id": choice.entity_id, "status": choice.status,
-                 "actions": [dict(action) for action in choice.actions]}
+                {
+                    "role": choice.role, "entity_id": choice.entity_id, "status": choice.status,
+                    "actions": [dict(action) for action in choice.actions],
+                    "queue_s": choice.queue_s,
+                    **({"provider": {
+                        "model": choice.model, "api_calls": choice.api_calls,
+                        "input_tokens": choice.input_tokens, "output_tokens": choice.output_tokens,
+                        "elapsed_s": choice.elapsed_s, "catalog_hit": choice.catalog_hit,
+                        "calls": [asdict(call) for call in choice.calls],
+                    }} if choice.api_calls is not None else {}),
+                }
                 for choice in intent.choices
             ],
             "request_b64": base64.b64encode(intent.request_bytes).decode("ascii"),
@@ -286,8 +309,7 @@ class EpisodeJournal:
             or closing.episode_ended != (turn == self._horizon)
         ):
             raise ValueError("result does not match the expected closing state")
-        # Replay reads actor IDs as JSON object keys, so hash them as strings.
-        payload = _load_json(_json_line(asdict(result)))
+        payload = _result_payload(result)
         self._append_event({
             "kind": "result", "turn": turn, "result": payload,
             "result_sha256": _sha256(_json_line(payload)[:-1]),

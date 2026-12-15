@@ -252,7 +252,27 @@ def _operations_metrics(rows: _Rows, intent: TurnIntent) -> None:
         "input_tokens": sum(input_tokens) if input_tokens else None,
         "output_tokens": sum(output_tokens) if output_tokens else None,
         "turn_seconds": intent.elapsed_s,
+        "actor_queue_seconds": sum(choice.queue_s for choice in intent.choices),
     })
+    providers = [choice for choice in intent.choices if choice.api_calls is not None]
+    if providers:
+        calls = [call for choice in providers for call in choice.calls]
+        cached = [call.cached_tokens for call in calls if call.cached_tokens is not None]
+        rows.scalars({
+            "api_calls": sum(choice.api_calls for choice in providers),
+            "questions": sum(call.questions for call in calls),
+            "context_bytes": sum(call.context_bytes for call in calls),
+            "request_bytes": sum(call.request_bytes for call in calls),
+            "unknown_input_calls": sum(call.input_tokens is None for call in calls),
+            "unknown_output_calls": sum(call.output_tokens is None for call in calls),
+            "cached_tokens": sum(cached) if cached else None,
+            "catalog_hits": sum(choice.catalog_hit is True for choice in providers),
+            "catalog_lookups": sum(choice.catalog_hit is not None for choice in providers),
+            "http_queue_seconds": sum(call.queue_s for call in calls),
+            "encode_seconds": sum(call.encode_s for call in calls),
+            "transport_seconds": sum(call.transport_s for call in calls if call.transport_s is not None),
+            "decode_seconds": sum(call.decode_s for call in calls if call.decode_s is not None),
+        })
 
 
 class TurnEvaluator:

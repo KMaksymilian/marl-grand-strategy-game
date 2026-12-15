@@ -1,6 +1,6 @@
 # CLI ML Brains
 
-Polecenia uruchamiaj w głównym katalogu checkoutu. CLI wymaga Pythona 3.11
+Polecenia uruchamiaj w głównym katalogu checkoutu. Projekt wymaga Pythona 3.12
 lub nowszego i binarki `simulation_bridge`. Referencje i replay działają
 bez kluczy API oraz bibliotek backendów modelowych.
 
@@ -31,6 +31,7 @@ zawierają komplet ustawień referencyjnych.
 | `version` | Wersja konfiguracji, obecnie `1`. |
 | `policy_seed` | Całkowity seed polityk. Przypisania wyprowadzają z niego seed osobno dla roli, aktora i tury. |
 | `actor_timeout_s` | Dodatni, skończony limit czasu pojedynczej decyzji w sekundach. |
+| `actor_workers` | Opcjonalna liczba równoległych pracowników w `run` i `compare`, od 1 do 64. Domyślna wartość 1 zachowuje kolejność sekwencyjną. |
 | `turn_decision_timeout_s` | Dodatni, skończony wspólny limit zbierania decyzji dla tury w sekundach. |
 | `bridge_timeout_s` | Dodatni, skończony limit pojedynczej wymiany z Rustem w sekundach. |
 | `[decision_contract]` | Włącza kontrakt kandydatów. Domyślnie `version = 3`. Można jawnie wybrać `version = 1` lub `version = 2`. Opcjonalne `command_limit` to limit komend na aktora i turę, domyślnie 4. Wartość 0 pozwala na abstencję. |
@@ -115,8 +116,27 @@ konstruktorów nie wykonuje inferencji. Nieużywane backendy nie są
 uruchamiane.
 
 [Diagnostyka dostawcy](../../../ml_brain/scripts/ml_brains_provider_probe.py)
-sprawdza po jednej decyzji modelowej dla każdej roli na obserwacji z Rust.
-Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
+z nazwą dostawcy jako argumentem pozycyjnym i `--bridge` sprawdza po jednej
+decyzji modelowej dla każdej roli na obserwacji z Rust. Wywołania Jeva
+mogą być płatne, także przy `run` ze [scenariuszem demonstracyjnym](../../../scenarios/experiments/ml-brains-jev-demo.toml).
+[Przewodnik Jeva](jev-smoke.md) opisuje klucz, konfigurację backendu,
+limity, testy obu ról i diagnostykę.
+
+Aby równolegle zbierać decyzje, wpisz np. `actor_workers = 4` przed
+pierwszą tabelą TOML. Aktorzy decydują na podstawie tego samego otwarcia
+tury, każdy w granicach własnej widoczności. Współdzielony backend musi
+jawnie obsługiwać współbieżność, jak Jev. Przy pracy równoległej oczekiwanie
+w kolejce zużywa czas aktora. Orkiestrator przywraca kolejność ról i ID
+przed wysłaniem jednego kroku do silnika.
+
+### Benchmarki offline
+
+Surowe dane zapisuj lokalnie w `.local/experiments/agent-infrastructure/`.
+Instrukcje ponownego pomiaru obejmują [pilotaż](../../research/agent-infrastructure/methodology.md)
+oraz [Stage II](../../research/agent-infrastructure/stage-2-methodology.md).
+Bez argumentu katalogu `decision_benchmark` używa `pilot/states` lub
+`stage-2/states` z opcją `--stage-2`. Flaga `--capture` odświeża migawki.
+Do zachowania kilku serii wskaż każdorazowo nowy katalog.
 
 ## Artefakty i kody wyjścia
 
@@ -124,6 +144,19 @@ Opcje pokazuje `python -m ml_brain.scripts.ml_brains_provider_probe --help`.
 `--output` po potwierdzeniu całego horyzontu przez Rust. Sekcja
 `execution` manifestu zapisuje wariant, ustawienia trzech limitów czasu
 i konfigurację użytych agentów wraz z kluczami backendów agentów modelowych.
+Wartość `actor_workers` pojawia się w tej sekcji przy pracy równoległej.
+W zdarzeniu `intent` w `turns.jsonl` pole `choices[].queue_s` opisuje
+oczekiwanie aktora, a `choices[].provider.calls` zawiera dane poszczególnych
+wywołań Jeva. W `metrics.csv` zakres `operations` rozdziela żądania
+(`api_calls`) i pytania (`questions`). Sprawdź `unknown_input_calls`
+i `unknown_output_calls` przed interpretacją sum tokenów. Po błędzie lub
+przekroczeniu czasu suma może obejmować tylko potwierdzoną część zużycia.
+Brak danych ma postać `null` w JSON i pustej komórki w CSV. Rozmiar
+w bajtach nie określa liczby tokenów.
+
+[Raport zużycia Jeva](jev-smoke.md#4-sprawdź-wynik-i-zużycie)
+możesz obliczyć offline dla jednego lub kilku ukończonych epizodów.
+
 `compare` zapisuje przebiegi pod
 `<output>/<scenario-id>/<scenario-seed>/<variant-id>/` i raport
 `<output>/comparison.json`. Raport ma ścieżki przebiegów, przyczyny

@@ -1,0 +1,33 @@
+# Od badań do implementacji
+
+Kolejny etap opisuje [wersjonowaną przestrzeń decyzji Stage II](stage-2-design.md).
+Poniższy opis zachowuje punkt odniesienia z PR #83.
+
+Autorów, lata, tytuły i identyfikatory podano w [przeglądzie](literature-review.md) i [bibliografii](references.bib). Poniższe decyzje dotyczą gałęzi `feature/adaptive-decision-infrastructure`. Punktem odniesienia był lokalny `develop` (49a08a2). `feature/jev-demo` (9eb89fb) miała jeden własny commit i brakowało jej dziewięciu z develop. Przenieśliśmy obsługę Choice, scenariusz, integrację CLI i testy selektywnie. Zachowaliśmy m.in. uwzględnianie plików startowych w skrótach i odtwarzanie dzienników z wielocyfrowymi ID.
+
+## Granice systemu
+
+Rust ustala widoczność i domeny V3. Python otrzymuje przez JSONL stan otwarcia. [Orkiestrator](../../../ml_brain/orchestrator.py) przypisuje seedy i przekazuje każdemu aktorowi kopię jego obserwacji i kandydatów. [CandidatePacket](../../../ml_brain/policies/candidates.py) aktualizuje rezerwacje i pola zależne od prefiksu. [DecisionCodec](../../../ml_brain/policies/codec.py) sprawdza kształt i uprawnienia roli. Wszystkie polecenia trafiają w ustalonej kolejności do jednego kroku Rust. Silnik rozstrzyga też przypadki, których nie da się ustalić na otwarciu, np. finansowanie karawany po dotacji. Dostępność w masce nie gwarantuje zastosowania.
+
+| Zakres i pochodzenie | Decyzja, różnice i uzasadnienie | Ryzyko i kontrola |
+|---|---|---|
+| OPT-01, 13, 14 · własne | Pomiar osobno dla symulacji, zapisu, widoku modelu i transportu. W dzienniku kodujemy płytko pola dataclass, po czym konwertujemy ID przez JSON przed sortowaniem. | Sprawdzamy skróty, replay i czas trwałego zapisu. Brak izolowanego licznika czasu serializacji Rust. |
+| OPT-02, 03, 08 · inspiracja R03, R06a/b | [Widoki](../../../ml_brain/policies/observations.py) zachowują pełną obserwację dla reguł. Katalog bazowy obejmuje typy budynków, receptury, koszty, wymagania i efekty. Stan zawiera zasoby, aktywne modyfikatory, miejsca i wyniki tury. Tabele opisują kolumny wspólne i zachowują pola opcjonalne w `extras`. Skorzystał też prompt tekstowy V3 w wersji 2 dla OpenAI i Falcona. | Semantyczny skrót Jeva jest stratny. H1 bada osobno rozmiar i jakość. Testy obejmują zero, brak pola, wiek ceny, wybrany rynek i zgodność aktora. |
+| OPT-04, 07 · analogia R01, inspiracja R02 | Zachowujemy istniejące drzewo warunkowe. Sekwencja typu, celu, parametrów i dodatkowych pozycji wynika z pakietu. Symulacja jednego kroku na kopii wyznacza dzieci dla każdego rodzica. | Ceny i ilości pozostają sekwencyjne. Pytanie warunkowe ma jawny prefiks, wyłącznie pasująca odpowiedź aktualizuje właściwy pakiet. Test H2 porównuje liście i ich maski. |
+| OPT-05 · własne, inspiracja R05 | [discretize](../../../ml_brain/policies/numeric.py) wybiera równomierne rangi w legalnej domenie liczb całkowitych. Podatek V3 próbkowany w skali ułamka, potem kodowany do binary32. Identyfikatory bez kwantyzacji. | Przy 9 punktach pełnego przedziału podatku krok wynosi 0,125. Znika np. 0,1 i odrębne −0. Cena lub wielkość rekrutacji może ominąć próg opłacalności. Bez `bins` pozostaje pełna domena. |
+| OPT-06 · inspiracja T01, T02, R02 | [Planer](../../../ml_brain/backends/jev_plan.py) pomija jednoznaczne etapy. Dla małych końcówek polecenia prezentuje do 16 legalnych par w jednym Choice. Dla innych par może zadać pytanie nadrzędne i pytania warunkowe. Duże domeny dzieli na maksymalnie 16 grup, z wyborem bezpośrednim do 64 pozycji w trybie adaptive. | H3 i H4. Tryb batch lub ostatnie żądanie pozwala na 24 rodziców, standardowo do 8. Najwyżej 64 dzieci na rodzica, 192 pary łącznie, 24 000 bajtów stanu i pytań przed opakowaniem. Przy czasie do 10 ms pomija planowanie par. To parametry inżynierskie, nie limity modelu. |
+| OPT-09 · inspiracja R07 | LRU do 8 katalogów na instancję, SHA-256 kanonicznych definicji, kopie na wyjściu. Osobny skrót pełnej konfiguracji w manifeście. Encoder pamięta ostatnią macierz statyczną. Zarys aktora powstaje raz na decyzję. | H6. Zmiana treści tworzy nową wersję. Brak współdzielenia stanu dynamicznego i odpowiedzi. Koszt haszowania pozostaje. |
+| OPT-10, 11 · własne, inspiracja R02, R03 | [Transport](../../../ml_brain/backends/jev_transport.py) używa puli HTTP/1.1 i TLS w bibliotece standardowej. Jeden właściciel połączenia, limit odpowiedzi 1 MiB, brak powtórzeń POST. Grupy aktorów z tym samym stanowym wykonawcą pracują kolejno. Jev deklaruje izolowane decyzje. | H5 i H6. Kolejka zużywa czas. Po przekroczeniu terminu działający wątek zachowuje miejsce. Serwer mógł już naliczyć opłatę. Limit współbieżności nie zapewnia limitu tokenów/s. |
+| OPT-12 · zasada R04, inspiracja R01, R03, R05 | [MaskedAgent](../../../ml_brain/policies/rl.py) koduje obserwację raz na pakiet. Stabilna głowica typów zawiera STOP na indeksie 0. Parametry mają indeksy lokalne i rzadkie maski. Ślad przechowuje domenę, indeks i wartość każdego wyboru. | Sprawdzamy replay przed uczeniem, bez funkcji nagrody. Wypełnienie macierzy do maksimum w grupie zachowuje maskę i ID. Testujemy równoległe instancje środowiska. |
+
+## Semantyka i ograniczenia
+
+Bilans ostatniej tury odejmuje od produkcji zużycie populacji, budowy i produkcji. Nie opisuje całej zmiany zapasów po handlu i stratach. Osobno podajemy stan minus potrzeby jednej tury i zajętość magazynu. Podajemy dostępnych i zgłoszonych pracowników, ostatnie zaspokojenie potrzeb, ceny z datą obserwacji, utrzymanie oraz parametry receptur i terenu tylko w odpowiednich widokach. Nie wyliczamy prognozy efektywnej produktywności z uproszczonej kopii reguł Rust. Dekrety i ich efekty pozostają w widoku bieżącym. Nie przenosimy do polityki zawartości plików reguł spoza obserwacji.
+
+## Rozwiązania odłożone
+
+- Beam search i progi ufności wymagają walidacji na grach. Prawdopodobieństwo opcji nie mierzy skuteczności strategii. Szeroka spekulacja zwiększyła liczbę pytań w E.
+- Pełny graf z osobnym planistą LLM powielałby dostępne zależności pakietu. Nie cache’ujemy domen po wydaniu polecenia, bo mogły się zmienić zasoby, pojemność i wolne miejsca.
+- Dodatkowy model kompresji, SGLang, trwały stan dostawcy i cache odpowiedzi nie mają tu wykazanego uzasadnienia. Odpowiedzi są zawsze pobierane od skonfigurowanego transportu.
+- Własny format binarny i zmiany w Rust wymagają osobnego pomiaru kosztu po stronie silnika. Obecny protokół nadal powtarza katalog na łączu lokalnym.
+- HTTP/2, zewnętrzny klient async, ponowienia i limiter oparty na kwotach organizacji wymagają pomiaru usługi i znajomości limitów. Obecny scheduler służy oczekiwaniu na I/O. Nie zakłada skalowania CPU przez wątki ani grupowania inferencji GPU.

@@ -1,7 +1,9 @@
 //! The events of one turn as lines for the event log.
 use simulation_core::military::BattleSide;
 use simulation_core::nation::diplomacy::{DiplomaticEvent, Treaty};
-use simulation_core::simulation::{ActionOutcome, SimulationTurnReport};
+use simulation_core::simulation::{
+    ActionOutcome, NationActionEffect, NationActionOutcome, SimulationTurnReport,
+};
 use std::collections::BTreeSet;
 
 fn treaty(treaty: Treaty) -> &'static str {
@@ -59,7 +61,29 @@ fn diplomatic(nation: u32, event: &DiplomaticEvent) -> Option<String> {
 }
 
 pub fn describe(report: &SimulationTurnReport) -> Vec<String> {
-    let mut lines = Vec::new();
+    // What each nation decided (by its agents or a script) and what came of
+    // it; applied diplomacy is told by the diplomatic events below.
+    let mut lines: Vec<String> = report
+        .nation_decisions
+        .iter()
+        .flat_map(|decision| {
+            decision
+                .results
+                .iter()
+                .filter_map(|result| match &result.outcome {
+                    NationActionOutcome::Applied {
+                        effect: NationActionEffect::Diplomacy { .. },
+                    } => None,
+                    NationActionOutcome::Applied { effect } => {
+                        Some(format!("Nation {}: {effect:?}", decision.nation_id))
+                    }
+                    NationActionOutcome::Rejected { error } => Some(format!(
+                        "Nation {}: {:?} rejected: {error:?}",
+                        decision.nation_id, result.kind
+                    )),
+                })
+        })
+        .collect();
     let mut seen = BTreeSet::new();
     for (nation, turn) in &report.nations {
         for event in &turn.diplomacy {

@@ -56,6 +56,19 @@ fn the_demo_shows_alliances_trade_embargo_war_conquest_and_truce() {
         })
     }));
     assert!(snapshots.iter().any(|snapshot| snapshot.battles == vec![4]));
+    // The log tells what the nations decided: the levies and the march.
+    let events: Vec<_> = snapshots
+        .iter()
+        .flat_map(|snapshot| &snapshot.events)
+        .collect();
+    for decided in ["UnitsRecruited", "ArmyMarchOrdered"] {
+        assert!(
+            events
+                .iter()
+                .any(|event| event.starts_with("Nation 3: ") && event.contains(decided)),
+            "{events:?}"
+        );
+    }
     // Nation 3 conquers settlement 4: one nation of two settlements.
     let end = snapshots.last().unwrap();
     let conqueror = start.settlements[&SettlementId(3)].nation;

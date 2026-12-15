@@ -34,6 +34,7 @@ _MODEL_AGENTS = {"nation": NationModelAgent, "settlement": SettlementModelAgent}
 _BACKEND_OPTIONS = {
     "falcon": {"device", "dtype", "max_new_tokens", "local_files_only"},
     "openai": {"model", "max_output_tokens"},
+    "ollama": {"model", "host", "port", "context_tokens", "max_output_tokens", "temperature"},
 }
 
 
@@ -83,6 +84,10 @@ def _build_backend(config):
         from .backends.falcon import FalconBackend
 
         return FalconBackend(**options)
+    if config["kind"] == "ollama":
+        from .backends.ollama import OllamaBackend
+
+        return OllamaBackend(**options)
     from .backends.openai import OpenAIBackend
 
     return OpenAIBackend(**options)
@@ -95,9 +100,9 @@ def _validate_backends(config):
         name = f"backends.{key}"
         kind = _table(spec, name).get("kind")
         if kind not in _BACKEND_OPTIONS:
-            raise ValueError(f"{name} must select falcon or openai")
+            raise ValueError(f"{name} must select falcon, openai or ollama")
         _options(spec, _BACKEND_OPTIONS[kind] | {"kind"}, name)
-        if kind == "openai" and "model" not in spec:
+        if kind in ("openai", "ollama") and "model" not in spec:
             raise ValueError(f"{name}.model is required")
         if kind == "falcon" and type(spec.get("local_files_only", True)) is not bool:
             raise ValueError(f"{name}.local_files_only must be a boolean")
@@ -148,14 +153,16 @@ class _Runtime:
                 _options(spec, {"kind"}, name)
                 roles[key] = _AGENT_TYPES[kind][0]
                 continue
-            if kind not in ("abstain", "model"):
+            if kind not in ("abstain", "model", "guided_model"):
                 raise ValueError(f"{name} has an unknown agent kind")
-            options = {"kind", "role", "backend"} if kind == "model" else {"kind", "role"}
+            options = {"kind", "role", "backend"} if kind in ("model", "guided_model") else {"kind", "role"}
             _options(spec, options, name)
             role = spec.get("role")
             if role not in _ROLES:
                 raise ValueError(f"{name}.role must select nation or settlement")
-            if kind == "model" and spec.get("backend") not in backends:
+            if kind == "guided_model" and role != "nation":
+                raise ValueError(f"{name}: guided models are available for nations only")
+            if kind in ("model", "guided_model") and spec.get("backend") not in backends:
                 raise ValueError(f"{name} must select a configured backend")
             roles[key] = role
         return cls(
@@ -182,7 +189,7 @@ class _Runtime:
     def build_backends(self, agents, cleanup):
         """Create one backend per selected provider key and register each instance for cleanup."""
         backends = {}
-        for key in sorted({spec["backend"] for spec in agents.values() if spec["kind"] == "model"}):
+        for key in sorted({spec["backend"] for spec in agents.values() if spec["kind"] in ("model", "guided_model")}):
             backend = _build_backend(self.backends[key])
             cleanup.callback(backend.close)
             backends[key] = backend
@@ -195,6 +202,9 @@ class _Runtime:
             kind, role = spec["kind"], spec["role"]
             if kind == "model":
                 agent = _MODEL_AGENTS[role](backends[spec["backend"]])
+            elif kind == "guided_model":
+                from .policies.guided import GuidedNationAgent
+                agent = GuidedNationAgent(backends[spec["backend"]])
             elif kind == "abstain":
                 agent = _AbstainAgent()
             else:

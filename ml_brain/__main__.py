@@ -384,6 +384,25 @@ def _parser():
     """Define the arguments for the run, compare, and replay subcommands."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("train", "evaluate"):
+        command = commands.add_parser(name)
+        command.add_argument("--bridge", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--workers", type=int, default=1)
+        if name == "train":
+            command.add_argument("--episodes", type=int, default=1)
+            command.add_argument("--resume", type=Path)
+            command.add_argument("--self-play", action="store_true", default=None)
+            command.add_argument("--seed", type=int)
+            command.add_argument("--bounded", action="store_true", default=None)
+            command.add_argument("--mode", choices=("balanced", "gold", "sum", "geometric"))
+        else:
+            command.add_argument("--checkpoint", type=Path)
+            command.add_argument("--seat", type=int, choices=range(5), default=0)
+            command.add_argument("--baseline", choices=("random", "reference"), default="random")
+            command.add_argument("--map-seed", type=int, default=2114)
+            command.add_argument("--world-seed", type=int, default=2026)
+            command.add_argument("--seed", type=int, default=99)
     for name in ("run", "compare"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -405,7 +424,10 @@ def main(argv=None, *, configure_run=None):
     """Dispatch the requested experiment command and print its report or an error for that command."""
     args = _parser().parse_args(argv)
     try:
-        if args.command == "replay":
+        if args.command in ("train", "evaluate"):
+            from .episodes.training import execute_td
+            payload, status = execute_td(args), 0
+        elif args.command == "replay":
             report = EpisodeReplay(
                 args.artifact, binary_path=args.bridge, scenario_path=args.scenario,
                 timeout_s=_timeout(args.bridge_timeout_s, "bridge timeout"),

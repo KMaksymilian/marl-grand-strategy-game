@@ -13,7 +13,7 @@ from ..contracts import (
 from .candidates import CandidatePacket
 from .reference import ReferenceNationAgent, ReferenceSettlementAgent
 
-PROFILE = "faction-v1"
+PROFILE = "faction-v2"
 # Cross three nation profiles with three synchronized settlement profiles.
 _LENGTHS = (0, 1, 5)
 _EXCLUSIVE = (
@@ -51,7 +51,7 @@ class Plan:
 def faction(state: TurnState, nation_id: int, p0: int) -> Faction:
     contract = state.decision_contract
     if contract is None or (contract.version, contract.command_limit) != (3, 5):
-        raise ValueError("faction-v1 requires V3 and five commands per actor")
+        raise ValueError("faction-v2 requires V3 and five commands per actor")
     nation = state.nation_observations[nation_id]
     ids = sorted(row["settlement_id"] for row in nation["settlements"])
     contexts = (DecisionContext(
@@ -83,6 +83,20 @@ def _parameter(stage, index, packet):
     return options[index % len(options)]
 
 
+def _funded_route(town, command):
+    """Conservative opening filter. Rust still resolves competing reservations."""
+    if not any(p["settlement_id"] == command["receiver_id"] and p["trade_allowed"]
+               for p in town["trade_partners"]):
+        return False
+    gold = town["gold"]
+    for offer in command["offers"]:
+        if offer["side"] == "buy":
+            gold -= offer["units"] * offer["price_per_unit"]
+        elif town["inventory"]["stored"].get(offer["resource"], 0) < offer["units"]:
+            return False
+    return gold >= 0
+
+
 def _packet(observation, context, profile):
     if not profile:
         return ()
@@ -104,9 +118,10 @@ def _packet(observation, context, profile):
                 stage.options[0]
             except IndexError:
                 # A dead branch cannot emit a partially parameterized command.
-                return tuple(packet.choice().get("actions", ()))
+                return ()
             packet.choose(_parameter(stage, index, packet))
-    return tuple(packet.choice().get("actions", ()))
+    return tuple(a for a in packet.choice().get("actions", ())
+                 if a["type"] != "order_caravan" or _funded_route(observation, a))
 
 
 def _combine(view, decide):

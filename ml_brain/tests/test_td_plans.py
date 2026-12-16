@@ -1,11 +1,11 @@
-"""Independent, offline coverage of the faction-v1 decision profile."""
+"""Independent, offline coverage of the faction-v2 decision profile."""
 
 from dataclasses import replace
 from random import Random
 import unittest
 
 from ml_brain.contracts import DecisionContract, TurnState
-from ml_brain.policies.plans import RandomAgent, faction, plans
+from ml_brain.policies.plans import RandomAgent, faction, plans, _funded_route
 
 
 def opening(bits):
@@ -23,6 +23,19 @@ def opening(bits):
 
 
 class PlanTests(unittest.TestCase):
+    def test_caravan_visibility_and_budget(self):
+        partner = dict(settlement_id=2, trade_allowed=False)
+        town = dict(trade_partners=[partner], gold=1, inventory={"stored": {"Bread": 1}})
+        offer = dict(side="sell", resource="Bread", units=1, price_per_unit=2)
+        command = dict(receiver_id=2, offers=[offer])
+        self.assertFalse(_funded_route(town, command))
+        partner["trade_allowed"] = True
+        self.assertTrue(_funded_route(town, command))
+        offer["units"] = 2
+        self.assertFalse(_funded_route(town, command))
+        offer["side"] = "buy"
+        self.assertFalse(_funded_route(town, command))
+
     def test_tiny_exhaustive_tax_domain(self):
         # Only one tax change can apply per packet. The town can only pass.
         for bits, expected in [

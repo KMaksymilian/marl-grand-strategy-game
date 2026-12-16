@@ -35,6 +35,7 @@ system overview to functional areas and implementation references.
 - [Configuration](architecture/implementation/configuration.md)
 - [Building productivity](architecture/implementation/building_productivity.md)
 - [ML Brains turn contract](architecture/implementation/turn_contract.md) · [Rust–Python environment](architecture/implementation/rust_python_environment.md) · [CLI](planning/ml-brains/cli.md)
+- [Independent TD-FALCON and MARL](rl/README.md) · [Pilot results](rl/results.md) · [Scientific validation](rl/science.md)
 
 ## Architectural decisions
 
@@ -45,6 +46,7 @@ system overview to functional areas and implementation references.
 - [World and blueprint encapsulation](decisions/0005-world-blueprint-encapsulation.md)
 - [Information scope for the thesis](decisions/0006-thesis-information-scope.md)
 - [Shared turn contract for policy runners](decisions/0007-shared-turn-contract.md)
+- [One faction plan per V3 turn](decisions/0008-faction-plans.md)
 
 ## Plans and proposals
 

@@ -29,7 +29,7 @@ class TestExperiment(TestCase):
         def fake(binary, terrain, world, seed, settings, seats, **kwargs):
             for m in seats.values():
                 m.steps += 1
-                m.model.learn([0.], [1.], float(m.choose([0, 0], .2)))
+                m.model.learn([0.] * 198, [1.] * 203, float(m.choose([0, 0], .2)))
             return dict(factions=[], learners=list(seats), map_hash="test")
         with TemporaryDirectory() as tmp, patch.object(tr, "episode", side_effect=fake):
             root = Path(tmp)

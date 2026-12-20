@@ -389,6 +389,12 @@ def _parser():
         command.add_argument("--bridge", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)
         command.add_argument("--workers", type=int, default=1)
+        command.add_argument("--scenario", help="scenario path relative to repository or absolute")
+        command.add_argument("--horizon", type=int)
+        command.add_argument("--nations", type=int)
+        command.add_argument("--settlements", type=int)
+        command.add_argument("--profile", choices=("faction-v2", "faction-economy-v1"))
+        command.add_argument("--candidate-limit", type=int)
         if name == "train":
             command.add_argument("--episodes", type=int, default=1)
             command.add_argument("--resume", type=Path)
@@ -396,13 +402,26 @@ def _parser():
             command.add_argument("--seed", type=int)
             command.add_argument("--bounded", action="store_true", default=None)
             command.add_argument("--mode", choices=("balanced", "gold", "sum", "geometric"))
+            command.add_argument("--train-maps", type=int, nargs="+")
+            command.add_argument("--vary-world-seed", action="store_true", default=None)
+            command.add_argument("--world-seed", type=int, dest="train_world_seed")
+            command.add_argument("--vigilance", type=float, nargs=3)
+            command.add_argument("--q-init", type=float)
+            command.add_argument("--epsilon-start", type=float)
+            command.add_argument("--epsilon-end", type=float)
+            command.add_argument("--decay", type=int)
+            command.add_argument("--no-updates", dest="updates", action="store_false", default=None)
         else:
             command.add_argument("--checkpoint", type=Path)
-            command.add_argument("--seat", type=int, choices=range(5), default=0)
-            command.add_argument("--baseline", choices=("random", "reference"), default="random")
-            command.add_argument("--map-seed", type=int, default=2114)
+            command.add_argument("--seat", type=int, default=0)
+            command.add_argument("--baseline", choices=("random", "reference", "pass", "economy"), default="random")
+            command.add_argument("--map-seed", type=int)
             command.add_argument("--world-seed", type=int, default=2026)
-            command.add_argument("--seed", type=int, default=99)
+            command.add_argument("--seed", type=int)
+    export = commands.add_parser("export-evaluation")
+    export.add_argument("--bridge", type=Path, required=True)
+    export.add_argument("--checkpoint", type=Path, required=True)
+    export.add_argument("--output", type=Path, required=True)
     for name in ("run", "compare"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -427,6 +446,9 @@ def main(argv=None, *, configure_run=None):
         if args.command in ("train", "evaluate"):
             from .episodes.training import execute_td
             payload, status = execute_td(args), 0
+        elif args.command == "export-evaluation":
+            from .episodes.training import export_evaluation
+            payload, status = export_evaluation(args.checkpoint, args.bridge, args.output), 0
         elif args.command == "replay":
             report = EpisodeReplay(
                 args.artifact, binary_path=args.bridge, scenario_path=args.scenario,

@@ -7,6 +7,7 @@ potwierdzeniu rozliczenia przez Rust. Do uruchomienia gry i treningu wystarczą
 lokalny most oraz Python z NumPy.
 
 - [Plan i zakres prac](roadmap.md)
+- [EVAL-01 · Zadanie dla kolejnego agenta i plan pełnej ewaluacji RL, MARL i HRL](evaluation-next.md)
 - [Wyniki treningu i zamrożonych porównań](results.md)
 - [Metoda i porównanie z Adaptive Resonance Lib](science.md)
 - [Bibliografia](references.md)

@@ -198,6 +198,10 @@ pub struct LastTurnObservation {
     /// Executed units by material, counted once at the host market.
     #[serde(default)]
     pub market_trade_units: ResourceTotals,
+    /// Executions at this settlement's own market, not mirrored caravan returns.
+    /// The sender ID is a participant in the local transaction, not a remote observation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub market_executions: Vec<MarketExecutionObservation>,
     /// Caravans funded and sent out.
     pub caravans_dispatched: usize,
     /// Caravan orders skipped because nothing could be funded, e.g. when the
@@ -207,6 +211,16 @@ pub struct LastTurnObservation {
     pub failed_projects: Vec<ProjectId>,
     /// Materials the owning nation took from last turn's production (§6).
     pub production_tax: ResourceTotals,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketExecutionObservation {
+    pub caravan_sender_id: SettlementId,
+    pub resource: ResourceType,
+    pub units: u32,
+    /// Side as seen from the host market.
+    pub side: OfferSide,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

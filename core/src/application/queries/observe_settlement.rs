@@ -4,9 +4,9 @@
 use crate::application::commands::settlement::contract::{OfferSide, OfferSpec};
 use crate::application::queries::observation::{
     BuildingObservation, BuildingTypeObservation, InventoryObservation, LastTurnObservation,
-    NationPolicyObservation, ProjectObservation, ProjectTarget, RecipeObservation, ResourceAmounts,
-    SettlementObservation, StatModifierObservation, TileObservation, TileState, TradeObservation,
-    TradePartner, WorkforceObservation,
+    MarketExecutionObservation, NationPolicyObservation, ProjectObservation, ProjectTarget,
+    RecipeObservation, ResourceAmounts, SettlementObservation, StatModifierObservation,
+    TileObservation, TileState, TradeObservation, TradePartner, WorkforceObservation,
 };
 use crate::application::queries::observation::{KnownMarketObservation, KnownMarketOffer};
 use crate::application::queries::troop_observation::troop_observations;
@@ -20,6 +20,7 @@ use crate::settlement::Settlement;
 use crate::settlement::projects::ProjectResult;
 use crate::settlement::turn_report::TurnReport;
 use crate::spatial::TileOccupancy;
+use crate::trade::execution::TradeSide;
 use crate::trade::offer::TradeOffer;
 use crate::world::{World, WorldError};
 
@@ -402,6 +403,20 @@ fn last_turn_observation(report: &TurnReport) -> LastTurnObservation {
         gold_received: report.trade.gold_received,
         market_trades: report.trade.market_trades.len(),
         market_trade_units,
+        market_executions: report
+            .trade
+            .market_trades
+            .iter()
+            .map(|trade| MarketExecutionObservation {
+                caravan_sender_id: trade.caravan_sender_id,
+                resource: trade.execution.resource.clone(),
+                units: trade.execution.units,
+                side: match trade.execution.side {
+                    TradeSide::Bought => OfferSide::Buy,
+                    TradeSide::Sold => OfferSide::Sell,
+                },
+            })
+            .collect(),
         caravans_dispatched: report.trade.caravans_dispatched.len(),
         unfunded_caravan_orders: report.trade.unfunded_caravan_orders.len(),
         completed_projects: ids(true),

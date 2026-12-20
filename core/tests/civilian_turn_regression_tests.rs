@@ -163,6 +163,19 @@ fn produced_goods_traded_by_caravan_meet_a_new_need_and_restore_growth() {
     assert_eq!(sale.execution.resource, stone);
     assert_eq!(sale.execution.units, STONE_PER_DELIVERY);
     assert_eq!(sale.execution.total_price(), price);
+    let market_observation = simulation.observe(SELLER).unwrap().last_turn.unwrap();
+    assert_eq!(market_observation.market_trades, 1);
+    assert_eq!(
+        market_observation.market_trade_units[&stone],
+        u64::from(STONE_PER_DELIVERY)
+    );
+    let [execution] = market_observation.market_executions.as_slice() else {
+        panic!("expected one host market execution");
+    };
+    assert_eq!(execution.caravan_sender_id, BUYER);
+    assert_eq!(execution.resource, stone);
+    assert_eq!(execution.units, STONE_PER_DELIVERY);
+    assert_eq!(execution.side, OfferSide::Sell);
     assert_eq!(
         simulation
             .settlement(BUYER)
@@ -179,6 +192,9 @@ fn produced_goods_traded_by_caravan_meet_a_new_need_and_restore_growth() {
     };
     assert_eq!(returned_caravan.outcome, CaravanOutcome::Traded);
     assert_eq!(returned_caravan.trades, vec![sale.execution.mirrored()]);
+    let sender_observation = simulation.observe(BUYER).unwrap().last_turn.unwrap();
+    assert!(sender_observation.market_executions.is_empty());
+    assert_eq!(sender_observation.market_trades, 0);
     assert_eq!(
         buyer_report.inventory.trade_received[&stone],
         u64::from(STONE_PER_DELIVERY)

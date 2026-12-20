@@ -42,6 +42,88 @@ def _needs(reports: list[JsonObject]) -> JsonObject:
                 min_coverage=worst, worst_local=min(local, default=None))
 
 
+def _material_totals(rows, key):
+    totals = defaultdict(int)
+    for row in rows:
+        for material, amount in row.get(key, {}).items():
+            if _amount(amount):
+                totals[material] += amount
+    return dict(sorted(totals.items()))
+
+
+def _trade_flows(state: TurnState, nation_id: int) -> JsonObject:
+    """Count actual host executions once, never cargo reservation or mirrored returns.
+
+    The host owns the transaction count and undirected volume. For external trades,
+    additionally credit the buyer's imports and seller's exports (each side separately,
+    not to be added to host volume). Ownership is evaluated at closing: conquests
+    precede allocation and trade. Old reports without execution details can still
+    supply aggregate volume; their internal/external split is explicitly unavailable.
+    """
+    owners = {town["settlement_id"]: owner
+              for owner, nation in state.nation_observations.items()
+              for town in nation["settlements"]}
+    internal, external, imports, exports = (defaultdict(int) for _ in range(4))
+    own_reports = []
+    split_complete = True
+    internal_count = external_count = 0
+    for host_id, town in state.settlement_observations.items():
+        report = town["last_turn"]
+        if not report:
+            raise ValueError("missing closing turn report")
+        host_owner = owners[host_id]
+        if host_owner == nation_id:
+            own_reports.append(report)
+        count = _amount(report["market_trades"])
+        executions = report.get("market_executions", [])
+        if count and "market_executions" not in report:
+            # Old bridge: cannot infer counterpart, or direction, from volume.
+            split_complete = False
+            continue
+        if count != len(executions):
+            raise ValueError("market execution count does not match host report")
+        totals = defaultdict(int)
+        for execution in executions:
+            units = _amount(execution["units"])
+            good = execution["resource"]
+            sender_owner = owners[execution["caravan_sender_id"]]
+            side = execution["side"]
+            if not units or side not in ("buy", "sell"):
+                raise ValueError("invalid market execution")
+            totals[good] += units
+            if host_owner == sender_owner:
+                if host_owner == nation_id:
+                    internal[good] += units
+                    internal_count += 1
+                continue
+            if host_owner == nation_id:
+                external[good] += units
+                external_count += 1
+            buyer, seller = (host_owner, sender_owner) if side == "buy" else (sender_owner, host_owner)
+            if buyer == nation_id:
+                imports[good] += units
+            if seller == nation_id:
+                exports[good] += units
+        if dict(totals) != report.get("market_trade_units", {}):
+            raise ValueError("market execution units do not match host report")
+
+    volume_complete = all(not r["market_trades"] or "market_trade_units" in r for r in own_reports)
+    def complete(value):
+        return value if split_complete else None
+
+    return dict(
+        market_trade_units_by_good=(_material_totals(own_reports, "market_trade_units")
+                                    if volume_complete else None),
+        trade_detail_complete=split_complete,
+        internal_market_trades=complete(internal_count),
+        external_market_trades_host=complete(external_count),
+        internal_trade_units_by_good=complete(dict(sorted(internal.items()))),
+        external_trade_units_host_by_good=complete(dict(sorted(external.items()))),
+        external_import_units_by_good=complete(dict(sorted(imports.items()))),
+        external_export_units_by_good=complete(dict(sorted(exports.items()))),
+    )
+
+
 @dataclass(frozen=True)
 class RewardCalculator:
     """Per-turn scalarization, project v1. Gold targets are per resident."""
@@ -105,6 +187,11 @@ class RewardCalculator:
         national = nation["last_turn"] if nation else None
         upkeep = (national["decree_upkeep"]["gold_paid"] + national["military"]["upkeep"]["gold_paid"]
                   if national else None)
+        warehouse_losses = _material_totals(reports, "lost")
+        tax_losses = {} if extinct else (national or {}).get("taxes", {}).get("stock_lost")
+        total_losses = _material_totals([{"lost": warehouse_losses}, {"lost": tax_losses or {}}], "lost")
+        loss_complete = (all("lost" in r for r in reports)
+                         and tax_losses is not None)
         return dict(
             reward=self._combine(g, needs["n"], p) if population else 0.0, g=g, p=p, **needs,
             population=population, population_ratio=ratio, gold=gold, gold_per_capita=per_capita,
@@ -116,5 +203,13 @@ class RewardCalculator:
                                     for i in after - before),
             market_trades=sum(r["market_trades"] for r in reports),
             production=sum(sum(r["produced"].values()) for r in reports),
+            production_by_good=_material_totals(reports, "produced"),
+            population_consumed_by_good=_material_totals(reports, "population_consumed"),
+            population_required_by_good=_material_totals(reports, "population_required"),
+            material_losses_by_good=total_losses if loss_complete else None,
+            warehouse_losses_by_good=warehouse_losses if all("lost" in r for r in reports) else None,
+            tax_stock_losses_by_good=tax_losses,
+            loss_detail_complete=loss_complete,
+            **_trade_flows(response.state, nation_id),
             buildings=sum(len(s["buildings"]) for s in towns),
         )

@@ -43,13 +43,30 @@ class SummaryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(rows, 100, 0.95)
 
-    def test_paired_clusters_weight_seeds_then_maps_equally(self):
-        blocks = {2: {"a": [1] * 10, "b": [0]}, 1: {"b": [0]}}
+    def test_crossed_clusters_resample_common_maps(self):
+        blocks = {2: {"a": {0: 1, 1: 1}, "b": {0: 0, 1: 0}},
+                  1: {"a": {1: 0, 0: 0}, "b": {0: 0, 1: 0}}}
         estimate = paired_bootstrap(blocks)
         self.assertEqual(estimate["mean"], 0.25)
         self.assertEqual(estimate, paired_bootstrap(dict(reversed(blocks.items()))))
-        # A bootstrap mean of one has probability 1/64, above the 97.5th percentile.
-        self.assertEqual((estimate["low"], estimate["high"]), (0, 0.75))
-        for bad in ({}, {1: {}}, {1: {"a": []}}, {1: {"a": [float("nan")]}}):
+        # Both selected training seeds and both sampled maps can land on the positive cell.
+        self.assertEqual((estimate["low"], estimate["high"]), (0, 1))
+        for bad in ({}, {1: {}}, {1: {"a": []}}, {1: {"a": [float("nan")]}},
+                    {1: {"a": [1]}, 2: {"b": [1]}},
+                    {1: {"a": {0: 1}, "b": {1: 1}}}, {1: {"a": [1], "b": [1, 1]}}):
             with self.assertRaises(ValueError):
                 paired_bootstrap(bad)
+
+    def test_report_materials_and_recompute_rewards_per_turn(self):
+        first = row(g=0., n=1., p=1., production_by_good={"Bread": 4},
+                    material_losses_by_good={"Bread": 2}, market_trade_units_by_good={"Wood": 7})
+        last = row("horizon", g=1., n=0., p=1., production_by_good={"Bread": 3, "Wood": 5},
+                   material_losses_by_good={"Wood": 2}, market_trade_units_by_good={"Wood": 3})
+        result = summarize([first, last], 2, 0.5)
+        self.assertEqual(result["production_by_good"], {"Bread": 7, "Wood": 5})
+        self.assertEqual(result["material_loss_units"], 4)
+        self.assertEqual(result["market_trade_units"], 10)
+        self.assertEqual(result["reward_modes"]["balanced"]["mean_reward"], 0)
+        self.assertEqual(result["reward_modes"]["gold"]["discounted_return"], 0.5)
+        del last["material_losses_by_good"]
+        self.assertIsNone(summarize([first, last], 2, 0.5)["material_loss_units"])

@@ -1,0 +1,328 @@
+{
+  "version": "EVAL-01-v1",
+  "contract": 3,
+  "command_limit": 5,
+  "historical_maps": [
+    2114,
+    2115,
+    2118,
+    2119,
+    2120,
+    2122,
+    2123,
+    2124
+  ],
+  "historical_geometry": {
+    "2114": "b4d634fcf286e4b08941c668c952e2d7ab39afe1939a106258c6553a894df857",
+    "2115": "542a377146f0fb1d6ceb57fc5f4d22599c66b674545aed7ce4d097c8de5a4409",
+    "2118": "ed00092ab3551554b68191216a63140b802ee413b720e25c23910975a12f3958",
+    "2119": "5cf80cb7c680467b029d54b213aa2add205418134ec2f658e91cf3405e3efcdd",
+    "2120": "a88ece26ca8f118de657a9a76ffc2b0b9eb7b6ce1cd369c77a36498ad9d4eb97",
+    "2122": "04517af3ebe50599f55b2186eaf9788b78788c4a81420f04d117d6eb931efb19",
+    "2123": "810849242d9c12888684957ec71a80f0e87fe8be879a9caf5f4c29846ba78805",
+    "2124": "a64ef34cbbf47ee5d38a22ff631923b289f0f1e355736a9c44dd91511cfa8083"
+  },
+  "exclusions": [
+    {
+      "seed": 3000,
+      "reason": "4: CapitalOutsideProvince { position: Position { x: 11, y: 32 }, expected_province: 5, actual_province: 20 }"
+    },
+    {
+      "seed": 3002,
+      "reason": "4: CapitalOutsideProvince { position: Position { x: 11, y: 32 }, expected_province: 5, actual_province: 20 }"
+    },
+    {
+      "seed": 3008,
+      "reason": "7: CapitalOutsideProvince { position: Position { x: 5, y: 24 }, expected_province: 6, actual_province: 20 }"
+    },
+    {
+      "seed": 3030,
+      "reason": "4: CapitalOutsideProvince { position: Position { x: 11, y: 32 }, expected_province: 5, actual_province: 20 }"
+    },
+    {
+      "seed": 3031,
+      "reason": "4: CapitalOutsideProvince { position: Position { x: 11, y: 32 }, expected_province: 5, actual_province: 20 }"
+    },
+    {
+      "seed": 3036,
+      "reason": "10: CapitalOutsideProvince { position: Position { x: 33, y: 20 }, expected_province: 19, actual_province: 20 }"
+    }
+  ],
+  "profiles": {
+    "reference100": {
+      "horizon": 100,
+      "scenario": "scenarios/continental-training.toml",
+      "maps": {
+        "train": [
+          {
+            "seed": 2114,
+            "geometry": "b4d634fcf286e4b08941c668c952e2d7ab39afe1939a106258c6553a894df857"
+          },
+          {
+            "seed": 2118,
+            "geometry": "ed00092ab3551554b68191216a63140b802ee413b720e25c23910975a12f3958"
+          }
+        ],
+        "calibration": [
+          {
+            "seed": 2115,
+            "geometry": "542a377146f0fb1d6ceb57fc5f4d22599c66b674545aed7ce4d097c8de5a4409"
+          }
+        ],
+        "validation": [
+          {
+            "seed": 2119,
+            "geometry": "5cf80cb7c680467b029d54b213aa2add205418134ec2f658e91cf3405e3efcdd"
+          },
+          {
+            "seed": 2122,
+            "geometry": "04517af3ebe50599f55b2186eaf9788b78788c4a81420f04d117d6eb931efb19"
+          }
+        ],
+        "test": [
+          {
+            "seed": 3001,
+            "geometry": "a697dba765e79894d30c156ac65cf5c0d5392873669c3f3f00563b953c4da9e0"
+          },
+          {
+            "seed": 3003,
+            "geometry": "93519b416e07819fb78e8dc915680fd1e0603099362656c1d06539ec4c70ed1e"
+          },
+          {
+            "seed": 3004,
+            "geometry": "3993bcdd0616a75aea8f767517b5d35287e753de7b2ff2d2c67f75ae11e88e2f"
+          },
+          {
+            "seed": 3005,
+            "geometry": "0aca30e6adad0f9184df479e0feb58f76abdfdf3a2e430d67ad492d766e23df3"
+          }
+        ]
+      }
+    },
+    "thesis500": {
+      "horizon": 500,
+      "scenario": "scenarios/continental-evaluation.toml",
+      "maps": {
+        "train": [
+          {
+            "seed": 3006,
+            "geometry": "b815d61f62e0065c7aa49f6587924951aafd2076b97c995f332dc8638652a77e"
+          },
+          {
+            "seed": 3007,
+            "geometry": "9e860122e2433df8828b5cd809c3e22ad0d9e7eb42287953b46612fd5aa7cf11"
+          },
+          {
+            "seed": 3009,
+            "geometry": "434aed1a85898fd44a87dd6a8f424efceabcd822bf33e2b5d29adf155fb528ea"
+          },
+          {
+            "seed": 3010,
+            "geometry": "ff371064c46d248c61220c8cf39e7a9a1cc2ace2c944f1654415efdc78b26213"
+          },
+          {
+            "seed": 3011,
+            "geometry": "e6aba2d345c7328d13c3591bd5d4a95a3f30b187afb67364a093d61b3a4b4a74"
+          }
+        ],
+        "calibration": [
+          {
+            "seed": 3012,
+            "geometry": "b728e8ff18bb17a57ab9d98f13e7bc103b7636a7435031a2cf738876df43678d"
+          },
+          {
+            "seed": 3013,
+            "geometry": "1ff4e1ffb9e5d5b99a8a7cfb5482cc8899b5a5ed25c209105860ea5539be1c7d"
+          }
+        ],
+        "validation": [
+          {
+            "seed": 3014,
+            "geometry": "33b0f420d6042d9464d4a5c23a20c966043a12362653c87f5ea1b966fb0dc3ec"
+          },
+          {
+            "seed": 3015,
+            "geometry": "709976ac58585a6d153e1833c80ae9be0029b64ce8b7810fff9b4a291433b099"
+          },
+          {
+            "seed": 3016,
+            "geometry": "9d6bb67a0cd89111ecce638b94b801d81f75864211f062512e4014d9be54322c"
+          }
+        ],
+        "test": [
+          {
+            "seed": 3017,
+            "geometry": "6ae8aae7a8abd369ad7e385e234209ffee0cd0f8adc42e57a8d6267afd022193"
+          },
+          {
+            "seed": 3018,
+            "geometry": "810e7da8b89a1f418c54011e0a03fd99879cf5ee613a9f61e5b0e998ab0aa953"
+          },
+          {
+            "seed": 3019,
+            "geometry": "986dbdac9925dce3953c3a34883395339660b5bc4dd4015e551f235e11e6f041"
+          },
+          {
+            "seed": 3020,
+            "geometry": "be3c957d57665108b7791b59de74b15ee09c073907a7095f3d318a24a74fc97d"
+          },
+          {
+            "seed": 3021,
+            "geometry": "b5d319c792196fde59daf5ef007c7e8e50878a8f9d7256658f4c31d512db2316"
+          },
+          {
+            "seed": 3022,
+            "geometry": "c19d60e29382a2aceb83468b773c0ff2dcc8eabb62ed5ffb350c1e2be1dc20fe"
+          },
+          {
+            "seed": 3023,
+            "geometry": "4ed32ba9e0c0b0c73d2e34dea5c28ae1e01f8a86ab2d3cfb63314aaf4e832c92"
+          },
+          {
+            "seed": 3024,
+            "geometry": "77409c700af01467cc8ba71aa8e7ce2c408bcab4e19ada64d0c84c323093f344"
+          },
+          {
+            "seed": 3025,
+            "geometry": "db58ce3063381fbd70770bb7e120da67dbefc5a402d6f18bd8f6def0dd74a8d7"
+          },
+          {
+            "seed": 3026,
+            "geometry": "ce6b75542ea92ea3ffb9fd429b9ebe3613a649996b18907bb28b76ffa610878c"
+          },
+          {
+            "seed": 3027,
+            "geometry": "e83918dbdfc98a5f4a0802e93f84645a1e61e92da59bfaac3ad6526605c5deb9"
+          },
+          {
+            "seed": 3028,
+            "geometry": "921914e6b1bbc881ead6ffc2327c30438c1b28ca9c220b08c46f55755455958a"
+          },
+          {
+            "seed": 3029,
+            "geometry": "2bca73920d892e5691407d64cf00a886e0e86c50460f151fc87979cbfc837d0e"
+          },
+          {
+            "seed": 3032,
+            "geometry": "520ccedd2e832f6a0957c4d5bf763f24091c0a85f63f8ce9f4a3dd23db01005d"
+          },
+          {
+            "seed": 3033,
+            "geometry": "914b7d4a539a8beaf205bd7885f0988a55c964eb2f0e018bcf1c419a7c094277"
+          },
+          {
+            "seed": 3034,
+            "geometry": "714d19f2e1bf2555e9771836bc8eb6a260877cb24ecf5aa532408e41846197de"
+          },
+          {
+            "seed": 3035,
+            "geometry": "a046d62d1e266e3dc0ab6b1c5fc2ff2330d1fa6aba2247bf4676ffacbad0cda2"
+          },
+          {
+            "seed": 3037,
+            "geometry": "a6af02ee489609a12b3081cdaa42ce622c4b8236d341237e2e3b5f3c0c1a3cd5"
+          },
+          {
+            "seed": 3038,
+            "geometry": "ab8e9aaf8f0ab5e1e036b56da366999b8bec71da5db646cecfeb19b3c9cabb05"
+          },
+          {
+            "seed": 3039,
+            "geometry": "ddecaa91ae070b9b1f11e32537e3375d20c49a87c8d053e513e9f926d3cb5432"
+          }
+        ]
+      }
+    }
+  },
+  "training_seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "target_training_seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005
+  ],
+  "rotations": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "seed_namespaces": {
+    "training": "train",
+    "calibration": "calibration",
+    "validation": "validation",
+    "test": "test"
+  },
+  "selection": [
+    "success",
+    "mean_n",
+    "earliest"
+  ],
+  "primary": "mean_n",
+  "minimum_practical_delta": 0.05,
+  "safeguards": {
+    "population_ratio_min_delta": -0.05,
+    "critical_deficit_rate_max_delta": 0.05,
+    "survival_min_delta": 0
+  },
+  "success": {
+    "mean_g": 0.5,
+    "mean_n": 0.8,
+    "final_p": 0.8,
+    "critical_deficit_rate": 0.2
+  },
+  "reward": {
+    "g_target": 1000,
+    "p_target": 1.2,
+    "weights": [
+      0.3,
+      0.45,
+      0.25
+    ],
+    "minimum_weight": 0.5
+  },
+  "budget": {
+    "episodes": 5,
+    "solo_decisions_per_100": 500,
+    "self_decisions_per_100": 2500,
+    "solo_decisions_per_500": 2500,
+    "self_decisions_per_500": 12500,
+    "validation_checkpoints": [
+      1,
+      3,
+      5
+    ],
+    "candidate_limits": [
+      5,
+      9
+    ],
+    "max_jobs": 4
+  },
+  "comparisons": [
+    "pass/random",
+    "deterministic-economy/random",
+    "random-economic/random-faction-v2",
+    "solo-trained/solo-initial",
+    "solo-trained/solo-no-update",
+    "solo-trained/random",
+    "solo-trained/pass",
+    "solo-trained/economic-reference",
+    "self-play/solo",
+    "self-play/random",
+    "cross-self-play/cross-solo",
+    "self-play/economic-reference",
+    "independent-settlements/faction",
+    "hrl-fixed/settlement-no-goal",
+    "hrl-random/settlement-no-goal",
+    "hrl-learned/settlement-no-goal",
+    "hrl-learned/hrl-fixed",
+    "hrl-learned/hrl-random",
+    "reference-outside-profile"
+  ]
+}

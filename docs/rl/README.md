@@ -139,3 +139,7 @@ Obecny agent demonstracyjny nie uczy wartości Q. Kodowanie wejść TD-FALCON, s
 W TRAIN `observe_transition` dostaje wybory chronologicznie. Następnie `learn_trajectory` dostaje te same wybory z jednej tury domyślnie od końca. Ustawienie `reverse=False` zachowuje kolejność chronologiczną. W EVAL oba wywołania są pomijane.
 
 `Report` zawiera liczbę rozliczonych tur, przyczynę zakończenia, ewentualny błąd, pełne trajektorie i metryki. Każdy wiersz metryk dotyczy jednej pary aktor–tura i podaje liczbę poleceń, długość sekwencji decyzji, wybory wymuszone, świadome STOP, przypadki użycia pakietu awaryjnego, liczbę przejść, nagrodę bieżącą i jej sumę od początku epizodu. Historia raportu zachowuje klucz osady po zmianie właściciela. Granicę okresów kontroli wyznacza `owner_changed`.
+
+## TD-FALCON
+
+[Model, konfiguracja, testy i wyniki kontroli](td_falcon.md)

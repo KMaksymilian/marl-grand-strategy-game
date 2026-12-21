@@ -1,0 +1,53 @@
+# A short check of the local decision model: every actor of the Jev demo
+# scenario (2 settlements, 1 nation, 4 turns) decides with SII-Decision-4B.
+#   ollama pull hf.co/mradermacher/SII-Decision-4B-Full-GGUF:Q8_0
+#   py -m ml_brain run scenarios/experiments/local-decision-smoke.toml --bridge <simulation_bridge> --output <new directory>
+version = 1
+variant = "local-decision-smoke"
+scenario = "scenarios/ml-brains-jev-demo.toml"
+scenario_seed = 2026
+policy_seed = 17
+expected_turn_limit = 4
+# One GPU answers one question at a time.
+actor_workers = 1
+# The first question also loads the model into the GPU's memory.
+actor_timeout_s = 180
+turn_decision_timeout_s = 600
+bridge_timeout_s = 10
+
+[decision_contract]
+version = 3
+command_limit = 5
+
+[backends.local]
+kind = "local_decision"
+model = "hf.co/mradermacher/SII-Decision-4B-Full-GGUF:Q8_0"
+model_id = "sii-decision-4b-q8_0"
+context_tokens = 8192
+strategy = "adaptive"
+compact = true
+
+# The planner's settings of the Jev runs (Stage II), so that only the model differs.
+[backends.local.space]
+version = "discrete-v1"
+quantities = true
+prices = true
+single_offer = true
+trade_pairs = true
+storage = true
+compress = true
+top_k = 8
+
+[agents.local_nation]
+kind = "model"
+role = "nation"
+backend = "local"
+
+[agents.local_settlement]
+kind = "model"
+role = "settlement"
+backend = "local"
+
+[assignment.defaults]
+nation = "local_nation"
+settlement = "local_settlement"

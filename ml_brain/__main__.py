@@ -35,6 +35,10 @@ _BACKEND_OPTIONS = {
     "falcon": {"device", "dtype", "max_new_tokens", "local_files_only"},
     "openai": {"model", "max_output_tokens"},
     "jev": {"space", "model", "strategy", "bins", "max_connections", "max_requests", "compact", "keep_alive"},
+    "local_decision": {
+        "model", "model_id", "host", "port", "context_tokens", "space", "strategy", "bins", "max_requests", "compact",
+    },
+    "laya": {"checkpoint", "model_id", "host", "port", "max_len", "space", "strategy", "bins", "max_requests", "compact"},
 }
 
 
@@ -84,6 +88,14 @@ def _build_backend(config):
         from .backends.falcon import FalconBackend
 
         return FalconBackend(**options)
+    if config["kind"] == "local_decision":
+        from .backends.local_decision import build
+
+        return build(options)
+    if config["kind"] == "laya":
+        from .backends.laya import build
+
+        return build(options)
     if config["kind"] == "jev":
         from .backends.jev import JevBackend
 
@@ -191,7 +203,7 @@ class _Runtime:
         if self.command_limit is not None and self.decision_contract_version == DECISION_CONTRACT_VERSION:
             return
         if any(
-            agent["kind"] == "model" and self.backends[agent["backend"]]["kind"] == "jev"
+            agent["kind"] == "model" and self.backends[agent["backend"]]["kind"] in ("jev", "local_decision", "laya")
             for agent in self.selected_agents(assignments).values()
         ):
             raise ValueError(f"Jev requires a [decision_contract] table with version = {DECISION_CONTRACT_VERSION}")

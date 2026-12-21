@@ -1,5 +1,8 @@
 # MARL i niezależny TD-FALCON
 
+Zacznij od [planu prac i kolejności czytania plików](plan-prac.md).
+[Raport EVAL-01](evaluation-report.md) zawiera pomiary i stan testu US-07.
+
 [Scenariusz referencyjny](../../scenarios/continental-training.toml) rozpoczyna
 się z 20 osadami należącymi do pięciu państw. Partia trwa 100 tur. Każde
 aktywne państwo wybiera jeden plan na turę. Otrzymuje jedną nagrodę po

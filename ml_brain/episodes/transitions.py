@@ -1,7 +1,9 @@
 """Immutable actor-local traces and their learning view."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
+from math import isfinite
 
 from ..contracts import Role
 from ..policies.numeric import Selection
@@ -9,6 +11,11 @@ from ..policies.sequential import Decision, DecisionState
 from .rewards import Reward
 
 Actor = tuple[Role, int]
+
+
+class CreditAssignment(str, Enum):
+    TURN_RETURN = "turn_return"
+    ONE_STEP_TD = "one_step_td"
 
 
 class Kind(str, Enum):
@@ -49,6 +56,7 @@ class Transition:
     feedback: Reward | None = None
     results: tuple[str, ...] = ()
     owner_changed: bool = False
+    target: float | None = None
 
     @property
     def fallback(self) -> bool:
@@ -125,3 +133,26 @@ def learning_steps(steps: tuple[Transition, ...]) -> tuple[Transition, ...]:
                 feedback=step.feedback, owner_changed=step.owner_changed,
             )
     return tuple(selected)
+
+
+def training_batch(steps: tuple[Transition, ...], max_q: Callable[[DecisionState], float],
+                   strategy: CreditAssignment = CreditAssignment.TURN_RETURN) -> tuple[Transition, ...]:
+    """Freeze targets for one confirmed actor packet before any model updates."""
+    strategy = CreditAssignment(strategy)
+    selected = learning_steps(steps)
+    if not selected:
+        return ()
+
+    def target(edge: Transition) -> float:
+        value = edge.reward
+        if edge.next_state is not None and edge.discount:
+            value += edge.discount * max_q(edge.next_state)
+        if not isfinite(value):
+            raise ValueError("non-finite learning target")
+        return value
+
+    if strategy == CreditAssignment.TURN_RETURN:
+        # Use the actual environment edge even when a forced STOP was folded.
+        shared = target(steps[-1])
+        return tuple(replace(step, target=shared) for step in selected)
+    return tuple(replace(step, target=target(step)) for step in selected)

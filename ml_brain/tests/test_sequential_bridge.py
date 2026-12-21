@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain.environment import DualRoleEnvironment, StepOutcomeUnknown
-from ml_brain.episodes.sequential import DemoAgent, Mode, run_episode
+from ml_brain.episodes.sequential import CreditAssignment, DemoAgent, Mode, run_episode
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +21,11 @@ class Recorder(DemoAgent):
         super().reset_episode(episode_id, seed, mode)
         self.observed = []
         self.batches = []
+        self.queries = []
+
+    def max_q(self, state):
+        self.queries.append((state, len(self.observed), len(self.batches)))
+        return (10 if state.role == "nation" else 1) + state.actor_id
 
     def observe_transition(self, transition):
         self.observed.append(transition)
@@ -95,6 +100,39 @@ class SequentialBridgeTest(unittest.TestCase):
             self.assertEqual({t.episode_id for t in reset}, {"new"})
             self.assertEqual({t.turn_id for t in reset}, {steps[0].turn_id})
 
+    def test_default_target_is_frozen_once_per_actor_before_callbacks(self):
+        with DualRoleEnvironment(self.bridge, SCENARIO, command_limit=10) as env:
+            report = run_episode(env, self.factory, max_turns=1)
+        self.assertEqual(len(self.agents), 3)
+        for agent in self.agents:
+            first = agent.observed[0]
+            raw = report.trajectories[first.role, first.actor_id]
+            self.assertTrue(raw[-1].truncated)
+            self.assertEqual(agent.queries, [(raw[-1].next_state, 0, 0)])
+            expected_q = (10 if first.role == "nation" else 1) + first.actor_id
+            target = raw[-1].reward + 0.99 * expected_q
+            self.assertTrue(all(t.target is None for t in raw))
+            self.assertTrue(agent.observed[-1].stop)
+            self.assertEqual([(t.state, t.action) for t in agent.observed],
+                             [(t.state, t.action) for t in raw if not t.forced])
+            for step in agent.observed:
+                self.assertAlmostEqual(step.target, target)
+            self.assertEqual(agent.batches, [tuple(reversed(agent.observed))])
+
+    def test_one_step_targets_preserve_simulation_order_and_rewards(self):
+        with DualRoleEnvironment(self.bridge, SCENARIO, command_limit=10) as env:
+            shared = run_episode(env, max_turns=1)
+            local = run_episode(env, self.factory, max_turns=1, reverse=False,
+                                credit_assignment=CreditAssignment.ONE_STEP_TD)
+        self.assertEqual(shared.trajectories, local.trajectories)
+        self.assertEqual(shared.metrics, local.metrics)
+        for agent in self.agents:
+            self.assertEqual(agent.batches, [tuple(agent.observed)])
+            self.assertEqual([q[0] for q in agent.queries], [t.next_state for t in agent.observed])
+            for step in agent.observed:
+                q = (10 if step.role == "nation" else 1) + step.actor_id
+                self.assertAlmostEqual(step.target, step.reward + step.discount * q)
+
     def test_training_reverses_each_actor_and_eval_does_not_update(self):
         with DualRoleEnvironment(self.bridge, SMOKE, command_limit=10) as env:
             report = run_episode(env, self.factory, mode=Mode.TRAIN, reverse=True)
@@ -106,6 +144,8 @@ class SequentialBridgeTest(unittest.TestCase):
                 key = batch[0].role, batch[0].actor_id
                 steps = report.trajectories[key]
                 self.assertTrue(steps[-1].terminated)
+                self.assertEqual(agent.queries, [])
+                self.assertTrue(all(t.target == steps[-1].reward for t in batch))
                 self.assertEqual(steps[-1].discount, 0)
                 self.assertEqual(batch, tuple(reversed(agent.observed)))
                 self.assertEqual([t.decision_index for t in batch],
@@ -120,6 +160,7 @@ class SequentialBridgeTest(unittest.TestCase):
         for agent in self.agents:
             self.assertEqual(agent.observed, [])
             self.assertEqual(agent.batches, [])
+            self.assertEqual(agent.queries, [])
 
     def test_invalid_selection_uses_fallback_without_learning(self):
         with DualRoleEnvironment(self.bridge, SMOKE, command_limit=10) as env:

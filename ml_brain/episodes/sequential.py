@@ -13,8 +13,8 @@ from ..contracts import DecisionContext, TurnState
 from ..orchestrator import EpisodeEnvironment, EpisodeOrchestrator
 from ..policies.assignment import AssignmentPolicy
 from ..policies.sequential import Decision, DecisionState, build_packet, initial_state
-from .rewards import PopulationReward, RewardContext, RewardFunction
-from .transitions import Actor, Discount, Transition, learning_steps, settle
+from .rewards import RewardContext, RewardFunction, SettlementReward
+from .transitions import Actor, CreditAssignment, Discount, Transition, settle, training_batch
 
 
 class Mode(str, Enum):
@@ -25,6 +25,9 @@ class Mode(str, Enum):
 class Learner(Protocol):
     def reset_episode(self, episode_id: str, seed: int, mode: Mode) -> None: ...
     def select_action(self, state: DecisionState) -> int: ...
+    def max_q(self, state: DecisionState) -> float:
+        """Return max Q over state.head.valid_indices without exploration or updates."""
+        ...
     def observe_transition(self, transition: Transition) -> None: ...
     def learn_trajectory(self, steps: tuple[Transition, ...]) -> None: ...
 
@@ -48,6 +51,10 @@ class DemoAgent:
         if head.stage.parameter == "more" and "done" in head.stage.options:
             return valid[head.stage.options.index("done")]
         return self.random.choice(valid) if self.mode == Mode.TRAIN else valid[0]
+
+    def max_q(self, state: DecisionState) -> float:
+        """A zero-valued baseline until an actual value model is supplied."""
+        return 0.0
 
     def observe_transition(self, transition: Transition) -> None:
         self.observed += 1
@@ -113,9 +120,11 @@ def _start(state: TurnState, actor: Actor) -> DecisionState:
 def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAgent, *,
                 episode_id: str = "demo", seed: int = 7, mode: Mode = Mode.TRAIN,
                 max_turns: int | None = None, reverse: bool = True,
-                reward: RewardFunction = PopulationReward(), discount: Discount = Discount()) -> Report:
+                credit_assignment: CreditAssignment = CreditAssignment.TURN_RETURN,
+                reward: RewardFunction = SettlementReward(), discount: Discount = Discount()) -> Report:
     """The caller owns env. Only a confirmed joint step can reach learning callbacks."""
     mode = Mode(mode)
+    credit_assignment = CreditAssignment(credit_assignment)
     if max_turns is not None and (type(max_turns) is not int or max_turns < 1):
         raise ValueError("max_turns must be a positive integer")
     state = env.reset(seed)
@@ -191,8 +200,11 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 sum(d.stop and not d.forced for d in trace), int(error is not None),
                 len(steps), feedback.value, totals[actor],
             ))
-            if mode == Mode.TRAIN and (selected := learning_steps(steps)):
-                updates.append((learners[actor], selected))
+            if mode == Mode.TRAIN:
+                learner = learners[actor]
+                selected = training_batch(steps, learner.max_q, credit_assignment)
+                if selected:
+                    updates.append((learner, selected))
             if terminal or error == "timeout":
                 del learners[actor]
             if terminal:

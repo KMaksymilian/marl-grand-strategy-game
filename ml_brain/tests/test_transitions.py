@@ -5,7 +5,9 @@ import unittest
 
 from ml_brain.contracts import DecisionContext
 from ml_brain.episodes.rewards import Reward
-from ml_brain.episodes.transitions import Discount, Kind, learning_steps, settle
+from ml_brain.episodes.transitions import (
+    CreditAssignment, Discount, Kind, learning_steps, settle, training_batch,
+)
 from ml_brain.policies.numeric import ACTION_TYPES
 from ml_brain.policies.sequential import build_packet, initial_state
 
@@ -117,6 +119,43 @@ class TransitionTest(unittest.TestCase):
         steps = self.close_packet(trace)
         with self.assertRaises(ValueError):
             learning_steps(steps + (replace(steps[-1], turn_id=3, decision_index=0),))
+
+    def test_turn_return_bootstraps_once_after_forced_stop(self):
+        steps = self.close_packet(self.transfer(3, 2), truncated=True)
+        calls = []
+
+        def maximum(state):
+            calls.append(state)
+            return 4.0
+
+        batch = training_batch(steps, maximum)
+        self.assertEqual(calls, [self.following])
+        self.assertEqual([s.decision_index for s in batch], [0, 2, 3, 5])
+        self.assertEqual({s.target for s in batch}, {2 + 0.99 * 4})
+        self.assertEqual(sum(s.reward for s in batch), 2)
+        self.assertTrue(all(s.target is None for s in steps))
+        for sample in batch:
+            original = steps[sample.decision_index]
+            self.assertEqual((sample.state, sample.action), (original.state, original.action))
+
+    def test_one_step_uses_each_next_selectable_state(self):
+        steps = self.close_packet(self.transfer(3, 2))
+        batch = training_batch(steps, lambda state: len(state.history) + 1,
+                               CreditAssignment.ONE_STEP_TD)
+        self.assertEqual([s.target for s in batch], [3, 4, 6, 2 + 0.99])
+
+    def test_terminal_and_nonlearning_packets_never_bootstrap(self):
+        def unexpected(state):
+            self.fail("unexpected bootstrap")
+
+        terminal = self.close_packet(self.transfer(5), following=None)
+        self.assertEqual([s.target for s in training_batch(terminal, unexpected)], [2, 2])
+        fallback = self.close_packet((), error="timeout")
+        for strategy in CreditAssignment:
+            self.assertEqual(training_batch(fallback, unexpected, strategy), ())
+            self.assertEqual(training_batch((), unexpected, strategy), ())
+            with self.assertRaises(ValueError):
+                training_batch(self.close_packet(self.transfer(5)), lambda _: float("nan"), strategy)
 
     def test_invalid_discounts(self):
         for values in ({"internal": -0.1}, {"environment": 1.1}, {"internal": float("nan")}, {"terminal": 0.1}):

@@ -1,9 +1,56 @@
-# EVAL-01 — plan prac i kolejność czytania plików
+# EVAL-01 — podsumowanie, plan prac i kolejność czytania plików
 
-**Zacznij od [raportu](evaluation-report.md)**, jeśli chcesz poznać wyniki.
-Jeśli chcesz prześledzić decyzję agenta, zacznij od punktu 3 poniżej.
-Priorytetem jest dokończenie zamrożonej serii US-07. W ostatnim sprawdzonym
-zapisie było 13 ze 100 gier. Do tego czasu wyniki walidacji pozostają wstępne.
+**Stan na 21 grudnia 2026 r.** Gałąź `feature/td-falcon-marl` zawiera implementację
+RL, MARL frakcji, niezależnych agentów osad i hierarchii państwo–osada.
+Działa trening, zapis, wznowienie i zamrożona ocena przez most Rust V3.
+Zachowano referencję 20 osad, 5 państw, 100 tur i limit 5 komend na aktora.
+Dla pracy inżynierskiej powstał niezależny profil 500 tur. Zmiany w Rust
+dotyczą raportowania transakcji. Reguły symulacji pozostały bez zmian.
+
+**Najważniejszy wniosek.** Legalne działania pozwalają odnawiać drewno i chleb.
+W badanych próbach modele nie nauczyły się regularnie odtwarzać tego łańcucha.
+Wyniki rozwojowe nie wykazały przewagi o przyjętej wielkości ΔN ≥ 0,05.
+Końcowe porównanie US-07 pozostaje otwarte. Zapisano 13 ze 100 gier testowych.
+
+## Co zrobiono i co z tego wynika
+
+| Etap | Rezultat | Ograniczenie |
+|---|---|---|
+| E0. Protokół | Rust sprawdził 39 otwarć. Wydzielono 20 map testowych dla 500 tur i osobne zbiory treningu, kalibracji oraz walidacji. | Aneks ogranicza rotacje do jednej na mapę. Każde z pięciu miejsc występuje na czterech mapach. |
+| E1. Gospodarka | W archiwalnym Random 286 z 798 budów anulowano w tym samym pakiecie. Nowy profil wyeliminował takie anulowania. W osadzie 18 uzyskano 396 000 drewna i 200 600 chleba przez 100 tur. | Tylko 29 z 880 sondowanych pól miało dodatnią produktywność. Sekwencja działała na znanych polach mapy 2114. |
+| E2. Pomiar | Dziennik atomowy, eksport JSON i CSV, identyfikatory modeli, pomiar strat i wolumenu handlu. Wznowienie zachowało 13/13 wyników próbnej macierzy bez ponownej symulacji. | Ta kontrola wznowienia dotyczy osobnej próby E2. |
+| E3. RL | Obniżenie progów dopasowania zmniejszyło udział nieznanych par z 78,93% do 46,25%. | W treningu 500-tur 487 z 500 nagród było zerowych. |
+| E4. MARL frakcji | Dwa zespoły po pięć modeli, pełne składy i cross-play. Sprawdzono użycie wszystkich indeksów, rotacje i obliczanie celów przed aktualizacjami. | Pięć modeli w zespole stanowi jeden trening. |
+| E5. Osady | 20 niezależnych modeli, 2000 decyzji w 100 turach, 1386 kategorii. Zmiana właściciela kończy poprzednie przypisanie. | Na walidacji osady wyprodukowały 158 100 drewna i zero chleba. |
+| E6. HRL | Pięciu menedżerów wybiera cel co pięć tur. Uczony cel zmienił 5 z 20 pierwszych decyzji. Oba poziomy dały się zamrozić i odtworzyć. | Wariant z uczonym celem osiągnął 6 z 75 celów. Wszystkie już w pierwszej turze odcinka, więc wpływu celu nie da się oddzielić od zapasów. |
+| E7. Odbiór | Ukończono trzy niezależne treningi po 500 tur, 15 modeli po 500 decyzji i pięć gier walidacyjnych. Zamrożono checkpointy przed otwarciem testu. | Kompletne są mapy 3017 i 3018, na 3019 zapisano trzy gry. Brakuje 87 gier. |
+
+## Jak czytać wyniki
+
+N mierzy pokrycie potrzeb mieszkańców w skali 0–1, uśrednione po horyzoncie.
+Wyższy wynik jest lepszy. W każdym wierszu poniżej obowiązuje wspólny wariant
+oceny dla podanych polityk. Między wierszami zmieniają się obsady, ziarna lub
+horyzont, więc nie należy tworzyć z tej tabeli jednego rankingu.
+
+| Próba | N po zamrożeniu | Wniosek |
+|---|---|---|
+| Solo, 100 tur, mapa 2119 | Niższe progi 0,11857, domyślne 0,10537, początkowy 0,09467 | Poprawa najlepszego wariantu o 0,02390 była poniżej przyjętego progu. |
+| Solo, 500 tur, mapa 3014 | Po treningu 0,01941, początkowy 0,01655 | Średnia nagroda spadła z 0,01425 do 0,01196. |
+| Pełne składy, 100 tur, mapa 2119 | Self-play 0,11094, Random 0,15770, heurystyka 0,18711 | Obie kontrole osiągnęły wyższe N. |
+| Niezależne osady, 100 tur, mapa 2119 | 0,09080 | Populacja końcowa stanowiła 57,3% początkowej. |
+| HRL, te same wagi osad, 100 tur | Bez celu 0,10467, drewno 0,09314, chleb 0,10125, losowy 0,08235, uczony 0,10488 | Różnica uczony minus brak celu wyniosła +0,00021. Krytyczne niedobory wzrosły z 91,4% do 93,4%. |
+| Zespoły, walidacja 500 tur, mapa 3014 | Seedy 1001/1002/1003 odpowiednio 0,02329 / 0,02304 / 0,02268, Random 0,02135, heurystyka 0,19008 | Żadna strategia nie osiągnęła sukcesu gospodarczego. Końcowych statystyk testowych jeszcze nie ma. |
+
+**Weryfikacja.** Przeszły formatowanie Rust, Clippy z ostrzeżeniami jako
+błędami i testy workspace. Na Windows przeszło 270 testów Pythona z mostem
+Rust, a następnie dwa dodatkowe testy CLI hierarchii. Zamrożona polityka
+działała na CPU dla 10 osad. Trzy przebiegi heurystyki po 500 tur dały
+identyczną końcową obserwację V3 i metryki bez czasów wykonania.
+Pełny stan wewnętrzny Rust, Linux i benchmark B1 pozostają do sprawdzenia.
+
+[Szczegółowy raport](evaluation-report.md) zawiera identyfikatory checkpointów,
+pomiary czasu oraz wyniki poszczególnych prób. Modele, logi i macierze
+pozostają lokalnie w `.ai/runs/eval-01/`.
 
 ## Kolejność czytania
 

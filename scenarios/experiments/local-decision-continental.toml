@@ -3,7 +3,7 @@
 # 20 settlements, 100 turns). The planner and its settings are those of the
 # Jev runs; keep command_limit and [backends.local.space] equal to them.
 #   ollama pull hf.co/mradermacher/SII-Decision-4B-Full-GGUF:Q8_0
-#   py -m ml_brain run scenarios/experiments/local-decision-continental.toml --bridge <simulation_bridge> --output <new directory>
+#   py -m ml_brain run scenarios/experiments/local-decision-continental.toml --bridge <simulation_bridge> --output <new directory> --revision <git commit>
 version = 1
 variant = "local-decision-continental"
 scenario = "scenarios/continental-training.toml"

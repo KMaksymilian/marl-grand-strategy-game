@@ -1,7 +1,7 @@
 # A short check of the local decision model: every actor of the Jev demo
 # scenario (2 settlements, 1 nation, 4 turns) decides with SII-Decision-4B.
 #   ollama pull hf.co/mradermacher/SII-Decision-4B-Full-GGUF:Q8_0
-#   py -m ml_brain run scenarios/experiments/local-decision-smoke.toml --bridge <simulation_bridge> --output <new directory>
+#   py -m ml_brain run scenarios/experiments/local-decision-smoke.toml --bridge <simulation_bridge> --output <new directory> --revision <git commit>
 version = 1
 variant = "local-decision-smoke"
 scenario = "scenarios/ml-brains-jev-demo.toml"

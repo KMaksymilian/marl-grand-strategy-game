@@ -196,6 +196,11 @@ class LocalDecisionBackend(JevBackend):
 
 def build(options: dict) -> LocalDecisionBackend:
     """Create the backend from a run configuration's ``local_decision`` table."""
+    return LocalDecisionBackend(**planner_options(options))
+
+
+def planner_options(options: dict) -> dict:
+    """Return a backend table's options with its ``space`` table turned into a ``PolicySpace``."""
     options = dict(options)
     if "space" in options:
         # The same `space` table as a Jev backend's: TOML has no null, so "all" lifts top_k.
@@ -207,4 +212,4 @@ def build(options: dict) -> LocalDecisionBackend:
         if space.get("top_k") == "all":
             space["top_k"] = None
         options["space"] = PolicySpace(**space)
-    return LocalDecisionBackend(**options)
+    return options

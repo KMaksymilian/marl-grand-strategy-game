@@ -1,9 +1,11 @@
 """Actor-local V3 policy domains. Only CandidatePacket emits commands."""
 
 from copy import deepcopy
+from dataclasses import dataclass
 from struct import pack, unpack
 
 from .candidates import CandidatePacket, CandidateStage, InvalidChoiceError
+from .numeric import discretize
 from .profiles import STORAGE_DESCRIPTIONS, rank_sites, storage_orders
 from .space import PolicySpace
 
@@ -80,6 +82,51 @@ def policy_packet(observation, context, space=None, bins=None):
     if bins is not None or not isinstance(space, PolicySpace) or context.decision_contract_version != 3:
         raise ValueError("PolicySpace requires V3 without bins")
     return PolicyPacket(packet, observation, context.candidates.get("actions", {}), space)
+
+
+@dataclass(frozen=True)
+class DomainConfig:
+    bins: int = 16
+    strategy: str = "context"
+    space: PolicySpace | None = None
+
+    def __post_init__(self):
+        if type(self.bins) is not int or not 2 <= self.bins <= 65536:
+            raise ValueError("bins must be an integer between 2 and 65536")
+        if self.strategy not in ("uniform", "log", "context"):
+            raise ValueError("unknown discretization strategy")
+
+    def project(self, packet, observation):
+        return self.project_stage(packet.stage, packet, observation)
+
+    def project_stage(self, stage, packet, observation):
+        raw = getattr(packet, "raw", packet)
+        anchors = ()
+        if self.strategy == "context":
+            funds = observation.get("gold", observation.get("treasury", 0))
+            if stage.parameter == "price_per_unit":
+                units = raw.pending.get("units", 1)
+                anchors = (*TRADE_PRICE_LEVELS, funds // max(units, 1))
+            elif stage.parameter in ("units", "amount"):
+                key = raw.pending.get("resource")
+                stock = observation.get("inventory", {}).get("stored", {}).get(key, 0)
+                remaining, materials = raw.nation_budget()
+                if remaining is not None:
+                    stock = dict(materials).get(key, 0)
+                need = observation.get("needs_per_turn", {}).get(key, 0)
+                anchors = (stock, need, max(0, need - stock))
+            elif stage.parameter == "gold":
+                remaining, _ = raw.nation_budget()
+                if remaining is not None:
+                    funds = remaining
+                anchors = (funds, funds // 2, funds // 10)
+            elif stage.parameter == "workers":
+                anchors = (observation.get("workforce", {}).get("available", 0),)
+        projected = discretize(stage, self.bins, strategy=self.strategy, anchors=anchors)
+        if stage.slots and not projected.slots:
+            slots = tuple(stage.slots[stage.options.index(value)] for value in projected.options)
+            return CandidateStage(stage.parameter, projected.options, slots, stage.levels)
+        return projected
 
 
 class PolicyPacket:

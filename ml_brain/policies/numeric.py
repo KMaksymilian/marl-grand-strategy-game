@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from math import copysign, log1p
+from math import copysign, expm1, log1p
 from struct import pack, unpack
 from threading import Lock
 
@@ -33,8 +33,11 @@ def model_value(parameter: str, option: CandidateValue) -> CandidateValue | floa
     return option
 
 
-def discretize(stage: CandidateStage, bins: int | None) -> CandidateStage:
+def discretize(stage: CandidateStage, bins: int | None, *,
+               strategy: str = "uniform", anchors: Iterable[int] = ()) -> CandidateStage:
     """Opt-in lossy grid. Never expand a large option range or quantize identifiers."""
+    if strategy not in ("uniform", "log", "context"):
+        raise ValueError("unknown discretization strategy")
     if bins is None:
         return stage
     if type(bins) is not int or not 2 <= bins <= 65536:
@@ -48,6 +51,27 @@ def discretize(stage: CandidateStage, bins: int | None) -> CandidateStage:
         selected = tuple(bits for bits in grid if bits in options)
         if selected:
             return CandidateStage(stage.parameter, selected)
+    elif strategy != "uniform":
+        # Index ranks, never iterate the domain. Reserve endpoints before anchors.
+        last = len(options) - 1
+        ranks = {0, last}
+        if strategy == "context":
+            for value in (1, *anchors):
+                if len(ranks) == bins:
+                    break
+                if type(value) is int and value in options:
+                    ranks.add(options.index(value))
+        available = bins - len(ranks)
+        for i in range(1, available + 1):
+            ranks.add(round(expm1(log1p(last) * i / (available + 1))))
+        # Fill rounding collisions with uniform ranks.
+        for i in range(1, bins - 1):
+            if len(ranks) == bins:
+                break
+            ranks.add(i * last // (bins - 1))
+        ordered = sorted(ranks)
+        slots = tuple(stage.slots[i] for i in ordered) if stage.slots else ()
+        return CandidateStage(stage.parameter, tuple(options[i] for i in ordered), slots, stage.levels)
     # Evenly spaced ranks preserve both endpoints, including for disjoint domains.
     return CandidateStage(stage.parameter, tuple(
         options[i * (len(options) - 1) // (bins - 1)] for i in range(bins)

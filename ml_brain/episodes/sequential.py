@@ -12,7 +12,7 @@ from typing import Protocol
 from ..contracts import DecisionContext, TurnState
 from ..orchestrator import EpisodeEnvironment, EpisodeOrchestrator
 from ..policies.assignment import AssignmentPolicy
-from ..policies.sequential import Decision, DecisionState, build_packet, initial_state
+from ..policies.sequential import Decision, DecisionState, DomainConfig, build_packet, initial_state
 from .rewards import RewardContext, RewardFunction, SettlementReward
 from .transitions import Actor, CreditAssignment, Discount, Transition, settle, training_batch
 
@@ -67,11 +67,12 @@ class DemoAgent:
 class _PacketAgent:
     learner: Learner
     remaining: int
+    domains: DomainConfig | None = None
     trace: tuple[Decision, ...] = ()
 
     def decide(self, observation, context):
         choice, self.trace = build_packet(
-            observation, context, self.remaining, self.learner.select_action,
+            observation, context, self.remaining, self.learner.select_action, domains=self.domains,
         )
         return choice
 
@@ -105,7 +106,7 @@ def _observation(state: TurnState, actor: Actor):
     return observations.get(key)
 
 
-def _start(state: TurnState, actor: Actor) -> DecisionState:
+def _start(state: TurnState, actor: Actor, domains: DomainConfig | None = None) -> DecisionState:
     role, key = actor
     contract = state.decision_contract
     if contract is None:
@@ -114,11 +115,12 @@ def _start(state: TurnState, actor: Actor) -> DecisionState:
     candidates = contract.nations if role == "nation" else contract.settlements
     context = DecisionContext(state.turn, key, role, types, 0, float("inf"),
                               contract.command_limit, candidates[key], contract.version)
-    return initial_state(_observation(state, actor), context, state.turn_limit - state.turn)
+    return initial_state(_observation(state, actor), context, state.turn_limit - state.turn, domains=domains)
 
 
 def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAgent, *,
                 episode_id: str = "demo", seed: int = 7, mode: Mode = Mode.TRAIN,
+                domains: DomainConfig | None = None,
                 max_turns: int | None = None, reverse: bool = True,
                 credit_assignment: CreditAssignment = CreditAssignment.TURN_RETURN,
                 reward: RewardFunction = SettlementReward(), discount: Discount = Discount()) -> Report:
@@ -154,7 +156,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 learners[actor] = factory()
                 learners[actor].reset_episode(episode_id, binding.policy_seed, mode)
                 initial.setdefault(actor, deepcopy(_observation(state, actor)))
-            packets[actor] = _PacketAgent(learners[actor], state.turn_limit - state.turn)
+            packets[actor] = _PacketAgent(learners[actor], state.turn_limit - state.turn, domains)
         runner = EpisodeOrchestrator(
             env, assignments, policy_seed=seed,
             nation_agents={str(i): packets["nation", i] for i in state.nation_observations},
@@ -188,8 +190,8 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
             trace = packets[actor].trace if error is None else ()
             steps = settle(
                 episode_id, state.turn, actor, trace,
-                trace[0].state if trace else _start(state, actor),
-                None if terminal else _start(closing, actor), feedback,
+                trace[0].state if trace else _start(state, actor, domains),
+                None if terminal else _start(closing, actor, domains), feedback,
                 tuple(json.dumps(row, sort_keys=True) for row in results), discount,
                 truncated=truncated, owner_changed=transfer, error=error,
             )

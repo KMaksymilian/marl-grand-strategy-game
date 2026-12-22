@@ -57,6 +57,7 @@ class Transition:
     results: tuple[str, ...] = ()
     owner_changed: bool = False
     target: float | None = None
+    control_period: int = 0
 
     @property
     def fallback(self) -> bool:
@@ -118,7 +119,8 @@ def learning_steps(steps: tuple[Transition, ...]) -> tuple[Transition, ...]:
     for index, step in enumerate(steps):
         if (step.decision_index != index or step.episode_id != steps[0].episode_id
                 or step.turn_id != steps[0].turn_id or step.role != steps[0].role
-                or step.actor_id != steps[0].actor_id):
+                or step.actor_id != steps[0].actor_id
+                or step.control_period != steps[0].control_period):
             raise ValueError("expected one ordered actor packet")
         if step.fallback:
             continue

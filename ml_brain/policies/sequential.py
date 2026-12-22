@@ -1,6 +1,7 @@
 """Immutable views of the exact actor-local packet cursor for sequential policies."""
 
 import json
+from time import perf_counter_ns
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -94,10 +95,14 @@ def build_packet(
     *,
     domains: DomainConfig | None = None,
     max_decisions: int = 1024,
+    measure_domain: Callable[[int], None] | None = None,
 ) -> tuple[NationChoice, tuple[Decision, ...]]:
     """Use the exact MaskedAgent domains and emit replay_trace-compatible selections."""
+    start = perf_counter_ns()
     packet = policy_packet(observation, context, domains.space if domains else None)
     state = _opening(packet, observation, context, remaining_turns, domains=domains)
+    if measure_domain is not None:
+        measure_domain(perf_counter_ns() - start)
     decisions = []
     while True:
         if len(decisions) >= max_decisions:
@@ -109,10 +114,13 @@ def build_packet(
         position = valid[0] if forced else NumericActionSpace._selected_index(select_action(state), head.width)
         decision = Decision(state, Selection(head, position), forced)
         # raw_value checks sparse holes and keeps exact domain units (e.g. rate_bits).
+        start = perf_counter_ns()
         packet.choose(decision.raw_value)
         decisions.append(decision)
         stage = packet.stage
         if stage is None:
+            if measure_domain is not None:
+                measure_domain(perf_counter_ns() - start)
             return packet.choice(), tuple(decisions)
         commands = state.commands
         if stage.parameter == "type":
@@ -121,3 +129,5 @@ def build_packet(
             state, **_domain(packet, observation, domains), commands=commands, history=(*state.history, decision.action),
             remaining_commands=context.command_limit - len(commands),
         )
+        if measure_domain is not None:
+            measure_domain(perf_counter_ns() - start)

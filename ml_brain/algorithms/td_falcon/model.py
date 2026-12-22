@@ -2,10 +2,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from math import fsum
 from pathlib import Path
 from random import Random
 
-from .art import Category, Config, Input, Vector, complement, number, search, unit, update, vector
+from .art import Category, Config, Input, Vector, complement, number, search, unit, update, vector, winners
 
 
 class Mode(str, Enum):
@@ -68,13 +69,35 @@ class TDFalcon:
         q = c.initial_q if i is None else self._nodes[i].value[0]
         return s, a, i, rejected, q
 
+    def recognizes_state(self, state: Input) -> bool:
+        """State vigilance alone, before action filtering or match tracking."""
+        c = self.config
+        s = complement(vector(state, c.state_dim))
+        if c.state_vigilance == 1:
+            return any(s == node.state for node in self._nodes)
+        return any(fsum(map(min, s, node.state)) / c.state_dim >= c.state_vigilance
+                   for node in self._nodes)
+
+    def inspect_action(self, state: Input, action: Input) -> tuple[int | None, float | None, float | None, float]:
+        """Return winner, state match, action match and prediction without mutation."""
+        s, a, i, _, q = self._lookup(state, action)
+        if i is None:
+            return None, None, None, q
+        node = self._nodes[i]
+        return (i, fsum(map(min, s, node.state)) / self.config.state_dim,
+                fsum(map(min, a, node.action)) / self.config.action_dim, q)
+
     def predict_q(self, state: Input, action: Input) -> float:
         return self._lookup(state, action)[-1]
 
     def score_actions(self, state: Input, legal_actions: Sequence[Input]) -> Vector:
         if not legal_actions:
             raise ValueError("no legal actions")
-        return tuple(self.predict_q(state, a) for a in legal_actions)
+        c = self.config
+        s = complement(vector(state, c.state_dim))
+        actions = tuple(complement(vector(a, c.action_dim)) for a in legal_actions)
+        return tuple(c.initial_q if i is None else self._nodes[i].value[0]
+                     for i in winners(self._nodes, s, actions, c))
 
     def select_action(self, state: Input, legal_actions: Sequence[Input]) -> Vector:
         return tuple(legal_actions[self.select_index(state, legal_actions)])
@@ -90,6 +113,10 @@ class TDFalcon:
         return index
 
     def learn(self, state: Input, action: Input, target: float) -> float:
+        return self.learn_details(state, action, target)[2]
+
+    def learn_details(self, state: Input, action: Input, target: float) -> tuple[int | None, float, float]:
+        """Return the prior winner and both predictions from the same lookup."""
         if self.mode != Mode.TRAIN:
             raise RuntimeError("evaluation is read-only")
         s, a, i, rejected, q = self._lookup(state, action)
@@ -104,7 +131,7 @@ class TDFalcon:
         self._updates += 1
         self._rejected += rejected
         self._error += abs(target-q)
-        return value[0]
+        return i, q, value[0]
 
     def get_metrics(self) -> dict[str, float]:
         values = [node.value[0] for node in self._nodes]

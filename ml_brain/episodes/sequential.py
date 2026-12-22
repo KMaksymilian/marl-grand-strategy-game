@@ -176,6 +176,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 emit: Callable[[dict], None] | None = None,
                 retain_trajectories: bool = True,
                 max_turns: int | None = None, reverse: bool = True,
+                actor_timeout_s: float = 30,
                 credit_assignment: CreditAssignment = CreditAssignment.TURN_RETURN,
                 reward: RewardFunction = SettlementReward(), discount: Discount = Discount()) -> Report:
     """The caller owns env. Only a confirmed joint step can reach learning callbacks."""
@@ -227,7 +228,8 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
             packets[actor] = (controller.agent if controller.agent is not None else
                               _PacketAgent(controller.learner, state.turn_limit - state.turn, domains))
         runner = EpisodeOrchestrator(
-            measured, assignments, policy_seed=policy_seed,
+            measured, assignments, policy_seed=policy_seed, actor_timeout_s=actor_timeout_s,
+            turn_decision_timeout_s=2*actor_timeout_s,
             nation_agents={str(i): packets["nation", i] for i in state.nation_observations},
             settlement_agents={str(i): packets["settlement", i] for i in state.settlement_observations},
         )

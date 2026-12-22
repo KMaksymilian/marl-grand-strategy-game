@@ -1,5 +1,7 @@
 # Decyzje sekwencyjne w jednej turze
 
+[Batch B - trening wieloepizodowy, checkpointy i walidacja](batch.md)
+
 Państwo i każda osada budują osobne pakiety poleceń. Wybór parametru zmienia dostępne opcje, ale nie przesuwa czasu gry. Dopiero po zebraniu pakietów wszystkich aktorów Rust rozlicza turę. Model demonstracyjny pozwala sprawdzić przepływ danych bez aktualizacji wartości Q.
 
 ## Uruchomienie

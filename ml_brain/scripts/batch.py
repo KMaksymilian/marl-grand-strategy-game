@@ -105,7 +105,7 @@ def setup(p):
                         seeds="sha256-v1", bots="reference-v1")
 
 
-def episode(root, p, registry, schema, n, limit, validation=None):
+def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeout=30):
     start = perf_counter()
     training = validation is None
     mode = "train" if training else "eval"
@@ -131,7 +131,8 @@ def episode(root, p, registry, schema, n, limit, validation=None):
             return Controller(agent=bot())
 
         report = run_episode(env, seed=seed, policy_seed=bots, resolve=resolve, episode_id=label,
-                             max_turns=limit, domains=DomainConfig(p.bins), reward=log.reward,
+                             actor_timeout_s=actor_timeout, max_turns=limit,
+                             domains=DomainConfig(p.bins), reward=log.reward,
                              discount=Discount(p.gamma_internal, p.gamma_turn),
                              credit_assignment=CreditAssignment(p.credit_assignment),
                              emit=log, retain_trajectories=False)
@@ -141,7 +142,7 @@ def episode(root, p, registry, schema, n, limit, validation=None):
         if training:
             registry.release_actor(actor)
     elapsed = perf_counter() - start
-    summary.update(episode=n, mode=mode, seed=seed, policy_seed=bots, model_id=p.model_id,
+    summary.update(episode=n, actor_timeout=actor_timeout, mode=mode, seed=seed, policy_seed=bots, model_id=p.model_id,
                    role=actor[0], actor=p.actor, scenario=p.scenario, turns=report.turns,
                    reason=report.reason, elapsed_s=elapsed, turns_per_s=report.turns/elapsed)
     if psutil is not None:
@@ -209,7 +210,7 @@ def read(root):
     return state, TDFalcon.load(folder / "model.json")
 
 
-def replay(source, root, until):
+def replay(source, root, until, actor_timeout=30):
     """Fork the nearest preceding committed boundary into a new output directory."""
     if not 1 <= until <= int((source / "latest").read_text()):
         raise ValueError("episode outside committed range")
@@ -229,15 +230,17 @@ def replay(source, root, until):
                 raise ValueError("missing metrics")
             out.write(block)
             remaining -= len(block)
-    return run("resume", root, until=until)
+    return run("resume", root, until=until, actor_timeout=actor_timeout)
 
 
-def run(action, root, config=None, until=None, source=None, seconds=None):
+def run(action, root, config=None, until=None, source=None, seconds=None, actor_timeout=30):
+    if actor_timeout <= 0:
+        raise ValueError("positive actor timeout required")
     if seconds is not None and seconds <= 0:
         raise ValueError("seconds must be positive")
     started = perf_counter()
     if action == "replay":
-        return replay(source, root, until)
+        return replay(source, root, until, actor_timeout)
     fresh = action in ("train", "fine-tune")
     if fresh:
         p = Plan(**json.loads(config.read_text(encoding="utf-8-sig")) if config else {})
@@ -270,7 +273,7 @@ def run(action, root, config=None, until=None, source=None, seconds=None):
 
     def evaluate(path):
         for i in range(p.validation):
-            episode(path, p, registry, schema, state["episode"], p.turns, i)
+            episode(path, p, registry, schema, state["episode"], p.turns, i, actor_timeout=actor_timeout)
 
     if action == "eval":
         with TemporaryDirectory(dir=root) as tmp:
@@ -292,7 +295,7 @@ def run(action, root, config=None, until=None, source=None, seconds=None):
         limit = min(p.turns, p.turn_budget-state["turns"]) if p.turn_budget else p.turns
         if not limit:
             break
-        state["turns"] += episode(root, p, registry, schema, n, limit)
+        state["turns"] += episode(root, p, registry, schema, n, limit, actor_timeout=actor_timeout)
         state["episode"] = n
         if p.eval_every and n % p.eval_every == 0:
             evaluate(root)
@@ -312,6 +315,8 @@ if __name__ == "__main__":
     for action in ("train", "resume", "eval", "info", "fine-tune", "replay"):
         cmd = commands.add_parser(action)
         cmd.add_argument("root", type=Path)
+        if action != "info":
+            cmd.add_argument("--actor-timeout", type=int, default=30)
         if action in ("train", "fine-tune"):
             cmd.add_argument("--config", type=Path)
         if action in ("train", "fine-tune", "resume"):

@@ -145,3 +145,5 @@ W TRAIN `observe_transition` dostaje wybory chronologicznie. Następnie `learn_t
 [Model, konfiguracja, testy i wyniki kontroli](td_falcon.md)
 
 [Etapy 3B i 3C — semantyczny encoder, domeny i wyniki](semantic.md)
+
+[Batch A — trening online, diagnostyka i wyniki](online.md)

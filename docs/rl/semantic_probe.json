@@ -1,0 +1,12782 @@
+{
+ "v1": {
+  "history": {
+   "quantity_triples": 512,
+   "triple_lost": 0,
+   "words": 729,
+   "lost": 0,
+   "quantity_pairs": 64,
+   "quantity_lost": 0
+  },
+  "numeric": [
+   {
+    "action_rho": 0.9,
+    "match": 0.8759792276248273,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   },
+   {
+    "action_rho": 0.99,
+    "match": 0.8759792276248273,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   },
+   {
+    "action_rho": 0.999,
+    "match": 0.8759792276248273,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   },
+   {
+    "action_rho": 1.0,
+    "match": 0.8759792276248273,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   }
+  ],
+  "nation": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.2875725419331938,
+     "match": 0.9830582560271949
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 2.0954696555663466,
+     "match": 0.9724280308478113
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 2.2818848935563985,
+     "match": 0.9699751987689949
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.8525879366511833,
+     "match": 0.9756238429388001
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.4416541212533913,
+     "match": 0.9810308668256132
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.8584360218524065,
+     "match": 0.9887047891861525
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.3395074981337207,
+     "match": 0.9823749013403457
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.4155142482060459,
+     "match": 0.9813748125236046
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.3638250450125413,
+     "match": 0.9820549336182559
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.6923497225691353,
+     "match": 0.9908901352293535
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.5802903777371778,
+     "match": 0.9923646002929319
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.5698243775430871,
+     "match": 0.9793444160849594
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.9144089697516538,
+     "match": 0.9748104082927415
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.7555550445801449,
+     "match": 0.9769005915186822
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.0905324819458888,
+     "match": 0.9856508883954489
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.9076090822249656,
+     "match": 0.9748998804970399
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.6308930224946239,
+     "match": 0.9916987760198076
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 2.284835158792244,
+     "match": 0.9699363794895757
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.4443806430025845,
+     "match": 0.9809949915394396
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.3301741930748714,
+     "match": 0.982497707985857
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.4113464982314419,
+     "match": 0.98142965133906
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.7971999228322925,
+     "match": 0.9895105273311541
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.2439204183970711,
+     "match": 0.9836326260737228
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.8010343768680193,
+     "match": 0.9763021792517366
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.1185208675990295,
+     "match": 0.9852826201631707
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.3480177693063473,
+     "match": 0.9822629240880744
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.2129763610125104,
+     "match": 0.9840397847235196
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.7727542515175376,
+     "match": 0.9766742861642429
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      0,
+      4,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      0,
+      4,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      4,
+      6,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      4,
+      6,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      4,
+      6,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.25,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      4,
+      6,
+      2,
+      null
+     ],
+     "false_merges": 2,
+     "splits": 5,
+     "unmatched_pairs": 4,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  },
+  "settlement": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.6854694210191885,
+     "match": 0.9778227707760633
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.459156471411501,
+     "match": 0.9808005727445854
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.5500207332777839,
+     "match": 0.9927628850884501
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.073159382229941,
+     "match": 0.9858794818127639
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 2.3981866802550353,
+     "match": 0.9684449121019074
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 2.0317473849355587,
+     "match": 0.9732664817771637
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 4.775247178040871,
+     "match": 0.9371678002889359
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 4.568714530159555,
+     "match": 0.9398853351294796
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.461489563036727,
+     "match": 0.9412961899600432
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.7699418216935645,
+     "match": 0.9503955023461373
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 3.8854936308022765,
+     "match": 0.9488750838052332
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 4.4864894919360685,
+     "match": 0.940967243527157
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.9364687586582847,
+     "match": 0.9482043584387069
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.129737863400094,
+     "match": 0.9456613439026303
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.8027570894460094,
+     "match": 0.9762795119809736
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.054470153590909,
+     "match": 0.9466517085053827
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.6978430533605686,
+     "match": 0.9513441703505188
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 3.7067051126931996,
+     "match": 0.9512275643066684
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 3.851574790449384,
+     "match": 0.9493213843361922
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.91776945183933,
+     "match": 0.9747661914231667
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.7669098025110808,
+     "match": 0.9767511868090647
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.066977387828184,
+     "match": 0.9464871396338396
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.4120080828756536,
+     "match": 0.9551051568042677
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 3.6390103629942967,
+     "match": 0.9521182846974434
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 4.170695335463918,
+     "match": 0.9451224297965274
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 2.1566880129176864,
+     "match": 0.9716225261458199
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 1.7167662951901477,
+     "match": 0.9774109698001298
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.31912054501453435,
+     "match": 0.9958010454603352
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      2,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      2,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      0,
+      0,
+      2,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      0,
+      0,
+      2,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      0,
+      0,
+      2,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 6,
+     "train": 0.75,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      0,
+      0,
+      2,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "detailed": {
+  "history": {
+   "quantity_triples": 512,
+   "triple_lost": 64,
+   "words": 729,
+   "lost": 0,
+   "quantity_pairs": 64,
+   "quantity_lost": 0
+  },
+  "numeric": [
+   {
+    "action_rho": 0.9,
+    "match": 0.9998109446655504,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.99,
+    "match": 0.9998109446655504,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.999,
+    "match": 0.9998109446655504,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 1.0,
+    "match": 0.9998109446655504,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   }
+  ],
+  "nation": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.029152681379420717,
+     "match": 0.9998415615142422
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.130988127266926,
+     "match": 0.999288108003984
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.10183544588750526,
+     "match": 0.9994465464897418
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1491933768163251,
+     "match": 0.999189166430346
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1200406954369044,
+     "match": 0.9993476049161039
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018205249549399144,
+     "match": 0.999901058426362
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00491560769031299,
+     "match": 0.9999732847408135
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.026222608939492534,
+     "match": 0.999857485820981
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12805805482699778,
+     "match": 0.9993040323107228
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14626330437639695,
+     "match": 0.9992050907370849
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03224276762519239,
+     "match": 0.9998247675672544
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0030900862457716727,
+     "match": 0.999983206053012
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1007308948921184,
+     "match": 0.999452549484282
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11893614444151754,
+     "match": 0.999353607910644
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0273271599348794,
+     "match": 0.9998514828264409
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13220463837877044,
+     "match": 0.9992814965305502
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.10305195699934974,
+     "match": 0.9994399350163079
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0012165111118444816,
+     "match": 0.9999933885265662
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.01897427368793947,
+     "match": 0.9998968789473481
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12728903068845748,
+     "match": 0.9993082117897367
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.09996187075357807,
+     "match": 0.9994567289632957
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.15033567764668554,
+     "match": 0.9991829582736592
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12118299626726484,
+     "match": 0.999341396759417
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.019347550379759576,
+     "match": 0.9998948502696752
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.001142300830360432,
+     "match": 0.9999937918433133
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14542006995637258,
+     "match": 0.9992096735328458
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11809291002149316,
+     "match": 0.999358190706405
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018131039267915094,
+     "match": 0.9999014617431091
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  },
+  "settlement": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.16104995142724338,
+     "match": 0.9994719673723698
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.08083137344565,
+     "match": 0.9833415364805059
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.919781422018406,
+     "match": 0.9838695691081364
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.227922368822312,
+     "match": 0.9828592709218941
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.066872417395068,
+     "match": 0.9833873035495243
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.14709099537666115,
+     "match": 0.9995177344413879
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0020179799779468655,
+     "match": 0.9999933836722035
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.15958515900346712,
+     "match": 0.9994767699704804
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.0793665810218736,
+     "match": 0.9833463390786168
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.226457576398535,
+     "match": 0.9828640735200047
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.16285392335994625,
+     "match": 0.9994660527102953
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0018039719327028747,
+     "match": 0.9999940853379256
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.918530637639875,
+     "match": 0.983873670040525
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.065621633016535,
+     "match": 0.9833914044819131
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.16083594338199939,
+     "match": 0.9994726690380918
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.082540041982303,
+     "match": 0.9833359342885826
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.92149009055506,
+     "match": 0.983863966916213
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0017086685366529963,
+     "match": 0.9999943978080765
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.1459355143941788,
+     "match": 0.9995215229036256
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.0805220620043565,
+     "match": 0.9833425506163791
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 4.919686118622357,
+     "match": 0.9838698815782874
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.229735424334681,
+     "match": 0.9828533264775912
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.068685472907437,
+     "match": 0.9833813591052216
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.14890405088903041,
+     "match": 0.9995117899970851
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.001813055512369266,
+     "match": 0.9999940555556972
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.227717444356734,
+     "match": 0.9828599428053877
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 5.066881500974734,
+     "match": 0.9833872737672961
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.14719538235237745,
+     "match": 0.9995173921890086
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "compact-continuous": {
+  "history": {
+   "quantity_triples": 512,
+   "triple_lost": 64,
+   "words": 729,
+   "lost": 0,
+   "quantity_pairs": 64,
+   "quantity_lost": 0
+  },
+  "numeric": [
+   {
+    "action_rho": 0.9,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.99,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.999,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 1.0,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   }
+  ],
+  "nation": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.029152681379420717,
+     "match": 0.9997722446767233
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.130988127266926,
+     "match": 0.9989766552557271
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.10183544588750526,
+     "match": 0.9992044105790039
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1491933768163251,
+     "match": 0.9988344267436224
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1200406954369044,
+     "match": 0.9990621820668992
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018205249549399144,
+     "match": 0.9998577714878953
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00491560769031299,
+     "match": 0.9999615968149195
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.026222608939492534,
+     "match": 0.9997951358676602
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12805805482699778,
+     "match": 0.9989995464466641
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14626330437639695,
+     "match": 0.9988573179345595
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03224276762519239,
+     "match": 0.9997481033779282
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0030900862457716727,
+     "match": 0.9999758587012049
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1007308948921184,
+     "match": 0.9992130398836553
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11893614444151754,
+     "match": 0.9990708113715506
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0273271599348794,
+     "match": 0.9997865065630087
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13220463837877044,
+     "match": 0.9989671512626659
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.10305195699934974,
+     "match": 0.9991949065859426
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0012165111118444816,
+     "match": 0.9999904960069387
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.01897427368793947,
+     "match": 0.9998517634868129
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12728903068845748,
+     "match": 0.9990055544477464
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.09996187075357807,
+     "match": 0.9992190478847377
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.15033567764668554,
+     "match": 0.9988255025183853
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12118299626726484,
+     "match": 0.999053257841662
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.019347550379759576,
+     "match": 0.9998488472626581
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.001142300830360432,
+     "match": 0.9999910757747628
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14542006995637258,
+     "match": 0.9988639057034658
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11809291002149316,
+     "match": 0.9990773991404571
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018131039267915094,
+     "match": 0.9998583512557194
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  },
+  "settlement": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03258042871943967,
+     "match": 0.999826699847237
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.163886188840622,
+     "match": 0.9831708181444648
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1313057601211822,
+     "match": 0.9833441182972277
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1825076615094794,
+     "match": 0.9830717677579284
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1499272327900396,
+     "match": 0.9832450679106912
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018621472668857456,
+     "match": 0.9999009496134635
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0007357999439110141,
+     "match": 0.9999960861705111
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.032397816329699264,
+     "match": 0.9998276711897356
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1637035764508816,
+     "match": 0.9831717894869635
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.182325049119739,
+     "match": 0.983072739100427
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03309686174252843,
+     "match": 0.9998239528630716
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0005164330230887637,
+     "match": 0.9999972530158346
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.131342514652264,
+     "match": 0.9833439227944029
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1499639873211214,
+     "match": 0.9832448724078664
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03236106179861742,
+     "match": 0.9998278666925606
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.164307380876517,
+     "match": 0.9831685777612951
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.131726952157077,
+     "match": 0.9833418779140581
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0004211920358949406,
+     "match": 0.9999977596168304
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018753468187133124,
+     "match": 0.9999002475096429
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1635715809326057,
+     "match": 0.983172491590784
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1312105191339885,
+     "match": 0.9833446248982235
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.183038582861006,
+     "match": 0.9830689437081862
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.150458154141566,
+     "match": 0.983242243860949
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.019152394020383948,
+     "match": 0.9998981255637214
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0005309213515264921,
+     "match": 0.9999971759502578
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1823027829170947,
+     "match": 0.9830728575376749
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1499417211184775,
+     "match": 0.9832449908451145
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.018731201984489007,
+     "match": 0.999900365946891
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "compact-16": {
+  "history": {
+   "quantity_triples": 512,
+   "triple_lost": 64,
+   "words": 729,
+   "lost": 0,
+   "quantity_pairs": 64,
+   "quantity_lost": 0
+  },
+  "numeric": [
+   {
+    "action_rho": 0.9,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.99,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.999,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 1.0,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   }
+  ],
+  "nation": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.014576340689710358,
+     "match": 0.9998861223383616
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13216073030012965,
+     "match": 0.9989674942945302
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1175843896104193,
+     "match": 0.9990813719561686
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14126335507482923,
+     "match": 0.9988963800384779
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12668701438511887,
+     "match": 0.9990102577001163
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009102624774699572,
+     "match": 0.9999288857439477
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.001961420032560293,
+     "match": 0.9999846764059956
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.012614920657150065,
+     "match": 0.9999014459323661
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13019931026756937,
+     "match": 0.9989828178885346
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13930193504226895,
+     "match": 0.9989117036324823
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.015624999999999993,
+     "match": 0.9998779296875
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0010486593102896347,
+     "match": 0.9999918073491384
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11653573030012966,
+     "match": 0.9990895646070302
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12563835507482923,
+     "match": 0.9990184503509779
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0136635799674397,
+     "match": 0.9998932532815044
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1322726020434557,
+     "match": 0.9989666202965355
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11769626135374534,
+     "match": 0.9990804979581739
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00011187174332603911,
+     "match": 0.9999991260020052
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.008990753031373533,
+     "match": 0.9999297597419424
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13031118201089542,
+     "match": 0.9989819438905398
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1166476020434557,
+     "match": 0.9990886906090355
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14133812167741322,
+     "match": 0.9988957959243953
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12676178098770288,
+     "match": 0.9990096735860335
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009177391377283586,
+     "match": 0.999928301629865
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 7.476660258401435e-05,
+     "match": 0.9999994158859173
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13937670164485294,
+     "match": 0.9989111195183996
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12571312167741325,
+     "match": 0.9990178662368953
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009065519633957547,
+     "match": 0.9999291756278597
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  },
+  "settlement": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.015513128256673961,
+     "match": 0.9999174833603368
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.059281714963735,
+     "match": 0.9837272249204057
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0437685867070607,
+     "match": 0.9838097415600687
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0608358871698265,
+     "match": 0.9837189580469691
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0453227589131524,
+     "match": 0.9838014746866321
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0015541722060917473,
+     "match": 0.9999917331265634
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00022209155030780692,
+     "match": 0.9999988186619664
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.015291036706366154,
+     "match": 0.9999186646983703
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.059059623413427,
+     "match": 0.9837284062584393
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0606137956195187,
+     "match": 0.9837201393850025
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.015625,
+     "match": 0.9999168882978723
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00011187174332603911,
+     "match": 0.9999994049375356
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.043656714963735,
+     "match": 0.9838103366225334
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0452108871698265,
+     "match": 0.9838020697490967
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.015402908449692193,
+     "match": 0.9999180696359059
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0592977992384194,
+     "match": 0.9837271393657532
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0437846709817453,
+     "match": 0.9838096560054163
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.6084274684469158e-05,
+     "match": 0.9999999144453474
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0015380879314072782,
+     "match": 0.9999918186812159
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.059075707688111,
+     "match": 0.9837283207037866
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0436727992384194,
+     "match": 0.9838102510678808
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0608509002306636,
+     "match": 0.9837188781902625
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0453377719739896,
+     "match": 0.9838013948299257
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0015691852669289796,
+     "match": 0.9999916532698567
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.5013060837232306e-05,
+     "match": 0.9999999201432934
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.060628808680356,
+     "match": 0.983720059528296
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.0452259002306636,
+     "match": 0.9838019898923901
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0015531009922445105,
+     "match": 0.9999917388245093
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "compact-64": {
+  "history": {
+   "quantity_triples": 512,
+   "triple_lost": 64,
+   "words": 729,
+   "lost": 0,
+   "quantity_pairs": 64,
+   "quantity_lost": 0
+  },
+  "numeric": [
+   {
+    "action_rho": 0.9,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.99,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 0.999,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.625,
+    "winner31": 0
+   },
+   {
+    "action_rho": 1.0,
+    "match": 0.9997492961869255,
+    "q30": 0.625,
+    "q31": 0.5,
+    "winner31": null
+   }
+  ],
+  "nation": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03044935656272623,
+     "match": 0.9997621144018537
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14485914299854236,
+     "match": 0.9988682879453239
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11440978643581612,
+     "match": 0.9991061735434702
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.15396176777324191,
+     "match": 0.9987971736892716
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12351241121051569,
+     "match": 0.9990350592874179
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009102624774699572,
+     "match": 0.9999288857439477
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.017834435905576165,
+     "match": 0.9998606684694877
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.012614920657150065,
+     "match": 0.999901445932366
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12702470709296618,
+     "match": 0.9990076194758362
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13612733186766576,
+     "match": 0.9989365052197838
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.031498015873015865,
+     "match": 0.9997539217509921
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0010486593102896347,
+     "match": 0.9999918073491384
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11336112712552648,
+     "match": 0.9991143661943318
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12246375190022606,
+     "match": 0.9990432519382795
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.0136635799674397,
+     "match": 0.9998932532815044
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.14497101474186838,
+     "match": 0.9988674139473291
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11452165817914216,
+     "match": 0.9991052995454754
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00011187174332603911,
+     "match": 0.9999991260020052
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.008990753031373533,
+     "match": 0.9999297597419424
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12713657883629223,
+     "match": 0.9990067454778415
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.11347299886885252,
+     "match": 0.999113492196337
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.15403653437582593,
+     "match": 0.9987965895751889
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.1235871778130997,
+     "match": 0.9990344751733352
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009177391377283586,
+     "match": 0.999928301629865
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 7.476660258401435e-05,
+     "match": 0.9999994158859173
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.13620209847024978,
+     "match": 0.9989359211057012
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 0.12253851850281007,
+     "match": 0.9990426678241968
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.009065519633957547,
+     "match": 0.9999291756278597
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 2,
+     "train": 0.5,
+     "held_out": 0.5,
+     "winners_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 8,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 0.75,
+     "held_out": 0.75,
+     "winners_first": [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ],
+     "false_merges": 4,
+     "splits": 2,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  },
+  "settlement": {
+   "pairs": [
+    {
+     "pair": [
+      1,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03138614412968983,
+     "match": 0.999833052424842
+    },
+    {
+     "pair": [
+      2,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.138646794328814,
+     "match": 0.9833050702429318
+    },
+    {
+     "pair": [
+      2,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1072606501991245,
+     "match": 0.9834720178180898
+    },
+    {
+     "pair": [
+      3,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.156073982407922,
+     "match": 0.9832123724340004
+    },
+    {
+     "pair": [
+      3,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.124687838278232,
+     "match": 0.9833793200091584
+    },
+    {
+     "pair": [
+      3,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.01742718807910762,
+     "match": 0.9999073021910686
+    },
+    {
+     "pair": [
+      4,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00022209155030780692,
+     "match": 0.9999988186619664
+    },
+    {
+     "pair": [
+      4,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.031164052579382026,
+     "match": 0.9998342337628756
+    },
+    {
+     "pair": [
+      4,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.138424702778506,
+     "match": 0.9833062515809654
+    },
+    {
+     "pair": [
+      4,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.155851890857614,
+     "match": 0.983213553772034
+    },
+    {
+     "pair": [
+      5,
+      0
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.03149801587301587,
+     "match": 0.9998324573623776
+    },
+    {
+     "pair": [
+      5,
+      1
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.00011187174332603911,
+     "match": 0.9999994049375356
+    },
+    {
+     "pair": [
+      5,
+      2
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.107148778455798,
+     "match": 0.9834726128805542
+    },
+    {
+     "pair": [
+      5,
+      3
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.124575966534906,
+     "match": 0.9833799150716228
+    },
+    {
+     "pair": [
+      5,
+      4
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.031275924322708065,
+     "match": 0.9998336387004112
+    },
+    {
+     "pair": [
+      6,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1386628786034985,
+     "match": 0.9833049846882793
+    },
+    {
+     "pair": [
+      6,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1072767344738086,
+     "match": 0.9834719322634372
+    },
+    {
+     "pair": [
+      6,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.6084274684469158e-05,
+     "match": 0.9999999144453474
+    },
+    {
+     "pair": [
+      6,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.01741110380442315,
+     "match": 0.9999073877457212
+    },
+    {
+     "pair": [
+      6,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1384407870531907,
+     "match": 0.9833061660263128
+    },
+    {
+     "pair": [
+      6,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1071648627304826,
+     "match": 0.9834725273259016
+    },
+    {
+     "pair": [
+      7,
+      0
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.156088995468759,
+     "match": 0.9832122925772938
+    },
+    {
+     "pair": [
+      7,
+      1
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.124702851339069,
+     "match": 0.9833792401524518
+    },
+    {
+     "pair": [
+      7,
+      2
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.017442201139944852,
+     "match": 0.999907222334362
+    },
+    {
+     "pair": [
+      7,
+      3
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 1.5013060837232306e-05,
+     "match": 0.9999999201432934
+    },
+    {
+     "pair": [
+      7,
+      4
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.1558669039184513,
+     "match": 0.9832134739153274
+    },
+    {
+     "pair": [
+      7,
+      5
+     ],
+     "similar": false,
+     "collision": false,
+     "l1": 3.124590979595743,
+     "match": 0.9833798352149162
+    },
+    {
+     "pair": [
+      7,
+      6
+     ],
+     "similar": true,
+     "collision": false,
+     "l1": 0.017426116865260383,
+     "match": 0.9999073078890145
+    }
+   ],
+   "runs": [
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.75,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.75,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.9,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.9,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.95,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.95,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.99,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.99,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 0.999,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 0.999,
+     "categories": 4,
+     "train": 1,
+     "held_out": 1,
+     "winners_first": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 0,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 7,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      4,
+      2,
+      6,
+      0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      3,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 42,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 1.0,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    },
+    {
+     "seed": 137,
+     "action_rho": 0.999,
+     "rho": 1.0,
+     "categories": 8,
+     "train": 1,
+     "held_out": 0.5,
+     "winners_first": [
+      6,
+      2,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null
+     ],
+     "false_merges": 0,
+     "splits": 0,
+     "unmatched_pairs": 16,
+     "order": [
+      2,
+      1,
+      3,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -58,10 +58,19 @@ Generuje target/pilot/growth.svg z JSONL i opcjonalnego art_grid.json
   i koduje Y jako 0,5 + Y/(2L), L=100. Przekroczenie zgłasza overflow
   przed zmianą wag. Uczenie od końca pakietu używa aktualnej prognozy
   każdej pary i wspólnego zamrożonego Y w TURN_RETURN. EVAL wyłącza
-  eksplorację i aktualizacje. Przy --load obowiązuje konfiguracja i RNG
-  checkpointu, w tym epsilon i alpha. CLI wymaga towarzyszącego .meta.json
-  z identyfikatorem schematu i skalą. Starszy model bez metadanych można
-  wstrzyknąć przez API po niezależnym sprawdzeniu zgodności.
+  eksplorację i aktualizacje.
+* Od Batcha B przy `--load` powtórz wszystkie niestandardowe parametry uczenia
+  i kodowania, również w EVAL. CLI wymaga pliku `.meta.json` v2 powiązanego
+  sumą kontrolną z modelem. Sprawdza rolę, schemat, profil, domeny, limit
+  poleceń, nagrodę, skalę, oba dyskonta, sposób przypisania zasługi i pełną
+  konfigurację modelu wraz z eksploracją. Odtwarza RNG i liczniki. Sam model
+  nie odtwarza świata ani kolejności epizodów.
+* `--load model.json --fine-tune --epsilon 0.1` rozpoczyna nowy trening.
+  Zachowuje prototypy, Q, sumę błędów i liczbę aktualizacji, zeruje licznik
+  wyborów i odtwarza początkowy RNG z zadanego seeda. Pozwala zmienić
+  konfigurację algorytmu, dyskonta i strategię TD przy zgodnej reprezentacji
+  oraz skali. Starszych plików bez pełnego kontraktu CLI nie przyjmuje
+  w żadnym trybie. Pozostaje odczyt przez API do inspekcji.
 * --diagnostics trace zapisuje events.jsonl bez pełnych obserwacji.
   decision zawiera wybraną opcję, dopasowanie i predykcję, actor_turn
   zawiera domeny, składniki nagrody, polecenia i wyniki. bootstrap zapisuje

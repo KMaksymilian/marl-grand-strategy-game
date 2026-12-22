@@ -4,7 +4,7 @@ import json
 from collections import defaultdict
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from random import Random
 from typing import Protocol
@@ -16,6 +16,7 @@ from ..contracts import DecisionContext, TurnState
 from ..orchestrator import EpisodeEnvironment, EpisodeOrchestrator
 from ..policies.assignment import AssignmentPolicy
 from ..policies.sequential import Decision, DecisionState, DomainConfig, build_packet, initial_state
+from .packet_lease import PacketLease, UnsafeDecisionError, require_idle
 from .rewards import RewardContext, RewardFunction, SettlementReward
 from .transitions import Actor, CreditAssignment, Discount, Transition, settle, training_batch
 
@@ -105,11 +106,20 @@ class _PacketAgent:
     trace: tuple[Decision, ...] = ()
 
     domain_ns: int = 0
+    lease: PacketLease = field(default_factory=PacketLease)
 
     def measure(self, elapsed):
         self.domain_ns += elapsed
 
     def decide(self, observation, context):
+        model = getattr(self.learner, "model", None)
+        self.lease.begin(model)
+        try:
+            return self._choose(observation, context)
+        finally:
+            self.lease.finish(model)
+
+    def _choose(self, observation, context):
         choice, self.trace = build_packet(
             observation, context, self.remaining, self.learner.select_action, domains=self.domains,
             measure_domain=self.measure,
@@ -209,6 +219,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     if any(getattr(c.learner, "model", c.learner) is identity
                            for c in controllers.values() if c.learner is not None):
                         raise ValueError("a learner cannot control multiple actors")
+                    require_idle(identity)
                     learner.reset_episode(episode_id, binding.policy_seed, Mode(controller.mode))
                 controllers[actor] = controller
                 initial[actor] = deepcopy(_observation(state, actor))
@@ -220,7 +231,14 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
             nation_agents={str(i): packets["nation", i] for i in state.nation_observations},
             settlement_agents={str(i): packets["settlement", i] for i in state.settlement_observations},
         )
-        record = runner.run_turn(state)
+        try:
+            record = runner.run_turn(state)
+        finally:
+            # A timeout only ends the orchestrator wait. Drain or abandon before
+            # reading the trace, bootstrapping, learning or reassigning a model.
+            for packet in packets.values():
+                if isinstance(packet, _PacketAgent):
+                    packet.lease.close()
         result = record.result
         if result is None:
             return report("step_error", str(record.failure))

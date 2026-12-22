@@ -1,5 +1,6 @@
 """Train or evaluate one settlement in the joint Rust simulation."""
 import argparse
+from copy import deepcopy
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from hashlib import sha256
@@ -25,6 +26,8 @@ def arguments(argv=None):
     p.add_argument("--scenario", default="scenarios/reference-trade.toml")
     p.add_argument("--output", type=Path, default=Path("target/online"))
     p.add_argument("--load", type=Path)
+    p.add_argument("--fine-tune", action="store_true",
+                   help="import compatible knowledge with fresh exploration (requires --load and train)")
     p.add_argument("--save", type=Path)
     p.add_argument("--profile", choices=["compact", "detailed"], default="compact")
     p.add_argument("--mode", choices=["train", "eval"], default="train")
@@ -110,6 +113,51 @@ class Diagnostics:
                     stats={k: stats(v) for k, v in self.series.items()})
 
 
+def learning_contract(encoder, config, *, scale, gamma_turn, gamma_internal,
+                      credit_assignment, command_limit):
+    schema = encoder.schema()
+    return dict(version=2, schema=schema["id"], encoder_version=schema["version"],
+                role=schema["role"], profile=schema["profile"], domains=schema["domains"],
+                reward="settlement-welfare-v1", scale=scale, gamma_turn=gamma_turn,
+                gamma_internal=gamma_internal, credit_assignment=credit_assignment,
+                command_limit=command_limit, config=asdict(config))
+
+
+def fine_tune(model, config):
+    """Keep lifetime update statistics with prototypes, restart exploration."""
+    if (model.config.state_dim, model.config.action_dim) != (config.state_dim, config.action_dim):
+        raise ValueError("incompatible dimensions")
+    result = TDFalcon(config)
+    result._nodes = deepcopy(model._nodes)
+    result._updates, result._error = model._updates, model._error
+    return result
+
+
+def _metadata(path, contract):
+    payload = dict(contract=contract, model_sha256=sha256(path.read_bytes()).hexdigest())
+    payload["digest"] = sha256(json.dumps(payload, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return payload
+
+
+def _restore(path, contract, config, importing):
+    model = TDFalcon.load(path)
+    metadata = Path(str(path) + ".meta.json")
+    saved = json.loads(metadata.read_text()) if metadata.exists() else None
+    if not isinstance(saved, dict) or not isinstance(saved.get("contract"), dict):
+        raise ValueError("incompatible legacy or missing metadata, require contract v2")
+    old = saved["contract"]
+    if saved != _metadata(path, old) or old.get("config") != asdict(model.config):
+        raise ValueError("incompatible metadata or model digest")
+    allowed = {"config", "credit_assignment", "gamma_internal", "gamma_turn"} if importing else set()
+    changed = sorted(k for k in old.keys() | contract.keys()
+                     if k not in old or k not in contract or (k not in allowed and old[k] != contract[k]))
+    if "config" in changed:
+        changed.extend(k for k, v in asdict(config).items() if old["config"].get(k) != v)
+    if changed:
+        raise ValueError("incompatible checkpoint fields: " + ", ".join(changed))
+    return fine_tune(model, config) if importing else model
+
+
 def run(args):
     actor = ("settlement", args.actor)
     domains = DomainConfig(args.bins)
@@ -120,19 +168,16 @@ def run(args):
         if args.actor not in sample.settlement_observations:
             raise ValueError(f"unknown settlement {args.actor}")
         encoder = Encoder(_start(sample, actor, domains), Profile(args.profile))
-        contract = dict(schema=encoder.schema()["id"], scale=args.scale)
-        if args.load:
-            model = TDFalcon.load(args.load)
-            metadata = Path(str(args.load) + ".meta.json")
-            if not metadata.exists() or json.loads(metadata.read_text()) != contract:
-                raise ValueError("incompatible encoder, domains or scale")
-            if (model.config.state_dim, model.config.action_dim) != (encoder.state_dim, encoder.action_dim):
-                raise ValueError("incompatible dimensions")
-        else:
-            exploration = {} if args.epsilon is None else dict(epsilon_start=args.epsilon, epsilon_end=args.epsilon)
-            model = TDFalcon(Config(encoder.state_dim, encoder.action_dim, seed=args.policy_seed,
-                                    state_vigilance=args.state_vigilance, action_vigilance=args.action_vigilance,
-                                    alpha_td=args.alpha_td, **exploration))
+        if args.fine_tune and (not args.load or args.mode != "train"):
+            raise ValueError("--fine-tune requires --load and --mode train")
+        exploration = {} if args.epsilon is None else dict(epsilon_start=args.epsilon, epsilon_end=args.epsilon)
+        config = Config(encoder.state_dim, encoder.action_dim, seed=args.policy_seed,
+                        state_vigilance=args.state_vigilance, action_vigilance=args.action_vigilance,
+                        alpha_td=args.alpha_td, **exploration)
+        contract = learning_contract(encoder, config, scale=args.scale, gamma_turn=args.gamma_turn,
+                                     gamma_internal=args.gamma_internal, credit_assignment=args.credit_assignment,
+                                     command_limit=args.command_limit)
+        model = _restore(args.load, contract, config, args.fine_tune) if args.load else TDFalcon(config)
         model.mode = args.mode
         initial = model.get_metrics()
         with (args.output / "events.jsonl").open("w", encoding="utf8") as stream:
@@ -155,7 +200,7 @@ def run(args):
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         model.save(args.save)
-        Path(str(args.save) + ".meta.json").write_text(json.dumps(contract))
+        Path(str(args.save) + ".meta.json").write_text(json.dumps(_metadata(args.save, contract)))
     result = dict(args=vars(args), contract=contract, config=asdict(model.config),
                   turns=report.turns, reason=report.reason, initial=initial, final=model.get_metrics(),
                   **log.summary())

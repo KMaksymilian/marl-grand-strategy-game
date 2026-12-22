@@ -79,6 +79,27 @@ class PilotTest(unittest.TestCase):
             self.pilot("bad", "--load", model, "--scale", "50")
 
 
+    def test_contract_and_explicit_import(self):
+        path = self.root / "one.json"
+        train, _ = self.pilot("one", "--credit-assignment", "one_step_td", "--save", path)
+        with self.assertRaisesRegex(ValueError, "credit_assignment"):
+            self.pilot("implicit", "--load", path)
+        for option, value in [("gamma-turn", ".3"), ("gamma-internal", ".2"), ("bins", "8"),
+                              ("profile", "detailed"), ("alpha-td", ".4"), ("epsilon", ".1"),
+                              ("policy-seed", "22"), ("state-vigilance", ".9")]:
+            with self.subTest(option=option), self.assertRaisesRegex(ValueError, "incompatible"):
+                self.pilot("invalid", "--mode", "eval", "--load", path,
+                           "--credit-assignment", "one_step_td", "--" + option, value)
+        imported, _ = self.pilot("new", "--load", path, "--fine-tune", "--epsilon", ".1")
+        self.assertEqual(imported["initial"]["categories"], train["final"]["categories"])
+        self.assertEqual(imported["initial"]["choices"], 0)
+        self.assertEqual(imported["initial"]["epsilon"], .1)
+        with self.assertRaisesRegex(ValueError, "scale"):
+            self.pilot("bad", "--load", path, "--fine-tune", "--scale", "50")
+        Path(str(path) + ".meta.json").write_text('{"scale":100}')
+        with self.assertRaisesRegex(ValueError, "legacy"):
+            self.pilot("bad", "--load", path)
+
     def test_replay_one_real_packet(self):
         args = arguments([])
         actor = ("settlement", 0)

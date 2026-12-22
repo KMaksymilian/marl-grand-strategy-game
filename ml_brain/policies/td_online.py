@@ -37,8 +37,8 @@ class TDFalconLearner:
     def select_action(self, state: DecisionState) -> int:
         if self.emit is None:
             return self.encoder.select_index(self.model, state)
-        before = self.model.get_metrics()
         start = perf_counter_ns()
+        explored = self.model._explored
         vector = self.encoder.state(state)
         encoded = perf_counter_ns()
         actions = self.encoder.legal(state)
@@ -46,11 +46,12 @@ class TDFalconLearner:
         position = self.model.select_index(vector, actions)
         index = state.head.valid_indices[position]
         end = perf_counter_ns()
-        event = dict(event="decision", index=index, categories=before["categories"],
-                     explored=self.model.get_metrics()["explored"] > before["explored"],
-                     duplicates=len(actions)-len(set(actions)), state_ns=encoded-start,
-                     actions_ns=ready-encoded, search_ns=end-ready, select_ns=end-start)
+        event = dict(event="decision", index=index, categories=len(self.model._nodes),
+                     explored=self.model._explored > explored,
+                     state_ns=encoded-start,
+                     actions_ns=ready-encoded, search_ns=end-ready)
         if self.trace:
+            event["duplicates"] = len(actions)-len(set(actions))
             category, sm, am, q = self.model.inspect_action(vector, actions[position])
             observation = json.loads(state.observation)
             stage = state.head.stage
@@ -62,6 +63,7 @@ class TDFalconLearner:
                 for key in ("population", "gold", "happiness"):
                     event[key] = observation.get(key)
             event.update(category=category, state_match=sm, action_match=am, prediction=q)
+        event["select_ns"] = perf_counter_ns()-start
         self.emit(event)
         return index
 
@@ -101,7 +103,7 @@ class TDFalconLearner:
             start = perf_counter_ns()
             category, q, new = self.model.learn_details(state, action, target)
             duration = perf_counter_ns()-start
-            count = self.model.get_metrics()["categories"]
+            count = len(self.model._nodes)
             self.emit(dict(event="update", turn=step.turn_id, decision=step.decision_index,
                            target=step.target, encoded_target=target, q_before=q, q_after=new,
                            abs_td=abs(target-q), change=abs(new-q), created=category is None,

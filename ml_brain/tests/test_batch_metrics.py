@@ -34,7 +34,15 @@ class BatchMetricsTest(unittest.TestCase):
         self.assertEqual(result["counts"]["stop_first"], 1)
         self.assertEqual(result["counts"]["stop_after"], 1)
 
+    def test_minimal_summary(self):
+        self.log(dict(event="decision", index=0, categories=0))
+        result = self.log.summary()
+        self.assertEqual(result["counts"]["decision"], 1)
+        self.assertEqual(result["q_histogram"], [])
+        self.assertFalse(result["collisions"])
+
     def test_collisions(self):
+        self.log.trace = True
         self.log(dict(event="decision", parameter="site", options=[0, 2, 3], duplicates=2))
         self.log(dict(event="decision", parameter="project_id", options=[1, 1], duplicates=1))
         result = self.log.summary()

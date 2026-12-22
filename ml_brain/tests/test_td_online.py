@@ -67,6 +67,20 @@ class OnlineMath(unittest.TestCase):
         self.learner.learn_trajectory((first,))
         self.assertEqual(self.model.get_metrics()["updates"], 0)
 
+    def test_light_decision_and_update_skip_diagnostics(self):
+        events = []
+        self.learner.emit = events.append
+
+        def forbidden(*args):
+            self.fail("unexpected diagnostic call")
+
+        self.model.get_metrics = self.model.inspect_action = self.model.recognizes_state = forbidden
+        self.learner.select_action(self.state)
+        self.learner.learn_trajectory(training_batch(self.packet(), self.learner.max_q))
+        self.assertNotIn("duplicates", events[0])
+        self.assertGreaterEqual(events[0]["select_ns"], events[0]["search_ns"])
+        self.assertEqual(events[-1]["event"], "update")
+
     def test_sparse_ambiguous_actions(self):
         head = Head(CandidateStage("settlement_id", (999999, 999998), (2, 5), tuple(range(6))))
         state = replace(self.state, head=head)

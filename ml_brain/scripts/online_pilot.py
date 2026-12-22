@@ -10,7 +10,7 @@ ROOT = Path("target/pilot")
 
 
 def trial(name, *options):
-    row = run(arguments(["--output", str(ROOT / name), *map(str, options)]))
+    row = run(arguments(["--diagnostics", "trace", "--output", str(ROOT / name), *map(str, options)]))
     f = row["final"]
     print(name, row["turns"], f["categories"], f["updates"], row["counts"].get("hit", 0),
           row["bytes"], round(row["stats"]["select_ns"]["median"]/1e6, 3),

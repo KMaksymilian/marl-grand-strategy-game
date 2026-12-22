@@ -59,12 +59,12 @@ class BatchMetrics(Diagnostics):
             parts = row["components"]
             self.counts["missing"] += any(k.endswith("unavailable") for k in parts)
             self.components.update({k: v for k, v in parts.items() if k.endswith(".reward")})
-        if event == "decision":
+        if self.trace and event == "decision":
             key = row["parameter"] or "command"
             options = [json.dumps(v, sort_keys=True) for v in row["options"]]
             self.collisions[key] += row["duplicates"]
             self.legal_duplicates[key] += len(options) - len(set(options))
-        if event in ("decision", "actor_turn", "update", "bootstrap"):
+        if self.trace and event in ("decision", "actor_turn", "update", "bootstrap"):
             logical = {k: v for k, v in row.items() if not k.endswith("_ns")}
             self.digest.update(json.dumps(logical, sort_keys=True).encode())
         super().__call__(row)
@@ -78,9 +78,11 @@ class BatchMetrics(Diagnostics):
         turns = max(1, self.counts["actor_turn"])
         rewards = self.series["reward"]
         delta = None if self.start is None or self.end is None else self.end - self.start
-        hist = [0] * 20
-        for node in self.model._nodes:
-            hist[min(19, int(node.value[0] * 20))] += 1
+        hist = []
+        if self.trace:
+            hist = [0] * 20
+            for node in self.model._nodes:
+                hist[min(19, int(node.value[0] * 20))] += 1
         return dict(**result, initial=self.initial, final=final, changes=changes,
                     reused=reused, reuse=reused / max(1, changes["updates"]),
                     exploration_share=changes["explored"] / max(1, changes["choices"]),

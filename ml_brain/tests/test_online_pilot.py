@@ -24,7 +24,7 @@ class PilotTest(unittest.TestCase):
 
     def pilot(self, name, *args):
         path = self.root / name
-        result = run(arguments(["--output", str(path), "--turns", "6", "--scenario",
+        result = run(arguments(["--diagnostics", "trace", "--output", str(path), "--turns", "6", "--scenario",
                                 "scenarios/ml-brains-evaluation.toml", *map(str, args)]))
         events = [json.loads(line) for line in (path / "events.jsonl").read_text().splitlines()]
         return result, events

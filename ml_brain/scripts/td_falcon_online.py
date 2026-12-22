@@ -31,7 +31,7 @@ def arguments(argv=None):
     p.add_argument("--save", type=Path)
     p.add_argument("--profile", choices=["compact", "detailed"], default="compact")
     p.add_argument("--mode", choices=["train", "eval"], default="train")
-    p.add_argument("--diagnostics", choices=["light", "trace"], default="trace")
+    p.add_argument("--diagnostics", choices=["light", "trace"], default="light")
     p.add_argument("--credit-assignment", choices=[c.value for c in CreditAssignment], default="turn_return")
     for name, default in (("seed", 7), ("policy-seed", 7), ("actor", 0), ("bins", 16),
                           ("turns", 10), ("command-limit", 3)):
@@ -65,6 +65,7 @@ class Diagnostics:
         if event == "actor_turn":
             if (row["role"], row["actor_id"]) != self.actor or row["period"] != 0:
                 return
+            self.counts["timeouts"] += row.get("status") == "timeout"
             if row["fallbacks"]:
                 print(json.dumps(row), file=self.stream)
                 raise RuntimeError(f"failed settlement packet {row}")
@@ -72,14 +73,15 @@ class Diagnostics:
             for key in ("commands", "decisions", "forced", "stops", "fallbacks", "invalid", "voluntary"):
                 self.counts[key] += row[key]
         elif event == "decision":
-            self.counts["duplicates"] += row["duplicates"]
+            if self.trace:
+                self.counts["duplicates"] += row["duplicates"]
             if "category" in row:
                 self.counts["recognized"] += row["recognized"]
                 self.counts["miss" if row["category"] is None else "hit"] += 1
-        elif event == "update" and "category" in row:
+        elif self.trace and event == "update" and "category" in row:
             self.activity[row["category"]] += 1
         elif event == "turn":
-            current = self.model.get_metrics()
+            current = dict(updates=self.model._updates, categories=len(self.model._nodes))
             delta = current["updates"] - self.previous["updates"]
             created = current["categories"] - self.previous["categories"]
             row = dict(row, before=self.previous["categories"], new=created, reused=delta-created,
@@ -105,10 +107,16 @@ class Diagnostics:
             print(json.dumps(row, allow_nan=False), file=self.stream)
 
     def summary(self):
-        q = [node.value[0] for node in self.model._nodes]
-        size = category_bytes(self.model._nodes)
-        return dict(total_reward=sum(self.series["reward"]), counts=self.counts, commands=self.commands, activity=self.activity,
-                    bytes=size, bytes_per_category=size/len(q) if q else None,
+        nodes = self.model._nodes
+        q = [node.value[0] for node in nodes] if self.trace else []
+        config = self.model.config
+        # Active float64 payload, excluding allocator and object overhead.
+        size = (category_bytes(nodes) if self.trace else
+                len(nodes) * 16 * (config.state_dim + config.action_dim + 1))
+        memory = self.model._memory
+        return dict(allocated_matrix_bytes=memory.rows.nbytes if memory else 0,
+                    total_reward=sum(self.series["reward"]), counts=self.counts, commands=self.commands, activity=self.activity,
+                    bytes=size, bytes_per_category=size/len(nodes) if nodes else None,
                     q=stats(q), headroom=stats(1-x for x in q), digest=self.digest.hexdigest(),
                     stats={k: stats(v) for k, v in self.series.items()})
 
@@ -129,6 +137,8 @@ def fine_tune(model, config):
         raise ValueError("incompatible dimensions")
     result = TDFalcon(config)
     result._nodes = deepcopy(model._nodes)
+    if result._memory is not None and result._nodes:
+        result._memory.write(0, result._nodes)
     result._updates, result._error = model._updates, model._error
     return result
 
@@ -146,7 +156,11 @@ def _restore(path, contract, config, importing):
     if not isinstance(saved, dict) or not isinstance(saved.get("contract"), dict):
         raise ValueError("incompatible legacy or missing metadata, require contract v2")
     old = saved["contract"]
-    if saved != _metadata(path, old) or old.get("config") != asdict(model.config):
+    if saved != _metadata(path, old):
+        raise ValueError("incompatible metadata or model digest")
+    if isinstance(old.get("config"), dict) and "backend" not in old["config"]:
+        old["config"].update(backend="python", device=None)
+    if old.get("config") != asdict(model.config):
         raise ValueError("incompatible metadata or model digest")
     allowed = {"config", "credit_assignment", "gamma_internal", "gamma_turn"} if importing else set()
     changed = sorted(k for k in old.keys() | contract.keys()

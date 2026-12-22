@@ -133,6 +133,8 @@ class TDFalcon:
         if i is None:
             # Fast commitment of the implicit all-ones node.
             self._nodes.append(Category(s, a, value))
+        elif self._memory is not None:
+            self._nodes[i] = self._memory.adapt(i, s, a, value)
         else:
             old = self._nodes[i]
             self._nodes[i] = Category(update(s, old.state, self.config.state_beta),

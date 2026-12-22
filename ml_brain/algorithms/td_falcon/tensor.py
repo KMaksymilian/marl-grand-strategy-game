@@ -3,7 +3,7 @@ from math import fsum
 
 import torch
 
-from .art import search
+from .art import Category, search
 
 
 class Memory:
@@ -44,6 +44,20 @@ class Memory:
         if self.device.type == "cuda":
             torch.cuda.current_stream(self.device).synchronize()
 
+    @torch.no_grad()
+    def adapt(self, index, state, action, value):
+        """Apply both beta rules together and return the checkpoint mirror."""
+        split = len(state)
+        old = self.rows[index, :split+len(action)]
+        sample = old.new_tensor(state+action)
+        small = torch.minimum(old, sample)
+        c = self.cfg
+        if c.state_beta != 1 or c.action_beta != 1:
+            beta = old.new_tensor([c.state_beta]*split + [c.action_beta]*len(action))
+            small = (1-beta)*old + beta*small
+        weights = tuple(small.tolist())
+        return Category(weights[:split], weights[split:], value)
+
     @staticmethod
     def _channel(x, w, dim, rho, tol):
         overlap = torch.minimum(x, w).sum(-1)
@@ -59,9 +73,6 @@ class Memory:
             return [(None, 0)] * len(actions)
         if self.size != n:
             self.write(0, nodes)
-        # Match tracking changes vigilance after each rejection, in sorted order.
-        if c.tracking:
-            return [search(nodes, s, a, c) for a in actions]
         tol = 32 * 2.22e-16 * (c.state_dim+c.action_dim)
         state = self.rows.new_tensor(s)
         sm, valid, edge = self._channel(state, self.state[:n], c.state_dim,
@@ -72,7 +83,7 @@ class Memory:
         mapping = None
         # CPU can compact sparse rows cheaply. CUDA nonzero would introduce
         # an additional host barrier. Rank needs scores of *all* rejections.
-        if self.device.type == "cpu" and not rank:
+        if self.device.type == "cpu" and not rank and not c.tracking:
             mapping = (valid | edge).nonzero().flatten()
             if not len(mapping):
                 return [(None, 0)] * len(actions)
@@ -88,6 +99,9 @@ class Memory:
             am, ok, near = self._channel(x, weights, c.action_dim,
                                           c.action_vigilance, tol)
             score = base + (1-c.state_share)*am/denominator
+            if c.tracking:
+                result.extend(self._tracked(nodes, s, group, score, sm, ok, near, tol))
+                continue
             eligible = valid & ok
             best, idx = score.masked_fill(~eligible, -1).max(1)
             close = (score-best[:, None]).abs() <= tol
@@ -120,3 +134,25 @@ class Memory:
                 else:
                     result.append((None if i < 0 else i, resets))
         return result
+
+    def _tracked(self, nodes, state, actions, score, sm, ok, near, tol):
+        """Before the first hit all higher-ranked nodes are rejections."""
+        c = self.cfg
+        values, order = score.sort(dim=1, descending=True, stable=True)
+        matches = sm[order] / c.state_dim
+        prior = matches.cummax(1).values
+        rho = torch.full_like(matches, c.state_vigilance)
+        rho[:, 1:] = torch.maximum(rho[:, 1:], torch.nextafter(
+            prior[:, :-1], torch.ones_like(prior[:, :-1])).clamp_max(1))
+        # Near unity, exact equality of the whole prototype can be required.
+        ambiguous = ((values.diff(dim=1).abs() <= tol).any(1) | near.any(1)
+                     | ((matches-rho).abs() <= tol).any(1))
+        hits = (matches >= rho) & ok.gather(1, order)
+        found, pos = hits.int().max(1)
+        idx = order.gather(1, pos[:, None]).flatten()
+        summary = torch.stack((found, pos, idx, ambiguous.long()), 1).tolist()
+        for a, (hit, resets, i, uncertain) in zip(actions, summary):
+            if uncertain:
+                yield search(nodes, state, a, c)
+            else:
+                yield (i, resets) if hit else (None, len(nodes))

@@ -77,6 +77,9 @@ class TDFalcon:
         return tuple(self.predict_q(state, a) for a in legal_actions)
 
     def select_action(self, state: Input, legal_actions: Sequence[Input]) -> Vector:
+        return tuple(legal_actions[self.select_index(state, legal_actions)])
+
+    def select_index(self, state: Input, legal_actions: Sequence[Input]) -> int:
         scores = self.score_actions(state, legal_actions)
         index = scores.index(max(scores))
         if self.mode == Mode.TRAIN:
@@ -84,7 +87,7 @@ class TDFalcon:
                 index = self._rng.randrange(len(scores))
                 self._explored += 1
             self._choices += 1
-        return tuple(legal_actions[index])
+        return index
 
     def learn(self, state: Input, action: Input, target: float) -> float:
         if self.mode != Mode.TRAIN:

@@ -39,6 +39,10 @@ def bounded_q(predicted_q: float, target: float, alpha_td: float) -> float:
 class TDFalcon:
     def __init__(self, config: Config, mode: Mode = Mode.TRAIN):
         self.config = config
+        self._memory = None
+        if config.backend != "python":
+            from .tensor import Memory
+            self._memory = Memory(config)
         self.mode = mode
         self._rng = Random(config.seed)
         self._nodes: list[Category] = []
@@ -65,7 +69,10 @@ class TDFalcon:
         c = self.config
         s = complement(vector(state, c.state_dim))
         a = complement(vector(action, c.action_dim))
-        i, rejected = search(self._nodes, s, a, c)
+        if self._memory is None:
+            i, rejected = search(self._nodes, s, a, c)
+        else:
+            i, rejected = self._memory.query(self._nodes, s, (a,), rank=True)[0]
         q = c.initial_q if i is None else self._nodes[i].value[0]
         return s, a, i, rejected, q
 
@@ -96,8 +103,10 @@ class TDFalcon:
         c = self.config
         s = complement(vector(state, c.state_dim))
         actions = tuple(complement(vector(a, c.action_dim)) for a in legal_actions)
+        indices = (winners(self._nodes, s, actions, c) if self._memory is None else
+                   (i for i, _ in self._memory.query(self._nodes, s, actions)))
         return tuple(c.initial_q if i is None else self._nodes[i].value[0]
-                     for i in winners(self._nodes, s, actions, c))
+                     for i in indices)
 
     def select_action(self, state: Input, legal_actions: Sequence[Input]) -> Vector:
         return tuple(legal_actions[self.select_index(state, legal_actions)])
@@ -128,6 +137,9 @@ class TDFalcon:
             old = self._nodes[i]
             self._nodes[i] = Category(update(s, old.state, self.config.state_beta),
                                       update(a, old.action, self.config.action_beta), value)
+        if self._memory is not None:
+            row = len(self._nodes)-1 if i is None else i
+            self._memory.write(row, [self._nodes[row]])
         self._updates += 1
         self._rejected += rejected
         self._error += abs(target-q)

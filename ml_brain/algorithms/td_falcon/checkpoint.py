@@ -18,6 +18,8 @@ def save(model: TDFalcon, path: Path) -> None:
                 nodes=[asdict(n) for n in model._nodes], rng=model._rng.getstate(),
                 updates=model._updates, rejected=model._rejected, choices=model._choices,
                 explored=model._explored, error=model._error)
+    data["numeric"] = dict(dtype="float64", representation=1,
+                           backend=model._memory.device.type if model._memory else "python")
     data["digest"] = _digest(data)
     with NamedTemporaryFile(dir=path.parent, delete=False) as out:
         tmp = Path(out.name)
@@ -33,10 +35,17 @@ def load(path: Path) -> TDFalcon:
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.pop("digest") != _digest(data) or data["version"] != 1:
             raise ValueError("invalid digest or version")
+        if "numeric" not in data:
+            data["config"].setdefault("backend", "python")
+            data["config"].setdefault("device", None)
         if set(data["config"]) != {f.name for f in fields(Config)}:
             raise ValueError("incomplete config")
         c = Config(**data["config"])
         model = TDFalcon(c, data["mode"])
+        if "numeric" in data and data["numeric"] != dict(
+                dtype="float64", representation=1,
+                backend=model._memory.device.type if model._memory else "python"):
+            raise ValueError("incompatible numeric backend")
         for row in data["nodes"]:
             s = vector(row["state"], 2*c.state_dim)
             a = vector(row["action"], 2*c.action_dim)

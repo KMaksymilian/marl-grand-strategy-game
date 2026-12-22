@@ -83,8 +83,14 @@ class Config:
     action_beta: float = 1.
     tracking: bool = False
     saturation: float = .01
+    backend: str = "python"
+    device: str | None = None
 
     def __post_init__(self):
+        if self.backend not in ("python", "cpu", "cuda", "auto"):
+            raise ValueError("unknown ART backend")
+        if self.backend == "python" and self.device is not None:
+            raise ValueError("python backend takes no device")
         for n in self.state_dim, self.action_dim, self.epsilon_steps:
             if type(n) is not int or n <= 0:
                 raise ValueError("expected positive dimension or schedule length")

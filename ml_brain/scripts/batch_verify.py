@@ -72,7 +72,7 @@ def compare(reference, candidate, episodes, validation):
     return sha256(actual_data).hexdigest()
 
 
-def verify(root, episodes=20, turns=3):
+def verify(root, episodes=20, turns=3, backend="python"):
     if episodes < 2 or episodes % 2:
         raise ValueError("expected an even episode count >= 2")
     root.mkdir(parents=True, exist_ok=False)
@@ -81,7 +81,7 @@ def verify(root, episodes=20, turns=3):
     full, split, isolated = (root / name for name in ("full", "split", "no-eval"))
     for directory in (full, split, isolated):
         config = dict(episodes=episodes, turns=turns, eval_every=0 if directory == isolated else half,
-                      validation=1, checkpoint_every=half, trace=True, seed=42)
+                      validation=1, checkpoint_every=half, trace=True, seed=42, backend=backend)
         path = directory.with_suffix(".json")
         path.write_text(json.dumps(config), encoding="utf8")
         stop = ["--until", str(half)] if directory == split else []
@@ -98,5 +98,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--episodes", type=int, default=20)
+    parser.add_argument("--backend", choices=("python", "cpu", "cuda", "auto"), default="python")
     parser.add_argument("--turns", type=int, default=3)
     print(json.dumps(verify(**vars(parser.parse_args()))))

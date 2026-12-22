@@ -91,6 +91,15 @@ def render(paths):
     for directory in paths:
         with (directory / "episodes.jsonl").open(encoding="utf8") as stream:
             data.append([json.loads(line) for line in stream])
+    for i, rows in enumerate(data, 1):
+        for mode in ("train", "eval"):
+            group = [r for r in rows if r["mode"] == mode and "elapsed_s" in r]
+            elapsed = sum(r["elapsed_s"] for r in group)
+            if elapsed:
+                decisions = sum(r["counts"]["voluntary"] for r in group)
+                updates = sum(r["changes"]["updates"] for r in group)
+                output.append(f"<p>#{i} {mode.upper()} | {elapsed:.3f} s | "
+                              f"{decisions/elapsed:.2f} decisions/s | {updates/elapsed:.2f} updates/s</p>")
     output.append("<main>")
     for panel in PANELS:
         output.append(chart(panel, [points(rows, panel) for rows in data]))

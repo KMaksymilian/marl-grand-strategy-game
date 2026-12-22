@@ -42,6 +42,8 @@ class Plan:
     eval_every: int = 10
     validation: int = 3
     trace: bool = False
+    backend: str = "python"
+    device: str | None = None
     profile: str = "compact"
     bins: int = 16
     command_limit: int = 3
@@ -59,6 +61,8 @@ class Plan:
     def __post_init__(self):
         for key, v in vars(self).items():
             default = getattr(Plan, key)
+            if key == "device" and (v is None or isinstance(v, str) and v):
+                continue
             if type(default) is int:
                 if type(v) is not int or v < int(key not in ("seed", "actor", "turn_budget", "eval_every")):
                     raise ValueError(key)
@@ -67,6 +71,8 @@ class Plan:
                     raise ValueError(key)
             elif type(default) != type(v) or v == "":
                 raise ValueError(key)
+        if self.backend not in ("python", "cpu", "cuda", "auto"):
+            raise ValueError("unknown backend")
         CreditAssignment(self.credit_assignment)
         Discount(self.gamma_internal, self.gamma_turn)
         Scale(self.scale)
@@ -96,7 +102,7 @@ def setup(p):
     config = Config(encoder.state_dim, encoder.action_dim, seed=derive(model_seed, "exploration"),
                     state_vigilance=p.state_vigilance, action_vigilance=p.action_vigilance,
                     alpha_td=p.alpha_td, epsilon_start=p.epsilon_start, epsilon_end=p.epsilon_end,
-                    epsilon_steps=p.epsilon_steps)
+                    epsilon_steps=p.epsilon_steps, backend=p.backend, device=p.device)
     contract = learning_contract(encoder, config, scale=p.scale, gamma_turn=p.gamma_turn,
                                  gamma_internal=p.gamma_internal, credit_assignment=p.credit_assignment,
                                  command_limit=p.command_limit)
@@ -122,7 +128,7 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
         model = (registry.bind_actor(p.model_id, actor, schema) if training
                  else registry.snapshot_model(p.model_id))
         log = BatchMetrics(stream, model, actor, p.trace, p.gamma_turn)
-        learner = TDFalconLearner(model, encoder, Scale(p.scale), emit=log, trace=True)
+        learner = TDFalconLearner(model, encoder, Scale(p.scale), emit=log, trace=p.trace)
 
         def resolve(key, period):
             if key == actor and period == 0:
@@ -145,6 +151,14 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
     summary.update(episode=n, actor_timeout=actor_timeout, mode=mode, seed=seed, policy_seed=bots, model_id=p.model_id,
                    role=actor[0], actor=p.actor, scenario=p.scenario, turns=report.turns,
                    reason=report.reason, elapsed_s=elapsed, turns_per_s=report.turns/elapsed)
+    device = getattr(model._memory, "device", "cpu")
+    summary.update(backend=device.type if model._memory else "python", device=str(device), dtype="float64",
+                   decisions_per_s=log.counts["voluntary"] / elapsed,
+                   updates_per_s=summary["changes"]["updates"] / elapsed)
+    if str(device).startswith("cuda"):
+        import torch
+        summary.update(vram=torch.cuda.memory_allocated(device),
+                       peak_vram=torch.cuda.max_memory_allocated(device))
     if psutil is not None:
         process = psutil.Process()
         summary.update(rss=process.memory_info().rss, threads=process.num_threads(),
@@ -233,7 +247,7 @@ def replay(source, root, until, actor_timeout=30):
     return run("resume", root, until=until, actor_timeout=actor_timeout)
 
 
-def run(action, root, config=None, until=None, source=None, seconds=None, actor_timeout=30):
+def run(action, root, config=None, until=None, source=None, seconds=None, actor_timeout=30, backend=None, device=None):
     if actor_timeout <= 0:
         raise ValueError("positive actor timeout required")
     if seconds is not None and seconds <= 0:
@@ -243,7 +257,12 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
         return replay(source, root, until, actor_timeout)
     fresh = action in ("train", "fine-tune")
     if fresh:
-        p = Plan(**json.loads(config.read_text(encoding="utf-8-sig")) if config else {})
+        options = json.loads(config.read_text(encoding="utf-8-sig")) if config else {}
+        if backend is not None:
+            options.update(backend=backend, device=device)
+        elif device is not None:
+            options["device"] = device
+        p = Plan(**options)
         cfg, identity = setup(p)
         model = TDFalcon(cfg)
         state = dict(version=1, plan=asdict(p), identity=identity, episode=0, turns=0,
@@ -264,6 +283,10 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
             return state
         p = Plan(**state["plan"])
         cfg, identity = setup(p)
+        if "backend" not in state["plan"]:
+            # Batch B predates selectable execution. Only scalar Python was available.
+            state["identity"]["contract"]["config"].update(backend="python", device=None)
+            state["plan"] = asdict(p)
         if (identity != state["identity"] or cfg != model.config
                 or state["counters"] != model.get_metrics()):
             raise ValueError("experiment contract changed")
@@ -319,6 +342,8 @@ if __name__ == "__main__":
             cmd.add_argument("--actor-timeout", type=int, default=30)
         if action in ("train", "fine-tune"):
             cmd.add_argument("--config", type=Path)
+            cmd.add_argument("--backend", choices=("python", "cpu", "cuda", "auto"))
+            cmd.add_argument("--device")
         if action in ("train", "fine-tune", "resume"):
             cmd.add_argument("--seconds", type=int)
         if action in ("fine-tune", "replay"):

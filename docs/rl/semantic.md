@@ -78,7 +78,7 @@ wybór i uczenie. environment_forced odróżnia przyczynę w Decision.
 
 ## Pomiary generalizacji
 
-[Wyniki wszystkich prób](semantic_probe.json). Dwa syntetyczne zadania
+Skrypt [semantic_probe.py](../../ml_brain/scripts/semantic_probe.py) bada dwa syntetyczne zadania
 z głowami buy/sell dla drewna oraz stop/subsidize dla skarbca.
 Cztery przykłady treningowe, cztery nowe, kolejność według seedów 7, 42,
 137. Osada ma 100, 200, 1400 lub 1500 drewna przy potrzebie 800, reszta
@@ -116,7 +116,7 @@ skuteczność polityki w grze.
 
 ## Czas i pamięć
 
-[Pełne wyniki i środowisko](semantic_benchmark.json). Scenariusz
+Skrypt [semantic_benchmark.py](../../ml_brain/scripts/semantic_benchmark.py) zapisuje też parametry środowiska. Scenariusz
 ml-brains-evaluation, seed 7, limit trzech poleceń, 10 pomiarów po
 rozgrzaniu. p95 jest tu maksimum. Wszystkie profile otrzymały identyczne
 domeny context. Mediana i p95 budowy pakietu w ms przy 16 reprezentantach.
@@ -148,6 +148,9 @@ Przed dłuższym treningiem trzeba sprawdzić transfer między poleceniami,
 koszt wzrostu liczby kategorii oraz stratę historii i rozróżnianie celów.
 Nie zaimplementowano Learnera ani treningu wieloepizodowego.
 
+Dwie ostatnie komendy zapisują szczegółowe wyniki JSON lokalnie w katalogu
+`target/`, który Git ignoruje. Czasy zależą od sprzętu i obciążenia.
+
 ```powershell
 cargo build --locked --bin simulation_bridge
 $env:SIMULATION_BRIDGE = (Resolve-Path target/debug/simulation_bridge.exe).Path
@@ -155,8 +158,8 @@ python -m unittest discover -s ml_brain/tests -p "test_*.py"
 python -m ml_brain.scripts.sequential_demo --bridge $env:SIMULATION_BRIDGE --max-turns 3
 python -m ml_brain.scripts.td_falcon_experiments
 python -m ml_brain.scripts.benchmark_encoder --bridge $env:SIMULATION_BRIDGE
-python -m ml_brain.scripts.semantic_probe --bridge $env:SIMULATION_BRIDGE > docs/rl/semantic_probe.json
-python -m ml_brain.scripts.semantic_benchmark --bridge $env:SIMULATION_BRIDGE > docs/rl/semantic_benchmark.json
+python -m ml_brain.scripts.semantic_probe --bridge $env:SIMULATION_BRIDGE > target/semantic_probe.json
+python -m ml_brain.scripts.semantic_benchmark --bridge $env:SIMULATION_BRIDGE > target/semantic_benchmark.json
 ```
 
 Most i wszystkie komendy zakończyły się powodzeniem. 248 testów Python,

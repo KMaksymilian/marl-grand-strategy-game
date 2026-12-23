@@ -11,7 +11,7 @@ from typing import Generic, SupportsFloat, SupportsIndex, TypeVar, cast
 from ..contracts import Action, DecisionContext, NationChoice, NationObservation, SettlementObservation
 from .candidates import CandidateStage
 from .codec import DecisionCodec, InvalidChoiceError
-from .discretization import policy_packet
+from .discretization import DomainConfig, policy_packet
 from .numeric import EncodedObservation, Encoder, Head, Selection, discretize
 from .space import PolicySpace
 
@@ -249,13 +249,19 @@ class MaskedAgent:
 
 def replay_trace(
     observation: _Observation, context: DecisionContext, trace: tuple[Selection, ...],
-    *, bins: int | None = None, space: PolicySpace | None = None,
+    *, bins: int | None = None, space: PolicySpace | None = None, domains: DomainConfig | None = None,
 ) -> NationChoice:
     """Recheck the recorded domains against the original opening and decode one packet."""
+    if domains:
+        if bins is not None or space is not None:
+            raise ValueError("use domains alone")
+        space = domains.space
     packet = policy_packet(observation, context, space, bins)
     for selection in trace:
         stage = packet.stage
-        if stage is None or discretize(stage, bins) != selection.head.stage:
+        if stage is not None:
+            stage = domains.project(packet, observation) if domains else discretize(stage, bins)
+        if stage is None or stage != selection.head.stage:
             raise InvalidChoiceError("trace does not match the current candidate domain")
         packet.choose(selection.head.stage.options[selection.head.local_index(selection.index)])
     if packet.stage is not None:

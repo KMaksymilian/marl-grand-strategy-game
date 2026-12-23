@@ -136,6 +136,7 @@ class CandidatePacket:
             or observation.get(f"{context.role}_id") != context.entity_id
         ):
             raise InvalidChoiceError("candidate packet requires its actor's opening observation")
+        self._nation = context.role == "nation"
         self._limit = context.command_limit
         self._stopped = False
         self._pending: dict[str, CandidateValue] = {}
@@ -178,6 +179,10 @@ class CandidatePacket:
             self._receiver_gold = {
                 row["settlement_id"]: row["gold"] for row in nation.get("settlements", ())
             }
+
+    def nation_budget(self) -> tuple[int | None, tuple[tuple[str, int], ...]]:
+        """Snapshot only reservations already accounted for by the cursor."""
+        return (self._gold, tuple(sorted(self._stock.items()))) if self._nation else (None, ())
 
     def _init_projects(self, settlement: SettlementObservation) -> None:
         self._next_project = settlement["next_project_id"]

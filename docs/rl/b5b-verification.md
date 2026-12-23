@@ -33,3 +33,19 @@ python -m unittest -v ml_brain.tests.test_b5b_resume
 $env:B5B_BACKEND = "python"
 python -m unittest -v ml_brain.tests.test_b5b_resume
 ~~~
+
+## Kontrola po integracji
+
+Wariant Compact z etapu D, seed 42, na CUDA po 50 epizodach ma dokładnie 13 498 aktualizacji, 9477 kategorii i 4021 adaptacji. Porównanie całych słowników model.json z archiwalnym target/b5-final/cp-50 wypadło identycznie po usunięciu jedynie config.device i digest. Historycznie urządzenie podano jako cuda:0, a w macierzy użyto urządzenia domyślnego CUDA. Zachowano wszystkie prototypy, RNG i liczniki. Rzeczywisty import M4 z A przy CUDA_VISIBLE_DEVICES=-1 wykonał na CPU kolejny epizod z 49 nowymi aktualizacjami, 60 łącznie. Wznowienie wykorzystuje inny, ścisły tryb odczytu.
+
+Błąd graniczny z audytu przed zmianą odtworzono na GPU. Dla progu 0,6391126034383168 implementacja referencyjna i CPU zwróciły drugą kategorię, CUDA nie znalazła żadnej. Po poprawce oba tryby rank zaliczyły test na CPU i CUDA. Testy obejmują także bezpośrednich sąsiadów sześciu progów eksperymentalnych. Czas select_ns w statystykach obejmuje wywołanie emit. Zdarzenie po jego wysłaniu nie może wstecznie dopisać kosztu serializacji, więc osobny odbiornik selection_finished uzupełnia pomiar. Rozbicie obejmuje state_ns, actions_ns i search_ns. Dla ContextEncoder przygotowanie rekordów kandydatów jest częścią budowy całego widoku w state_ns. Samo actions_ns nie wycenia pełnego kosztu przygotowania opcji.
+
+Na Windows z Pythonem 3.13.5, PyTorch 2.14.1+cu130, RTX 4070 Ti SUPER i cargo 1.96.1 przeszło 316 testów standardowej kolekcji Pythona bez pominięć, dodatkowy test projekcji magazynu oraz 13 testów Rust w trzech wskazanych zestawach. Pełnej przestrzeni roboczej Cargo nie testowano. Nie wykonano odpłatnych zapytań ani końcowego TEST.
+
+## Zachowane próby nieudane
+
+- Pierwsza próba czasu decyzji zmieniała porządek zdarzeń śladu. Zamiast dodatkowego zdarzenia zastosowano odbiornik zakończenia. Diagnostyki w .local/b5b-audit-tests*.log.
+- Pierwsza seria A w target/b5b zatrzymała się na Enriched. Pola logiczne nie były akceptowane jako liczby przez walidator ART. Po konwersji do float przeszło 15 przypadków. Log .local/b5b-A.log.
+- Wczesny przesiew B w target/b5b1 zatrzymał się po rozszerzeniu schematu cech. Wykryto niezgodność, log .local/b5b-B.log. Serie A–F raportowane tutaj pochodzą z target/b5b2 po ponownym uruchomieniu od początku.
+- Próba zbiorcza wykazała cztery błędy Git po globalnym przywróceniu zmiennych środowiska przez atrapę. Na Windows znikała pusta zmienna GIT_CONFIG_VALUE_0. Test ogranicza teraz podmianę do obiektu os.environ. Zachowano .local/b52-tests.log i wynik ponownego standardowego uruchomienia .local/b52-integrated.log.
+- Pierwsza diagnostyka pominięć nie obsługiwała braku wiersza osady przy pustym pakiecie. Po poprawce brak wiersza akceptowany jest tylko wtedy, gdy lista poleceń jest pusta. Wyniki używają poprawionej wersji.

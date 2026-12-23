@@ -1,0 +1,257 @@
+{
+  "scenario": "scenarios/continental-training.toml",
+  "source": "target\\b5b2\\B\\partitioned-v999-s42-cuda",
+  "model_hash": "9578442a352d90ba7a74a31812dbdf062391c1348a0c9668e398796e5dbf15cb",
+  "mode": "serial_frozen_replay",
+  "repeats": 10,
+  "rows": [
+    {
+      "instances": 1,
+      "seconds": 0.045424000010825694,
+      "decisions_per_s": 220.1479393628202,
+      "vram_with_source": 8947200,
+      "rss": 1034698752
+    },
+    {
+      "instances": 5,
+      "seconds": 0.14436040003784,
+      "decisions_per_s": 346.3553716039434,
+      "vram_with_source": 24954368,
+      "rss": 1036652544
+    },
+    {
+      "instances": 25,
+      "seconds": 1.1303532000165433,
+      "decisions_per_s": 221.16980780550816,
+      "vram_with_source": 104007168,
+      "rss": 1055158272
+    }
+  ],
+  "heads": [
+    {
+      "seed": 42,
+      "actor": 0,
+      "territory": 42,
+      "raw": 42,
+      "policy": 42,
+      "scored": 42,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 1,
+      "territory": 40,
+      "raw": 40,
+      "policy": 40,
+      "scored": 40,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 2,
+      "territory": 50,
+      "raw": 50,
+      "policy": 50,
+      "scored": 50,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 3,
+      "territory": 43,
+      "raw": 43,
+      "policy": 43,
+      "scored": 43,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 4,
+      "territory": 45,
+      "raw": 45,
+      "policy": 45,
+      "scored": 45,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 5,
+      "territory": 50,
+      "raw": 50,
+      "policy": 50,
+      "scored": 50,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 6,
+      "territory": 41,
+      "raw": 41,
+      "policy": 41,
+      "scored": 41,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 7,
+      "territory": 40,
+      "raw": 40,
+      "policy": 40,
+      "scored": 40,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 8,
+      "territory": 50,
+      "raw": 50,
+      "policy": 50,
+      "scored": 50,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 9,
+      "territory": 40,
+      "raw": 40,
+      "policy": 40,
+      "scored": 40,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 10,
+      "territory": 45,
+      "raw": 45,
+      "policy": 45,
+      "scored": 45,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 11,
+      "territory": 42,
+      "raw": 42,
+      "policy": 42,
+      "scored": 42,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 12,
+      "territory": 45,
+      "raw": 45,
+      "policy": 45,
+      "scored": 45,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 13,
+      "territory": 45,
+      "raw": 45,
+      "policy": 45,
+      "scored": 45,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 14,
+      "territory": 44,
+      "raw": 44,
+      "policy": 44,
+      "scored": 44,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 15,
+      "territory": 42,
+      "raw": 42,
+      "policy": 42,
+      "scored": 42,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 16,
+      "territory": 41,
+      "raw": 41,
+      "policy": 41,
+      "scored": 41,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 17,
+      "territory": 47,
+      "raw": 47,
+      "policy": 47,
+      "scored": 47,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 18,
+      "territory": 47,
+      "raw": 47,
+      "policy": 47,
+      "scored": 47,
+      "separate_top8": 8
+    },
+    {
+      "seed": 42,
+      "actor": 19,
+      "territory": 41,
+      "raw": 41,
+      "policy": 41,
+      "scored": 41,
+      "separate_top8": 8
+    },
+    {
+      "seed": 43,
+      "actor": 0,
+      "territory": 42,
+      "raw": 42,
+      "policy": 42,
+      "scored": 42,
+      "separate_top8": 8
+    },
+    {
+      "seed": 43,
+      "actor": 1,
+      "territory": 40,
+      "raw": 40,
+      "policy": 40,
+      "scored": 40,
+      "separate_top8": 8
+    },
+    {
+      "seed": 43,
+      "actor": 2,
+      "territory": 50,
+      "raw": 50,
+      "policy": 50,
+      "scored": 50,
+      "separate_top8": 8
+    },
+    {
+      "seed": 43,
+      "actor": 3,
+      "territory": 43,
+      "raw": 43,
+      "policy": 43,
+      "scored": 43,
+      "separate_top8": 8
+    },
+    {
+      "seed": 43,
+      "actor": 4,
+      "territory": 45,
+      "raw": 45,
+      "policy": 45,
+      "scored": 45,
+      "separate_top8": 8
+    }
+  ]
+}

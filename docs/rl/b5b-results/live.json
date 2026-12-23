@@ -1,0 +1,41 @@
+[
+  {
+    "scenario": "reference-trade",
+    "settlements": 2,
+    "nations": 2,
+    "learners": 1,
+    "raw": 5,
+    "scored": 5,
+    "top8": 5,
+    "updates": 25,
+    "turns": 10,
+    "seconds": 0.4114936999976635,
+    "peak_vram": 7905792
+  },
+  {
+    "scenario": "b5b-five",
+    "settlements": 3,
+    "nations": 2,
+    "learners": 1,
+    "raw": 47,
+    "scored": 47,
+    "top8": 8,
+    "updates": 25,
+    "turns": 10,
+    "seconds": 0.35471459990367293,
+    "peak_vram": 7905792
+  },
+  {
+    "scenario": "continental-training",
+    "settlements": 20,
+    "nations": 5,
+    "learners": 1,
+    "raw": 42,
+    "scored": 42,
+    "top8": 8,
+    "updates": 263,
+    "turns": 10,
+    "seconds": 2.517086899955757,
+    "peak_vram": 9816576
+  }
+]

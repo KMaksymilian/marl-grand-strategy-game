@@ -2,12 +2,14 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+from hashlib import file_digest
 from html import escape
 import json
 from math import sqrt
 from pathlib import Path
 from statistics import mean, median, stdev
 
+from .batch import digest, metrics_digest
 from .batch_report import chart
 
 
@@ -46,7 +48,17 @@ def read_run(path):
     n = plan["episodes"]
     if int((path / "latest").read_text()) != n:
         raise ValueError(f"incomplete training: {path}")
-    rows = [json.loads(row) for row in (path / "episodes.jsonl").read_text().splitlines()]
+    folder = path / f"cp-{n}"
+    manifest = json.loads((folder/"manifest.json").read_text())
+    metrics = path/"episodes.jsonl"
+    with (folder/"model.json").open("rb") as stream:
+        model_hash = file_digest(stream, "sha256").hexdigest()
+    if (manifest.pop("digest") != digest(manifest) or manifest["episode"] != n
+            or manifest["plan"] != plan or manifest["model_hash"] != model_hash
+            or metrics.stat().st_size != manifest["metrics_offset"]
+            or metrics_digest(metrics, manifest["metrics_offset"]) != manifest["metrics_hash"]):
+        raise ValueError(f"unverified results: {path}")
+    rows = [json.loads(row) for row in metrics.read_text().splitlines()]
     train = [r for r in rows if r["mode"] == "train"]
     evaluation = groups((r for r in rows if r["mode"] == "eval"), lambda r: r["episode"])
     if ([r["episode"] for r in train] != list(range(1, n+1))
@@ -96,11 +108,15 @@ def read_run(path):
     for r in sample:
         command_types.update(r["commands"])
     result = dict(stage=stage, variant=label, seed=plan["seed"], turns=plan["turns"], episodes=n,
+                  schema=manifest["identity"]["schema"], model_sha256=model_hash,
                   eval0=curves["Dobrobyt EVAL"][0][1], welfare=curves["Dobrobyt EVAL"][-1][1],
                   eval_return=mean(r["discounted_return"] for r in sample),
                   gold=mean(r["economy_end"]["gold"] for r in sample),
                   happiness=mean(r["economy_end"]["happiness"] for r in sample),
                   population=mean(r["economy_end"]["population"] for r in sample),
+                  eval_stop_share=ratio(sum(r["counts"]["stops"] for r in sample),
+                                        sum(r["counts"]["decisions"] for r in sample)),
+                  eval_welfare_delta=mean(r["welfare_delta"] for r in sample),
                   eval_commands=mean(r["counts"]["commands"] for r in sample),
                   eval_empty=mean(r["empty_share"] for r in sample),
                   eval_command_counts=json.dumps(dict(command_types), sort_keys=True),
@@ -108,7 +124,8 @@ def read_run(path):
                   produced=materials(sample, "produced"), consumed=materials(sample, "population_consumed"),
                   lost=materials(sample, "lost"),
                   missing_types=mean(len(r["economy_end"]["missing_needs"]) for r in sample),
-                  decisions=decisions, updates=updates, categories=categories,
+                  decisions=decisions, updates=updates, categories=categories, active_contexts=len(contexts),
+                  stop_share=ratio(counts["stops"], counts["decisions"]),
                   selection_ms=mean_ns/1e6 if mean_ns is not None else None, episode_s=seconds/n,
                   new_per_1000=ratio(1000*categories, decisions),
                   reuse=ratio(updates-categories, updates), prior=prior,
@@ -181,10 +198,15 @@ Czasy obejmują obsługę epizodów bez zapisu checkpointów.
 RSS to maksimum próbek na końcach epizodów. VRAM obejmuje alokacje PyTorch.</p>
 <p><a href="summary.csv">Statystyki i różnice sparowane</a> ·
 <a href="runs.csv">Treningi według seeda</a> ·
-<a href="contexts.csv">Kategorie według kontekstu</a></p>"""]
-    for stage, variants in groups(summary, lambda r: r["stage"]).items():
+<a href="contexts.csv">Kategorie według kontekstu</a> ·
+<a href="episodes.csv">Epizody i walidacje</a></p>"""]
+    names = {"A": "Zgodność backendów", "B": "Reprezentacje", "C": "Vigilance",
+             "D": "Finaliści", "E": "Długi horyzont"}
+    sections = groups(summary, lambda r: r["stage"])
+    html.append("<nav>" + " · ".join(f'<a href="#{s}">{s} {names[s]}</a>' for s in sections) + "</nav>")
+    for stage, variants in sections.items():
         first = variants[0]
-        html.append(f"<h1>{stage} · {first['episodes']} epizodów po {first['turns']} tur</h1>")
+        html.append(f"<h1 id={stage}>{stage} · {names[stage]} · {first['episodes']} epizodów po {first['turns']} tur</h1>")
         for i, v in enumerate(variants):
             html.append(f'<b style="color:hsl({(210+137*i)%360},70%,39%)">'
                         f'#{i+1} {escape(v["variant"])} · n={v["n"]}</b>')
@@ -192,11 +214,23 @@ RSS to maksimum próbek na końcach epizodów. VRAM obejmuje alokacje PyTorch.</
         for title, by_variant in curves[stage].items():
             lines = [[(ep, mean(points)) for ep, points in sorted(by_variant[v["variant"]].items())]
                      for v in variants]
-            html.append(chart((title, "epizod", ""), lines))
+            values = {v for line in lines for _, v in line}
+            if len(values) == 1:
+                value = values.pop()
+                left, right = lines[0][0][0], lines[0][-1][0]
+                dots = "".join(f'<circle cx="{70+400*(x-left)/max(1,right-left)}" cy="128" r="3" '
+                               f'fill="#1a6283"><title>{x}, {value}</title></circle>' for x, _ in lines[0])
+                html.append(f'<section><h2>{escape(title)}</h2><svg viewBox="0 0 540 275">'
+                            f'<text x="70" y="52">Wszystkie serie · {value:.9g}</text>'
+                            f'<path d="M70 128 H470" stroke="#1a6283"/>{dots}'
+                            f'<text x="70" y="164">{left}</text><text x="450" y="164">{right}</text>'
+                            '<text x="245" y="205">epizod</text></svg></section>')
+            else:
+                html.append(chart((title, "epizod", ""), lines))
         for key, title, unit in (
             ("welfare", "Dobrobyt końcowy EVAL", 1), ("gold", "Złoto EVAL", 1),
             ("population", "Populacja EVAL", 1), ("happiness", "Szczęście EVAL", 1),
-            ("employed", "Zatrudnieni EVAL", 1), ("selection_ms", "Wyb�r decyzji � ms", 1),
+            ("employed", "Zatrudnieni EVAL", 1), ("selection_ms", "Wybór decyzji · ms", 1),
             ("state_dim", "Wymiar stanu", 1), ("action_dim", "Wymiar akcji", 1),
             ("categories", "Kategorie ART po treningu", 1), ("prior_share", "Udział ponownego użycia między epizodami", 1),
             ("decisions_s", "Decyzje TRAIN / s", 1), ("train_s", "TRAIN · s", 1),
@@ -230,6 +264,7 @@ RSS to maksimum próbek na końcach epizodów. VRAM obejmuje alokacje PyTorch.</
 def report(root, output, probe, stages="ABCDE"):
     runs = []
     context_rows = []
+    episode_rows = []
     contexts = defaultdict(Counter)
     curves = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: defaultdict(list))))
     for config in sorted(root.glob("[ABCDE]/*/config.json")):
@@ -239,6 +274,13 @@ def report(root, output, probe, stages="ABCDE"):
         runs.append(row)
         stage, variant = row["stage"], row["variant"]
         contexts[stage, variant].update(counts)
+        for ep in map(json.loads, (config.parent/"episodes.jsonl").read_text().splitlines()):
+            episode_rows.append(dict(stage=stage, variant=variant, training_seed=row["seed"],
+                                     episode=ep["episode"], mode=ep["mode"], seed=ep["seed"],
+                                     voluntary=ep["counts"]["voluntary"], updates=ep["changes"]["updates"],
+                                     categories=ep["final"]["categories"], new=ep["changes"]["categories"],
+                                     reused=ep["reused"], prior=ep["prior_reuse"],
+                                     welfare=ep["welfare_end"], discounted=ep["discounted_return"]))
         for key, value in counts.items():
             context_rows.append(dict(stage=stage, variant=variant, seed=row["seed"], context=key, categories=value))
         for title, points in lines.items():
@@ -251,6 +293,7 @@ def report(root, output, probe, stages="ABCDE"):
     output.mkdir(exist_ok=True, parents=True)
     write_csv(output/"runs.csv", runs)
     write_csv(output/"contexts.csv", context_rows)
+    write_csv(output/"episodes.csv", episode_rows)
     write_csv(output/"summary.csv", summary)
     (output/"index.html").write_text(html, encoding="utf8")
     print(output, len(runs), "runs,", len(summary), "groups")

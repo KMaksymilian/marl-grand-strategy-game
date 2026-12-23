@@ -1,0 +1,2 @@
+stage,trial,seed,commands,applied,rejected,changed,unchanged,welfare_changed,empty,stops,voluntary,satisfaction,missing,production,losses,kinds
+C,partitioned-v900-s43-cuda,1124355416,75,75,0,75,0,1,0,0,113,0.000725,"[""Wood"", ""Bread""]","{""Grain"": 62500}","{""Grain"": 55850}","{""upgrade"": 38, ""cancel_project"": 37}"

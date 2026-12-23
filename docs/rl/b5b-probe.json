@@ -1,0 +1,597 @@
+{
+  "seed": 1110450253,
+  "scenario": "scenarios/reference-trade.toml",
+  "heads": [
+    {
+      "context": "command",
+      "parameter": "type",
+      "raw": 10,
+      "offered": 10,
+      "context_bytes": 26238,
+      "jev_bytes": 29509,
+      "openai_bytes": 29613,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "construction",
+      "parameter": "building_type",
+      "raw": 22,
+      "offered": 22,
+      "context_bytes": 50834,
+      "jev_bytes": 57032,
+      "openai_bytes": 56788,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "site",
+      "parameter": "site",
+      "raw": 5,
+      "offered": 5,
+      "context_bytes": 17009,
+      "jev_bytes": 19067,
+      "openai_bytes": 19311,
+      "collisions": {
+        "compact": 10,
+        "enriched": 10,
+        "contextual": 10,
+        "relative": 10,
+        "partitioned": 10
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "workers",
+      "parameter": "building_id",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 8964,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "workers",
+      "parameter": "workers",
+      "raw": 51,
+      "offered": 16,
+      "context_bytes": 39260,
+      "jev_bytes": 43966,
+      "openai_bytes": 43896,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "more",
+      "raw": 2,
+      "offered": 2,
+      "context_bytes": 10815,
+      "jev_bytes": 12149,
+      "openai_bytes": 12477,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "resource",
+      "raw": 26,
+      "offered": 26,
+      "context_bytes": 56974,
+      "jev_bytes": 64152,
+      "openai_bytes": 63792,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "side",
+      "raw": 2,
+      "offered": 2,
+      "context_bytes": 10958,
+      "jev_bytes": 12304,
+      "openai_bytes": 12632,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "units",
+      "raw": 800,
+      "offered": 16,
+      "context_bytes": 38776,
+      "jev_bytes": 43498,
+      "openai_bytes": 43428,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "price_per_unit",
+      "raw": 4294967296,
+      "offered": 16,
+      "context_bytes": 38611,
+      "jev_bytes": 43337,
+      "openai_bytes": 43267,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "trade",
+      "parameter": "receiver_id",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 8876,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "recipe",
+      "parameter": "building_id",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 8961,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "recipe",
+      "parameter": "recipe_id",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 9061,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "storage",
+      "parameter": "more",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 9215,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "storage",
+      "parameter": "resource",
+      "raw": 26,
+      "offered": 26,
+      "context_bytes": 57300,
+      "jev_bytes": 64478,
+      "openai_bytes": 64118,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    },
+    {
+      "context": "construction",
+      "parameter": "building_id",
+      "raw": 1,
+      "offered": 1,
+      "context_bytes": 8981,
+      "jev_bytes": 0,
+      "openai_bytes": 0,
+      "collisions": {
+        "compact": 0,
+        "enriched": 0,
+        "contextual": 0,
+        "relative": 0,
+        "partitioned": 0
+      },
+      "repeated_options": 0
+    }
+  ],
+  "storage_profiles": 8,
+  "unique_orders": 8,
+  "top_k": {
+    "None": 5,
+    "8": 5,
+    "2": 2,
+    "1": 1
+  },
+  "effects": [
+    {
+      "actions": [
+        {
+          "type": "set_building_workers",
+          "building_id": 1,
+          "workers": 0
+        }
+      ],
+      "projects": [],
+      "produced": {},
+      "lost": {},
+      "stored": {
+        "Grain": 100
+      }
+    },
+    {
+      "actions": [
+        {
+          "type": "set_building_workers",
+          "building_id": 1,
+          "workers": 50
+        }
+      ],
+      "projects": [],
+      "produced": {
+        "Grain": 5000
+      },
+      "lost": {
+        "Grain": 4100
+      },
+      "stored": {
+        "Grain": 500
+      }
+    },
+    {
+      "actions": [
+        {
+          "type": "construct",
+          "building_type": "bakery",
+          "position": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "projects": [
+        {
+          "project_id": 1,
+          "target": {
+            "kind": "construct",
+            "building_type": "bakery",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "remaining_resources": {
+            "Planks": 1000,
+            "StoneBricks": 1000
+          },
+          "remaining_turns": 2
+        }
+      ],
+      "produced": {
+        "Grain": 2500
+      },
+      "lost": {
+        "Grain": 1850
+      },
+      "stored": {
+        "Grain": 500
+      }
+    },
+    {
+      "actions": [
+        {
+          "type": "construct",
+          "building_type": "bakery",
+          "position": {
+            "x": 2,
+            "y": 1
+          }
+        }
+      ],
+      "projects": [
+        {
+          "project_id": 1,
+          "target": {
+            "kind": "construct",
+            "building_type": "bakery",
+            "position": {
+              "x": 2,
+              "y": 1
+            }
+          },
+          "remaining_resources": {
+            "Planks": 1000,
+            "StoneBricks": 1000
+          },
+          "remaining_turns": 2
+        }
+      ],
+      "produced": {
+        "Grain": 2500
+      },
+      "lost": {
+        "Grain": 1850
+      },
+      "stored": {
+        "Grain": 500
+      }
+    }
+  ],
+  "profiles": {
+    "compact": {
+      "state": 188,
+      "action": 46,
+      "coast_pairs": 6,
+      "contrasts": {
+        "loss_identity": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        },
+        "different_population": {
+          "changed": 1,
+          "groups": [
+            "log"
+          ],
+          "changed_without": {
+            "log": 0
+          },
+          "action_changed": false
+        },
+        "loss_magnitude": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        },
+        "adjacent_high_gold": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        }
+      }
+    },
+    "enriched": {
+      "state": 520,
+      "action": 102,
+      "coast_pairs": 6,
+      "contrasts": {
+        "loss_identity": {
+          "changed": 2,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "different_population": {
+          "changed": 1,
+          "groups": [
+            "base"
+          ],
+          "changed_without": {
+            "base": 0
+          },
+          "action_changed": false
+        },
+        "loss_magnitude": {
+          "changed": 1,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "adjacent_high_gold": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        }
+      }
+    },
+    "contextual": {
+      "state": 332,
+      "action": 102,
+      "coast_pairs": 6,
+      "contrasts": {
+        "loss_identity": {
+          "changed": 2,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "different_population": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        },
+        "loss_magnitude": {
+          "changed": 1,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "adjacent_high_gold": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        }
+      }
+    },
+    "relative": {
+      "state": 332,
+      "action": 102,
+      "coast_pairs": 6,
+      "contrasts": {
+        "loss_identity": {
+          "changed": 2,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "different_population": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        },
+        "loss_magnitude": {
+          "changed": 1,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "adjacent_high_gold": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        }
+      }
+    },
+    "partitioned": {
+      "state": 332,
+      "action": 102,
+      "coast_pairs": 6,
+      "contrasts": {
+        "loss_identity": {
+          "changed": 2,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "different_population": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        },
+        "loss_magnitude": {
+          "changed": 1,
+          "groups": [
+            "loss"
+          ],
+          "changed_without": {
+            "loss": 0
+          },
+          "action_changed": true
+        },
+        "adjacent_high_gold": {
+          "changed": 0,
+          "groups": [],
+          "changed_without": {},
+          "action_changed": false
+        }
+      }
+    }
+  }
+}

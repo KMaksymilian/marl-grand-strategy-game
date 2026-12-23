@@ -22,6 +22,8 @@ from ..environment import DualRoleEnvironment
 from ..episodes.batch_metrics import BatchMetrics
 from ..episodes.model_registry import ModelRegistry
 from ..episodes.sequential import Controller, CreditAssignment, Discount, Mode, _start, run_episode
+from ..algorithms.td_falcon.partition import Partitioned
+from ..policies.encoding.contextual import ContextEncoder
 from ..policies.encoding import Encoder, Profile
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 from ..policies.sequential import DomainConfig
@@ -45,6 +47,7 @@ class Plan:
     trace: bool = False
     backend: str = "python"
     device: str | None = None
+    validation_seed: int = 0
     profile: str = "compact"
     bins: int = 16
     command_limit: int = 3
@@ -65,7 +68,7 @@ class Plan:
             if key == "device" and (v is None or isinstance(v, str) and v):
                 continue
             if type(default) is int:
-                if type(v) is not int or v < int(key not in ("seed", "actor", "turn_budget", "eval_every")):
+                if type(v) is not int or v < int(key not in ("seed", "validation_seed", "actor", "turn_budget", "eval_every")):
                     raise ValueError(key)
             elif type(default) is float:
                 if type(v) not in (int, float):
@@ -93,7 +96,10 @@ def environment(p):
 def encoder_for(p, state):
     if p.actor not in state.settlement_observations:
         raise ValueError(f"unknown settlement {p.actor}")
-    return Encoder(_start(state, ("settlement", p.actor), DomainConfig(p.bins)), Profile(p.profile))
+    start = _start(state, ("settlement", p.actor), DomainConfig(p.bins))
+    if p.profile in ("compact", "detailed"):
+        return Encoder(start, Profile(p.profile))
+    return ContextEncoder(start, p.profile)
 
 
 def setup(p):
@@ -107,6 +113,8 @@ def setup(p):
     contract = learning_contract(encoder, config, scale=p.scale, gamma_turn=p.gamma_turn,
                                  gamma_internal=p.gamma_internal, credit_assignment=p.credit_assignment,
                                  command_limit=p.command_limit)
+    if isinstance(encoder, ContextEncoder):
+        contract["projection"] = json.loads(json.dumps(encoder.schema()))
     return config, dict(contract=contract, schema=encoder.schema()["id"], model_seed=model_seed,
                         scenario_sha=sha256(Path(p.scenario).read_bytes()).hexdigest(),
                         seeds="sha256-v1", bots="reference-v1")
@@ -117,8 +125,9 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
     training = validation is None
     mode = "train" if training else "eval"
     index = n if training else validation
-    seed = derive(p.seed, "train" if training else "validation", index)
-    bots = derive(p.seed, mode + "-bots", index)
+    base = p.seed if training else (p.validation_seed or p.seed)
+    seed = derive(base, "train" if training else "validation", index)
+    bots = derive(base, mode + "-bots", index)
     actor = ("settlement", p.actor)
     label = f"train-{n}" if training else f"eval-{n}-{index}"
     registry.reset_episode()
@@ -146,6 +155,8 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
         if report.failure:
             raise RuntimeError(report.failure)
         summary = log.summary()
+        summary.update(context_counts=learner.created, prior_reuse=learner.prior_reuse,
+                       state_dim=encoder.state_dim, action_dim=encoder.action_dim)
         if training:
             registry.release_actor(actor)
     elapsed = perf_counter() - start
@@ -223,6 +234,8 @@ def read(root, *, importing=False):
     if metrics_digest(root / "episodes.jsonl", state["metrics_offset"]) != state["metrics_hash"]:
         raise ValueError("inconsistent metrics")
     path = folder / "model.json"
+    if state["plan"]["profile"] == "partitioned":
+        return state, Partitioned.load(path, importing=importing)
     return state, read_weights(path)[1] if importing else TDFalcon.load(path)
 
 
@@ -266,14 +279,14 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
             options["device"] = device
         p = Plan(**options)
         cfg, identity = setup(p)
-        model = TDFalcon(cfg)
+        model = Partitioned(cfg) if p.profile == "partitioned" else TDFalcon(cfg)
         state = dict(version=1, plan=asdict(p), identity=identity, episode=0, turns=0,
                      sha=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
         if source:
             old, weights = read(source, importing=True)
             if old["identity"]["schema"] != identity["schema"] or old["plan"]["scale"] != p.scale:
                 raise ValueError("incompatible import")
-            model = fine_tune(weights, cfg)
+            model = weights.fine_tune(cfg) if isinstance(weights, Partitioned) else fine_tune(weights, cfg)
             state["import_hash"] = old["model_hash"]
             state["import_updates"] = model.get_metrics()["updates"]
         root.mkdir(parents=True)

@@ -7,6 +7,7 @@ from time import perf_counter_ns
 from ..algorithms.td_falcon import Mode, Scale, TDFalcon
 from ..episodes.transitions import Transition
 from .encoding import Encoder
+from .context import family
 from .sequential import DecisionState
 
 
@@ -23,6 +24,9 @@ class TDFalconLearner:
         self.emit = emit
         self.trace = trace
         self.observed = 0
+        self.prior_reuse = 0
+        self.opening_categories = len(model._nodes)
+        self.created = {}
 
     @property
     def mode(self):
@@ -108,6 +112,11 @@ class TDFalconLearner:
             category, q, new = self.model.learn_details(state, action, target)
             duration = perf_counter_ns()-start
             count = len(self.model._nodes)
+            if category is None:
+                key = family(step.state)
+                self.created[key] = self.created.get(key, 0) + 1
+            elif category < self.opening_categories:
+                self.prior_reuse += 1
             self.emit(dict(event="update", turn=step.turn_id, decision=step.decision_index,
                            target=step.target, encoded_target=target, q_before=q, q_after=new,
                            abs_td=abs(target-q), change=abs(new-q), created=category is None,

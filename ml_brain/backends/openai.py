@@ -283,16 +283,20 @@ class OpenAIBackend:
 
     def _body(self, request: ModelRequest) -> bytes:
         """Encode a Responses request that requires strict structured output and disables response storage."""
-        return json.dumps({
-            "model": self._model,
-            "input": request.prompt,
-            "instructions": _INSTRUCTIONS,
-            "max_output_tokens": self._max_output_tokens,
-            "store": False,
-            "text": {"format": {
-                "type": "json_schema",
-                "name": _FORMAT_NAME,
-                "strict": True,
-                "schema": _closed_object({"decision": _provider_schema(request.response_schema)}),
-            }},
-        }, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        return _encode_body(request, self._model, self._max_output_tokens, _INSTRUCTIONS)
+
+
+def _encode_body(request, model, max_output_tokens, instructions):
+    return json.dumps({
+        "model": model,
+        "input": request.prompt,
+        "instructions": instructions,
+        "max_output_tokens": max_output_tokens,
+        "store": False,
+        "text": {"format": {
+            "type": "json_schema",
+            "name": _FORMAT_NAME,
+            "strict": True,
+            "schema": _closed_object({"decision": _provider_schema(request.response_schema)}),
+        }},
+    }, allow_nan=False, separators=(",", ":")).encode("utf-8")

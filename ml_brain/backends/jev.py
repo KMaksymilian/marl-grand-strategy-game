@@ -90,7 +90,7 @@ class JevBackend:
         key = require_api_key() if transport is None else transport_api_key()
         if type(model) is not str or not _MODEL_ID.fullmatch(model) or (key and key in model):
             raise ValueError("invalid TypeSafe model ID")
-        if strategy not in ("sequential", "batch", "adaptive"):
+        if strategy not in ("sequential", "batch", "adaptive", "contextual-v1"):
             raise ValueError("invalid Jev strategy")
         if type(max_connections) is not int or not 1 <= max_connections <= 64:
             raise ValueError("max_connections must be between 1 and 64")
@@ -225,6 +225,12 @@ class JevBackend:
             _remaining(context.deadline)
             if context.decision_contract_version != DECISION_CONTRACT_VERSION:
                 raise InvalidChoiceError("TypeSafe Jev requires decision contract V3")
+            if self._settings["strategy"] == "contextual-v1":
+                from .contextual import jev_packet
+                choice = jev_packet(observation, context, self._settings["bins"], self._space, ask)
+                _remaining(context.deadline)
+                status = "ok"
+                return choice
             packet = policy_packet(observation, context, self._space)
             catalog, dynamic = None, observation
             if self._settings["compact"]:

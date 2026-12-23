@@ -18,8 +18,9 @@ from ml_brain.tests.test_brains_openai import completion
 
 class ContextualText(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"OPENAI_API_KEY": "local-test-key",
-                                                 "TYPESAFE_API_KEY": "local-test-key"}))
+        # Avoid clearing and rebuilding the process environment on Windows.
+        self.enterContext(patch.object(os, "environ", dict(os.environ, OPENAI_API_KEY="local-test-key",
+                                                          TYPESAFE_API_KEY="local-test-key")))
         self.jev, self.openai = [], []
 
         def send(body, *_):

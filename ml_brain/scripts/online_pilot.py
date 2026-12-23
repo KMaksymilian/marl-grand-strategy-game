@@ -38,6 +38,10 @@ def curves():
     turns = [r for r in rows if r["event"] == "turn"]
     actors = [r for r in rows if r["event"] == "actor_turn"]
     decisions = [r for r in rows if r["event"] == "decision"]
+    timings = [ns for turn in turns for ns in turn.get("selections_ns", ())]
+    if timings:
+        for decision, timing in zip(decisions, timings, strict=True):
+            decision["select_ns"] = timing
     for n in (10, 25, 50, 100):
         window = [r["select_ns"] for r in decisions if n-5 <= r["turn"] < n]
         if len(turns) >= n and window:

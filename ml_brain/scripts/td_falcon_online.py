@@ -12,6 +12,7 @@ from statistics import mean, median
 
 from .benchmark_encoder import category_bytes
 from ..algorithms.td_falcon import Config, Scale, TDFalcon
+from ..algorithms.td_falcon.checkpoint import read_weights
 from ..environment import DualRoleEnvironment
 from ..episodes.sequential import Controller, CreditAssignment, Discount, Mode, _start, run_episode
 from ..policies.encoding import Encoder, Profile
@@ -59,6 +60,10 @@ class Diagnostics:
         self.activity = Counter()
         self.digest = sha256()
         self.previous = model.get_metrics()
+        self._selection_offset = 0
+
+    def selection_finished(self, duration):
+        self.series["select_ns"].append(duration)
 
     def __call__(self, row):
         event = row["event"]
@@ -88,6 +93,8 @@ class Diagnostics:
                        categories=current["categories"], updates=current["updates"])
             if self.trace:
                 row["bytes"] = category_bytes(self.model._nodes)
+                row["selections_ns"] = self.series["select_ns"][self._selection_offset:]
+                self._selection_offset = len(self.series["select_ns"])
             self.previous = current
         self.counts[event] += 1
         if event == "actor_turn":
@@ -150,7 +157,11 @@ def _metadata(path, contract):
 
 
 def _restore(path, contract, config, importing):
-    model = TDFalcon.load(path)
+    if importing:
+        source_config, model = read_weights(path)
+    else:
+        model = TDFalcon.load(path)
+        source_config = model.config
     metadata = Path(str(path) + ".meta.json")
     saved = json.loads(metadata.read_text()) if metadata.exists() else None
     if not isinstance(saved, dict) or not isinstance(saved.get("contract"), dict):
@@ -160,7 +171,7 @@ def _restore(path, contract, config, importing):
         raise ValueError("incompatible metadata or model digest")
     if isinstance(old.get("config"), dict) and "backend" not in old["config"]:
         old["config"].update(backend="python", device=None)
-    if old.get("config") != asdict(model.config):
+    if old.get("config") != asdict(source_config):
         raise ValueError("incompatible metadata or model digest")
     allowed = {"config", "credit_assignment", "gamma_internal", "gamma_turn"} if importing else set()
     changed = sorted(k for k in old.keys() | contract.keys()

@@ -17,6 +17,7 @@ except ImportError:
     psutil = None
 
 from ..algorithms.td_falcon import Config, Scale, TDFalcon
+from ..algorithms.td_falcon.checkpoint import read_weights
 from ..environment import DualRoleEnvironment
 from ..episodes.batch_metrics import BatchMetrics
 from ..episodes.model_registry import ModelRegistry
@@ -211,7 +212,7 @@ def checkpoint(root, state, model):
     pointer.replace(root / "latest")
 
 
-def read(root):
+def read(root, *, importing=False):
     n = int((root / "latest").read_text())
     folder = root / f"cp-{n}"
     state = json.loads((folder / "manifest.json").read_text())
@@ -221,7 +222,8 @@ def read(root):
         raise ValueError("invalid experiment checkpoint")
     if metrics_digest(root / "episodes.jsonl", state["metrics_offset"]) != state["metrics_hash"]:
         raise ValueError("inconsistent metrics")
-    return state, TDFalcon.load(folder / "model.json")
+    path = folder / "model.json"
+    return state, read_weights(path)[1] if importing else TDFalcon.load(path)
 
 
 def replay(source, root, until, actor_timeout=30):
@@ -268,7 +270,7 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
         state = dict(version=1, plan=asdict(p), identity=identity, episode=0, turns=0,
                      sha=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
         if source:
-            old, weights = read(source)
+            old, weights = read(source, importing=True)
             if old["identity"]["schema"] != identity["schema"] or old["plan"]["scale"] != p.scale:
                 raise ValueError("incompatible import")
             model = fine_tune(weights, cfg)

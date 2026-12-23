@@ -63,8 +63,12 @@ class TDFalconLearner:
                 for key in ("population", "gold", "happiness"):
                     event[key] = observation.get(key)
             event.update(category=category, state_match=sm, action_match=am, prediction=q)
-        event["select_ns"] = perf_counter_ns()-start
         self.emit(event)
+        # A synchronous sink cannot know its own cost until it returns.
+        event["select_ns"] = perf_counter_ns()-start
+        finished = getattr(self.emit, "selection_finished", None)
+        if finished is not None:
+            finished(event["select_ns"])
         return index
 
     def max_q(self, state: DecisionState) -> float:

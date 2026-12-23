@@ -121,10 +121,11 @@ class Memory:
                 if ambiguous:
                     # Only the frontier can move across a threshold or tie.
                     # Rank also counts ineligible categories above the winner.
-                    if rank and boundary[j].any().item():
+                    # A rejected borderline winner can uncover any lower score.
+                    if boundary[j].any().item():
                         result.append(search(nodes, s, group[j], c))
                         continue
-                    mask = close[j] if rank else (close[j] & eligible[j]) | boundary[j]
+                    mask = close[j] if rank else close[j] & eligible[j]
                     candidates = mask.nonzero().flatten()
                     ids = (mapping[candidates] if mapping is not None else candidates).tolist()
                     k, skipped = search([nodes[t] for t in ids], s, group[j], c)

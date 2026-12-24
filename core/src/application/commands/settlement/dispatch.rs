@@ -48,7 +48,7 @@ impl<'a> CommandDispatch<'a> {
                 }
                 let definition = self.definition(building_type)?;
                 let project_id = self.next_project_id(id)?;
-                let cost = definition.construction_cost().clone();
+                let cost = self.world.effective_construction_cost(id, &definition);
                 self.world
                     .queue_construction(id, project_id, *position, definition, cost)
                     .map_err(|error| project_error(error, Some(*position)))?;
@@ -75,7 +75,7 @@ impl<'a> CommandDispatch<'a> {
                 }
                 let position = building.position();
                 let project_id = self.next_project_id(id)?;
-                let cost = definition.construction_cost().clone();
+                let cost = self.world.effective_construction_cost(id, &definition);
                 self.world
                     .queue_upgrade(id, project_id, *building_id, definition, cost)
                     .map_err(|error| project_error(error, Some(position)))?;

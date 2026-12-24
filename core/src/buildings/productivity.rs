@@ -245,7 +245,19 @@ impl LocationProductivity {
 
 pub(crate) struct ProductionYield(ProductionFactor);
 
+/// Exact multipliers of one settlement's output by material, from decrees and
+/// sieges; a material without an entry is produced in full.
+pub type OutputFactors = std::collections::HashMap<crate::economy::ResourceType, ProductionFactor>;
+
 impl ProductionYield {
+    /// This yield multiplied by an output's own factor.
+    pub(crate) fn scaled(&self, factor: Option<&ProductionFactor>) -> ProductionYield {
+        match factor {
+            Some(factor) => ProductionYield(&self.0 * factor),
+            None => ProductionYield(self.0.clone()),
+        }
+    }
+
     pub(crate) fn scale_output(&self, amount: u32, work: u128, capacity: u128) -> u64 {
         let numerator = self.0.numer() * amount * work;
         let denominator = self.0.denom() * capacity;

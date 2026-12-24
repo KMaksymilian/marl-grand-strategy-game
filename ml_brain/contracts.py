@@ -53,6 +53,16 @@ class NationPolicyObservation(TypedDict):
     at_war_with: list[int]
 
 
+class TradePartner(TypedDict):
+    settlement_id: int
+    province_id: int
+    nation_id: int
+    trade_allowed: bool
+    # Share of every trade withheld from the buyer as customs duties: half
+    # the relation's tariff for each nation, times its decree multiplier.
+    tariff_rate: float
+
+
 class SettlementObservation(TypedDict):
     turn: int
     settlement_id: int
@@ -70,7 +80,7 @@ class SettlementObservation(TypedDict):
     trade: JsonObject
     last_turn: JsonObject | None
     territory: list[JsonObject]
-    trade_partners: list[JsonObject]
+    trade_partners: list[TradePartner]
     building_types: list[JsonObject]
     nation: NationPolicyObservation
     troops: list[JsonObject]

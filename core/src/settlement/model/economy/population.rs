@@ -4,7 +4,7 @@ use crate::economy::ResourceType;
 use crate::economy::allocation::{AllocationRecipient, DemandRequest};
 use serde::Serialize;
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 pub use config::NeedsConfigError;
@@ -47,10 +47,31 @@ impl NeedRegistry {
     }
 }
 
+/// Food Rationing (§7): the population needs `factor_millionths / 1e6` of
+/// its food materials (raw and processed food), rounded down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoodRation {
+    pub materials: Arc<BTreeSet<ResourceType>>,
+    pub factor_millionths: u128,
+}
+
+impl FoodRation {
+    fn apply(&self, resource: &ResourceType, required: u64) -> u64 {
+        if !self.materials.contains(resource) {
+            return required;
+        }
+        let rationed =
+            u128::from(required) * self.factor_millionths / crate::economy::rate::RATE_SCALE;
+        u64::try_from(rationed).unwrap_or(u64::MAX)
+    }
+}
+
 #[derive(Debug)]
 pub struct PopulationManager {
     pub population: u32,
     pub registry: Arc<NeedRegistry>,
+    /// The ration of this turn; set by the world before allocation.
+    ration: Option<FoodRation>,
 }
 
 impl PopulationManager {
@@ -58,7 +79,12 @@ impl PopulationManager {
         Self {
             population,
             registry,
+            ration: None,
         }
+    }
+
+    pub(in crate::settlement) fn set_ration(&mut self, ration: Option<FoodRation>) {
+        self.ration = ration;
     }
 
     pub fn generate_requests(&self) -> Vec<DemandRequest> {
@@ -75,13 +101,25 @@ impl PopulationManager {
     /// Use the same whole resource units as inventories, recipes and projects.
     /// Request generation and satisfaction evaluation share this demand.
     pub(crate) fn calculate_demand(&self) -> HashMap<ResourceType, u32> {
-        self.material_demand()
+        self.calculate_demand_under(self.ration.as_ref())
+    }
+
+    /// The demand under a given ration instead of this turn's.
+    pub(crate) fn calculate_demand_under(
+        &self,
+        ration: Option<&FoodRation>,
+    ) -> HashMap<ResourceType, u32> {
+        self.material_demand_under(ration)
             .into_iter()
             .map(|(resource, amount)| (resource, inventory_quantity(amount)))
             .collect()
     }
 
     fn material_demand(&self) -> HashMap<ResourceType, u64> {
+        self.material_demand_under(self.ration.as_ref())
+    }
+
+    fn material_demand_under(&self, ration: Option<&FoodRation>) -> HashMap<ResourceType, u64> {
         if self.population == 0 {
             return HashMap::new();
         }
@@ -98,6 +136,7 @@ impl PopulationManager {
             .into_iter()
             .filter_map(|(resource, amount)| {
                 let required = u64::from(amount) * u64::from(self.population);
+                let required = ration.map_or(required, |ration| ration.apply(&resource, required));
                 (required > 0).then_some((resource, required))
             })
             .collect()

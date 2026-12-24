@@ -83,4 +83,12 @@ one wall group slot and supplying only the new level's defense bonus. The
 settlement observation exposes configured stat modifiers, actual aggregate
 passive effects, current trade limits and applicable placement rules. The
 [settlement happiness rules](settlement_happiness.md) use the monument bonus.
-The province defense query provides the wall bonus for battle resolution.
+Battles read the wall bonus through the province defense query
+(`province_fortification_defense_basis_points / 10000`: 0.25, 0.5 or 1.0) and
+add the owner's decree points (see [military](military.md)). When a settlement
+is conquered every fortification (a building with a `defense_basis_points`
+modifier) loses one level: it becomes the blueprint named by its
+`upgrade = { from = ... }` rule, or is demolished when it has none (`wall_1`).
+Upgrades of it in progress are cancelled. Decrees lower construction costs
+when the project is ordered: `construction_cost` for every building and
+`wall_cost` in addition for fortifications.

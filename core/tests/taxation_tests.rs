@@ -389,13 +389,14 @@ fn a_settlement_under_attack_pays_no_tax() {
     assert_eq!(b.status, TaxStatus::UnderAttack);
     assert_eq!(b.effective_rate, 0.0);
     assert!(b.production_tax.is_empty());
+    // Untaxed, but a siege halves the output (§11.2): 50 of 100 wood.
     assert_eq!(
         simulation
             .settlement(B)
             .unwrap()
             .inventory()
             .amount(common::material("wood")),
-        100
+        50
     );
     assert!(
         simulation

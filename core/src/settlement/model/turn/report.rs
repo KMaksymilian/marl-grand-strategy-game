@@ -207,6 +207,14 @@ pub struct MarketTrade {
     pub caravan_sender_id: SettlementId,
     /// Seen from this settlement.
     pub execution: TradeExecution,
+    /// Units of the trade withheld from the buyer as customs duties
+    /// (§8.3); the buyer received `units − duty`.
+    #[serde(skip_serializing_if = "is_zero_units")]
+    pub duty: u32,
+}
+
+fn is_zero_units(units: &u32) -> bool {
+    *units == 0
 }
 
 /// Funded cargo presented for routing at the end of the turn.
@@ -292,6 +300,10 @@ pub struct TradeTurnReport {
     /// Gold from trade that exceeded the remaining treasury capacity.
     #[serde(skip_serializing_if = "is_zero_gold")]
     pub gold_overflow: u128,
+    /// Customs duties taken at this market, per receiving nation; they go
+    /// to the national stocks (§8.3).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub duties: BTreeMap<crate::ids::NationId, MaterialTotals>,
 }
 
 impl TradeTurnReport {

@@ -28,6 +28,15 @@ pub(crate) struct PreparedTurn {
     building_requests: BuildingRequests,
 }
 
+impl PreparedTurn {
+    /// Customs duties taken at this market, per receiving nation.
+    pub(crate) fn duties(
+        &self,
+    ) -> &std::collections::BTreeMap<crate::ids::NationId, MaterialTotals> {
+        &self.trade.duties
+    }
+}
+
 pub(crate) struct AllocatedTurn {
     trade: TradeTurnReport,
     projects: Vec<ProjectOutcome>,
@@ -53,13 +62,18 @@ impl ProducedTurn {
     /// Takes the production tax out of this turn's gross production, before it
     /// enters the buffer and the warehouse, and records it in the inventory
     /// report. Each material is taxed separately and rounded down.
-    pub(crate) fn levy_production_tax(&mut self, rate: f32) -> MaterialTotals {
+    /// `rate_of` gives each material's rate (the Military Levy taxes unit
+    /// equipment more).
+    pub(crate) fn levy_production_tax(
+        &mut self,
+        rate_of: impl Fn(&ResourceType) -> f32,
+    ) -> MaterialTotals {
         let mut taxed = MaterialTotals::new();
         for (resource, amount) in &mut self.produced {
             if resource == &ResourceType::Labour {
                 continue;
             }
-            let tax = tax_amount(rate, *amount);
+            let tax = tax_amount(rate_of(resource), *amount);
             if tax > 0 {
                 *amount -= tax;
                 taxed.insert(resource.clone(), tax);
@@ -78,11 +92,11 @@ impl Settlement {
         environment: &mut (impl ConstructionSpace + TravelCostSource),
         visitors: &mut [&mut Caravan],
     ) -> TurnReport {
-        let prepared = self.prepare_turn(environment, visitors, 1, 0);
+        let prepared = self.prepare_turn(environment, visitors, 1, 0, &HashMap::new());
         let allocated = self.allocate_turn(prepared);
         let consumed = self.consume_turn(allocated);
         self.progress_construction(&consumed);
-        let produced = self.produce_turn(consumed);
+        let produced = self.produce_turn(consumed, &Default::default());
         self.finish_turn(produced, environment)
     }
 
@@ -92,6 +106,7 @@ impl Settlement {
         visitors: &mut [&mut Caravan],
         turn: u64,
         province_id: usize,
+        tariffs: &HashMap<crate::ids::SettlementId, crate::trade::tariff::TariffTerms>,
     ) -> PreparedTurn {
         self.building_manager.refresh_productivity(environment);
         let main = self.inventory();
@@ -107,7 +122,7 @@ impl Settlement {
             .refresh_labor_capacity(self.population_manager.population);
         let mut trade = TradeTurnReport::default();
         self.reserve_market(&mut trade);
-        self.trade_with_visitors(visitors, &mut trade, turn, province_id);
+        self.trade_with_visitors(visitors, &mut trade, turn, province_id, tariffs);
         let building_requests = self.building_manager.generate_requests(|building| {
             environment
                 .evaluate_site(
@@ -160,10 +175,18 @@ impl Settlement {
             .process_allocation(&consumed.allocated.allocations);
     }
 
-    pub(crate) fn produce_turn(&mut self, mut consumed: ConsumedTurn) -> ProducedTurn {
-        let (produced, returned) = self
-            .building_manager
-            .process_allocations(&consumed.allocated.allocations, &consumed.allocated.sites);
+    /// Buildings produce from their grants; `output_factors` scale each
+    /// output material (decree production changes and sieges).
+    pub(crate) fn produce_turn(
+        &mut self,
+        mut consumed: ConsumedTurn,
+        output_factors: &crate::buildings::productivity::OutputFactors,
+    ) -> ProducedTurn {
+        let (produced, returned) = self.building_manager.process_allocations(
+            &consumed.allocated.allocations,
+            &consumed.allocated.sites,
+            output_factors,
+        );
         consumed
             .allocated
             .inventory

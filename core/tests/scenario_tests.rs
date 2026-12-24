@@ -40,7 +40,9 @@ fn configured_scenario_has_a_repeatable_start_and_settles_a_delivery() {
             .unwrap_or(0);
     }
     assert_eq!(scenario.simulation.current_turn(), 500);
-    assert_eq!(received, 10);
+    // The two settlements found neutral nations: the buyer receives the 10
+    // grain less the 20% customs duty (§8.3).
+    assert_eq!(received, 8);
 }
 
 #[test]

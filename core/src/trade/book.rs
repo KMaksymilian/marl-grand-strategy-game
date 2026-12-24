@@ -108,6 +108,15 @@ impl TradeBook {
             .collect()
     }
 
+    /// Takes a customs duty out of the goods bought for `resource`; returns
+    /// the units taken.
+    pub(crate) fn pay_duty(&mut self, resource: &ResourceType, units: u32) -> u32 {
+        match self.offers.get_mut(resource) {
+            Some(TradeOffer::Buy(buy)) => buy.pay_duty(units),
+            _ => 0,
+        }
+    }
+
     pub fn return_resources(&mut self) -> (HashMap<ResourceType, u32>, u128) {
         let mut returned_resources: HashMap<ResourceType, u32> = HashMap::new();
         let returned_gold = std::mem::take(&mut self.gold);

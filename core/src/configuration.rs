@@ -14,6 +14,8 @@ pub struct EconomyConfiguration {
     pub building_productivity: TravelCostEfficiencyPolicy,
     pub trade_limits: Option<TradeLimitBonuses>,
     pub national_stock_capacity_per_settlement: Option<u32>,
+    /// Tiles a caravan moves per turn before decrees.
+    pub caravan_speed: Option<u32>,
 }
 
 #[derive(Debug)]
@@ -21,6 +23,7 @@ pub enum ConfigurationError {
     Read(std::io::Error),
     Parse(toml::de::Error),
     InvalidTravelCosts(InvalidTravelCosts),
+    ZeroCaravanSpeed,
 }
 
 impl fmt::Display for ConfigurationError {
@@ -32,6 +35,7 @@ impl fmt::Display for ConfigurationError {
                 f,
                 "economy.building_productivity.full_productivity_cost must be smaller than zero_productivity_cost"
             ),
+            Self::ZeroCaravanSpeed => write!(f, "economy.caravan_speed must be positive"),
         }
     }
 }
@@ -41,7 +45,7 @@ impl std::error::Error for ConfigurationError {
         match self {
             Self::Read(error) => Some(error),
             Self::Parse(error) => Some(error),
-            Self::InvalidTravelCosts(_) => None,
+            Self::InvalidTravelCosts(_) | Self::ZeroCaravanSpeed => None,
         }
     }
 }
@@ -58,6 +62,7 @@ struct RawEconomy {
     building_productivity: RawBuildingProductivity,
     trade_limits: Option<TradeLimitBonuses>,
     national_stock_capacity_per_settlement: Option<u32>,
+    caravan_speed: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +86,9 @@ impl Configuration {
             settings.zero_productivity_cost,
         )
         .map_err(ConfigurationError::InvalidTravelCosts)?;
+        if raw.economy.caravan_speed == Some(0) {
+            return Err(ConfigurationError::ZeroCaravanSpeed);
+        }
         Ok(Self {
             economy: EconomyConfiguration {
                 building_productivity: policy,
@@ -88,6 +96,7 @@ impl Configuration {
                 national_stock_capacity_per_settlement: raw
                     .economy
                     .national_stock_capacity_per_settlement,
+                caravan_speed: raw.economy.caravan_speed,
             },
         })
     }
@@ -109,6 +118,18 @@ mod tests {
             config.economy.national_stock_capacity_per_settlement,
             Some(500)
         );
+        assert_eq!(config.economy.caravan_speed, Some(10));
+    }
+
+    #[test]
+    fn caravan_speed_is_optional_and_positive() {
+        let source = include_str!("../../configuration.toml");
+        let without = Configuration::from_toml(&source.replace("caravan_speed = 10", "")).unwrap();
+        assert_eq!(without.economy.caravan_speed, None);
+        assert!(matches!(
+            Configuration::from_toml(&source.replace("caravan_speed = 10", "caravan_speed = 0")),
+            Err(ConfigurationError::ZeroCaravanSpeed)
+        ));
     }
 
     #[test]

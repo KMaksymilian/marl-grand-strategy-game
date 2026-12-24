@@ -54,6 +54,11 @@ pub struct SettlementTaxReport {
     pub nominal_rate: f32,
     /// The rate actually applied: nominal, half or zero (see `status`).
     pub effective_rate: f32,
+    /// Rate on unit equipment (bronze, planks, tools, cattle, steel) under
+    /// the Military Levy: `min(1, effective_rate × military_levy_multiplier)`.
+    /// None without the decree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levy_rate: Option<f32>,
     /// Materials taken from this turn's gross production, per resource and
     /// rounded down. Every produced material is taxed, intermediate goods too
     /// (grain, and bread made from earlier grain, both count).
@@ -79,6 +84,13 @@ pub struct NationTaxReport {
     pub gold_lost: u128,
     /// Every own settlement's taxes, ascending ID.
     pub settlements: BTreeMap<SettlementId, SettlementTaxReport>,
+    /// Customs duties of trades with foreign caravans and markets stored in
+    /// the national stock (§8.3).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tariffs_received: MaterialTotals,
+    /// Customs duties that did not fit the stock's capacity; they are lost.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tariffs_lost: MaterialTotals,
 }
 
 #[cfg(test)]

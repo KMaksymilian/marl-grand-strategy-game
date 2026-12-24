@@ -26,6 +26,7 @@ impl World {
     /// 1. status and effective rate: nothing under attack, half while freshly
     ///    conquered, otherwise the nation's rate;
     /// 2. each produced material separately, rounded down, out of the output;
+    ///    with the Military Levy, unit equipment at the levy rate;
     /// 3. into the national stock up to its shared capacity; the rest is lost.
     pub(crate) fn collect_taxes(
         &mut self,
@@ -37,7 +38,9 @@ impl World {
             .ownership(settlement_id)
             .ok_or(WorldError::MissingSettlement(settlement_id))?;
         let nation_id = ownership.nation();
-        let nation = self.nation_mut(nation_id)?;
+        let nation = self
+            .nation(nation_id)
+            .ok_or(WorldError::MissingNation(nation_id))?;
 
         // 1. Which share of the rate this settlement pays.
         let status = if ownership.is_under_attack() {
@@ -49,9 +52,23 @@ impl World {
         };
         let nominal_rate = nation.tax_rate();
         let effective_rate = status.effective_rate(nominal_rate);
+        // Military Levy (§7): unit equipment pays a multiple of the rate.
+        let levy_multiplier = self
+            .nation_decree_effects(nation_id)
+            .map_or(1.0, |effects| effects.military_levy_multiplier);
+        let levy = (levy_multiplier != 1.0).then(|| {
+            (
+                self.unit_catalog.equipment_materials(),
+                (effective_rate * levy_multiplier).clamp(0.0, 1.0),
+            )
+        });
 
         // 2. Settlement side: the tax leaves this turn's gross output.
-        let production_tax = produced.levy_production_tax(effective_rate);
+        let production_tax = produced.levy_production_tax(|resource| match &levy {
+            Some((materials, rate)) if materials.contains(resource) => *rate,
+            _ => effective_rate,
+        });
+        let nation = self.nation_mut(nation_id)?;
 
         // 3. Nation side: the stock accepts what fits its shared capacity.
         let mut collection = TaxCollection {
@@ -60,6 +77,7 @@ impl World {
                 status,
                 nominal_rate,
                 effective_rate,
+                levy_rate: levy.as_ref().map(|(_, rate)| *rate),
                 production_tax: production_tax.clone(),
                 gold_tax: 0,
             },

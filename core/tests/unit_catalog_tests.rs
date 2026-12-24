@@ -173,6 +173,10 @@ fn invalid_catalogues_are_rejected_when_loading() {
         ("conscription_share = 0.1", "conscription_share = 1.5"),
         ("strength_variance = 0.1", "strength_variance = -0.1"),
         ("advantage_multiplier = 1.5", "advantage_multiplier = 0.0"),
+        (
+            "siege_production_multiplier = 0.5",
+            "siege_production_multiplier = 1.5",
+        ),
     ] {
         assert!(
             matches!(
@@ -188,6 +192,140 @@ fn invalid_catalogues_are_rejected_when_loading() {
         charcoal.get(&id("knights")).unwrap().equipment(),
         &BTreeMap::from([(material("coal"), 5)])
     );
+}
+
+#[test]
+fn terrain_modifiers_and_the_siege_rule_load_from_the_bundled_catalogue() {
+    use simulation_core::world::terrain::biome::Biome;
+    let catalog = UnitCatalog::standard();
+    assert_eq!(catalog.rules().siege_production_multiplier, 0.5);
+    let modifiers = |biome| catalog.terrain(biome);
+    // (biome, defence, cavalry attacking, archers attacking, archers defending)
+    let table: Vec<_> = [
+        Biome::Grassland,
+        Biome::Desert,
+        Biome::Forest,
+        Biome::Rainforest,
+        Biome::Taiga,
+        Biome::Hills,
+        Biome::Tundra,
+        Biome::Snow,
+    ]
+    .into_iter()
+    .map(|biome| {
+        let terrain = modifiers(biome);
+        (
+            biome,
+            terrain.defense(),
+            terrain.unit_modifier(&id("cavalry"), false),
+            terrain.unit_modifier(&id("archers"), false),
+            terrain.unit_modifier(&id("archers"), true),
+        )
+    })
+    .collect();
+    assert_eq!(
+        table,
+        vec![
+            (Biome::Grassland, 1.0, 1.2, 1.0, 1.0),
+            (Biome::Desert, 1.0, 1.1, 1.1, 1.1),
+            (Biome::Forest, 1.15, 0.75, 0.85, 0.85),
+            (Biome::Rainforest, 1.15, 0.75, 0.85, 0.85),
+            (Biome::Taiga, 1.15, 0.8, 1.0, 1.0),
+            (Biome::Hills, 1.2, 0.85, 1.0, 1.1),
+            (Biome::Tundra, 1.1, 0.9, 1.0, 1.0),
+            (Biome::Snow, 1.3, 0.6, 1.0, 1.0),
+        ]
+    );
+    assert_eq!(
+        modifiers(Biome::Snow).unit_modifier(&id("siege_engines"), false),
+        0.7
+    );
+    // A biome without an entry changes nothing.
+    let ocean = modifiers(Biome::Ocean);
+    assert_eq!(ocean.defense(), 1.0);
+    assert_eq!(ocean.unit_modifier(&id("cavalry"), true), 1.0);
+    // Without the rule a siege does not lower production.
+    let without = parse(&UNIT_TOML.replace("siege_production_multiplier = 0.5", "")).unwrap();
+    assert_eq!(without.rules().siege_production_multiplier, 1.0);
+    // The equipment of every unit type: what the Military Levy taxes more.
+    assert_eq!(
+        catalog.equipment_materials(),
+        ["bronze", "cattle", "planks", "steel", "tools"]
+            .into_iter()
+            .map(material)
+            .collect()
+    );
+}
+
+#[test]
+fn invalid_terrain_entries_are_rejected_when_loading() {
+    let terrain = |entry: &str| {
+        parse(&format!(
+            "{UNIT_TOML}
+[[terrain]]
+{entry}
+"
+        ))
+    };
+    assert!(
+        parse(&format!(
+            "{UNIT_TOML}
+"
+        ))
+        .is_ok()
+    );
+    assert!(matches!(
+        terrain("biome = \"ocean\""),
+        Err(UnitCatalogError::InvalidTerrain(_))
+    ));
+    assert!(matches!(
+        terrain("biome = \"snow\""),
+        Err(UnitCatalogError::InvalidTerrain(_))
+    ));
+    assert!(matches!(
+        terrain("biome = \"swamp\""),
+        Err(UnitCatalogError::Parse(_))
+    ));
+    let only = |entry: &str| {
+        let start = UNIT_TOML.find("[[terrain]]").unwrap();
+        parse(&format!(
+            "{}[[terrain]]
+{entry}
+",
+            &UNIT_TOML[..start]
+        ))
+    };
+    assert!(only("biome = \"snow\"").is_ok());
+    for entry in [
+        "biome = \"snow\"
+defense = 0.0",
+        "biome = \"snow\"
+defense = -1.0",
+        "biome = \"snow\"
+unit_modifiers = { cavalry = -0.5 }",
+    ] {
+        assert!(
+            matches!(
+                only(entry),
+                Err(UnitCatalogError::InvalidTerrainModifier(_))
+            ),
+            "{entry}"
+        );
+    }
+    assert!(matches!(
+        only(
+            "biome = \"snow\"
+defender_unit_modifiers = { dragons = 2.0 }"
+        ),
+        Err(UnitCatalogError::UnknownTerrainUnit { .. })
+    ));
+    assert!(matches!(
+        only(
+            "biome = \"snow\"
+attrition = 0.1"
+        ),
+        Err(UnitCatalogError::Parse(_))
+    ));
 }
 
 /// Provinces 1 | 2 | 3 in a row, three tiles each.

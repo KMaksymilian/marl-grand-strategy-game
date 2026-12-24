@@ -236,7 +236,7 @@ pub enum TileState {
     Foreign,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradePartner {
     pub settlement_id: SettlementId,
@@ -246,6 +246,11 @@ pub struct TradePartner {
     /// False while the two nations are at war or under an embargo (§8.1):
     /// caravans to this partner are rejected.
     pub trade_allowed: bool,
+    /// Share of every trade with this partner withheld from the buyer as
+    /// customs duties (§8.3): half the relation's tariff for each nation,
+    /// each × its own decree multiplier. 0.0 within one nation.
+    #[serde(default)]
+    pub tariff_rate: f32,
 }
 
 /// The owning nation's policy as seen by one of its settlements (§5.3).

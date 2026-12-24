@@ -5,9 +5,11 @@
 //!
 //! Strength of a side: Σ over its units of
 //! `stat × living soldiers / soldiers per unit × advantage × terrain × morale / 100`,
-//! for the defenders also × walls; then × the random variance (±10%). A unit
-//! with fewer soldiers after earlier battles counts proportionally less.
-use super::{Unit, UnitCatalog};
+//! where terrain is the unit type's multiplier in the province's biome; for
+//! the defenders also × the biome's defence × walls; then × the random
+//! variance (±10%). A unit with fewer soldiers after earlier battles counts
+//! proportionally less.
+use super::{Unit, UnitCatalog, UnitTypeId};
 
 /// Which statistic a side fights with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,13 +35,14 @@ pub fn advantage(catalog: &UnitCatalog, unit: &Unit, enemies: &[Unit]) -> f32 {
     1.0 + bonus * beaten as f32 / total as f32
 }
 
-/// The strength of one side before walls and the random variance.
+/// The strength of one side before walls and the random variance;
+/// `terrain` gives each unit type's terrain multiplier.
 pub fn side_strength(
     catalog: &UnitCatalog,
     units: &[Unit],
     enemies: &[Unit],
     stat: Stat,
-    terrain: f32,
+    terrain: impl Fn(&UnitTypeId) -> f32,
 ) -> f32 {
     let full = catalog.rules().soldiers_per_unit as f32;
     let max_morale = 100.0;
@@ -55,7 +58,7 @@ pub fn side_strength(
             } as f32;
             value * unit.soldiers as f32 / full
                 * advantage(catalog, unit, enemies)
-                * terrain
+                * terrain(&unit.unit_type)
                 * unit.morale as f32
                 / max_morale
         })
@@ -95,7 +98,7 @@ pub fn lose_soldiers(unit: &mut Unit, share: f32, round_up: bool) -> u32 {
 mod tests {
     use super::*;
     use crate::ids::SettlementId;
-    use crate::military::UnitTypeId;
+    use crate::world::terrain::biome::Biome;
 
     fn unit(unit_type: &str, soldiers: u32, morale: u32) -> Unit {
         Unit {
@@ -115,7 +118,7 @@ mod tests {
             &[unit("archers", 50, 100)],
             &enemy,
             Stat::Attack,
-            1.0,
+            |_| 1.0,
         );
         assert_eq!(full, 3.0);
         let half = side_strength(
@@ -123,7 +126,7 @@ mod tests {
             &[unit("archers", 25, 100)],
             &enemy,
             Stat::Attack,
-            1.0,
+            |_| 1.0,
         );
         assert_eq!(half, 1.5);
         let tired = side_strength(
@@ -131,7 +134,7 @@ mod tests {
             &[unit("archers", 50, 50)],
             &enemy,
             Stat::Attack,
-            1.0,
+            |_| 1.0,
         );
         assert_eq!(tired, 1.5);
         let defense = side_strength(
@@ -139,9 +142,32 @@ mod tests {
             &[unit("spearmen", 50, 100)],
             &enemy,
             Stat::Defense,
-            1.0,
+            |_| 1.0,
         );
         assert_eq!(defense, 3.0);
+    }
+
+    #[test]
+    fn terrain_multiplies_each_unit_type_separately() {
+        let catalog = UnitCatalog::standard();
+        let enemy = [unit("levy", 50, 100)];
+        let army = [unit("cavalry", 50, 100), unit("spearmen", 50, 100)];
+        let forest = catalog.terrain(Biome::Forest);
+        // Cavalry 3 × 0.75 and spearmen 2 × 1.0.
+        let attack = side_strength(catalog, &army, &enemy, Stat::Attack, |unit| {
+            forest.unit_modifier(unit, false)
+        });
+        assert!((attack - 4.25).abs() < 1e-6, "{attack}");
+        let hills = catalog.terrain(Biome::Hills);
+        let archers = [unit("archers", 50, 100)];
+        let defending = side_strength(catalog, &archers, &enemy, Stat::Defense, |unit| {
+            hills.unit_modifier(unit, true)
+        });
+        let attacking = side_strength(catalog, &archers, &enemy, Stat::Defense, |unit| {
+            hills.unit_modifier(unit, false)
+        });
+        assert!((defending - 1.1).abs() < 1e-6, "{defending}");
+        assert_eq!(attacking, 1.0);
     }
 
     #[test]

@@ -180,9 +180,8 @@ impl SettlementCandidates {
                 .building_catalog()
                 .get_blueprint(building.building_type.as_str())
                 .expect("observed building type is registered");
-            let capacity = match settlement
-                .construction_capacity(&definition, definition.construction_cost())
-            {
+            let cost = world.effective_construction_cost(observation.settlement_id, &definition);
+            let capacity = match settlement.construction_capacity(&definition, &cost) {
                 Ok(capacity) => capacity,
                 // Earlier cancellation or demolition can free a slot in this group.
                 Err(ProjectError::BuildingRule(BuildingRuleError::LimitReached { .. }))

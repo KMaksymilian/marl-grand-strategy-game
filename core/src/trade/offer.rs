@@ -143,6 +143,12 @@ impl BuyTradeOffer {
     pub fn get_remaining_amount_to_buy(&self) -> u32 {
         self.available_units
     }
+    /// Gives up bought units as a customs duty; returns how many were given.
+    pub fn pay_duty(&mut self, units: u32) -> u32 {
+        let paid = units.min(self.already_bought_units);
+        self.already_bought_units -= paid;
+        paid
+    }
     pub fn add_bought_amount(&mut self, units: u32) {
         self.already_bought_units += units;
         self.available_units -= units;

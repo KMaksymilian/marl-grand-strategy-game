@@ -229,6 +229,9 @@ impl ScenarioConfig {
         if let Some(capacity) = economy.national_stock_capacity_per_settlement {
             world.set_national_stock_capacity_per_settlement(capacity);
         }
+        if let Some(speed) = economy.caravan_speed {
+            world.set_caravan_speed(speed as usize);
+        }
         world
             .set_unit_catalog(Arc::new(units))
             .map_err(|error| ScenarioError(format!("units.toml: {error:?}")))?;

@@ -1,21 +1,10 @@
 //! Seeded ore focuses sampled by province and grown into connected land veins.
 use crate::economy::{ResourceCatalog, ResourceType};
-use crate::world::terrain::biome::Biome;
+use crate::world::terrain::biome::{Biome, LAND_BIOMES};
 use crate::world::{Position, World, WorldError};
 use rand::seq::SliceRandom;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use std::collections::{BTreeMap, HashSet};
-
-const LAND_BIOMES: [Biome; 8] = [
-    Biome::Desert,
-    Biome::Grassland,
-    Biome::Forest,
-    Biome::Rainforest,
-    Biome::Hills,
-    Biome::Taiga,
-    Biome::Tundra,
-    Biome::Snow,
-];
 
 #[derive(Debug, Clone)]
 pub struct OreDepositRule {

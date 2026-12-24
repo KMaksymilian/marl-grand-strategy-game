@@ -1,6 +1,9 @@
 [economy]
 # National material stock capacity contributed by each settlement, in material units.
 national_stock_capacity_per_settlement = 500
+# Map tiles a caravan moves per turn, each way. Decrees change it by their
+# `caravan_speed` (Free Trade +25%: 12); a caravan always moves at least 1.
+caravan_speed = 10
 
 # A* movement-cost units, not geometric tile distances.
 # On flat ground a straight step costs 10 and a diagonal step costs 14.

@@ -69,6 +69,7 @@ pub(super) fn run_turn(
     let mut army_upkeep = world.pay_army_upkeep();
     // War (§11): withdrawals, marches, battles and conquests, then the sieges,
     // so settlements under attack pay no tax and do not trade this turn.
+    let soldiers = world.nation_soldiers();
     let mut war = world.resolve_war();
 
     let mut execution = Vec::new();
@@ -95,12 +96,21 @@ pub(super) fn run_turn(
 
     world.begin_trade_turn();
     let mut prepared = Vec::with_capacity(ids.len());
+    // Customs duties of the market trades (§8.3), stored in the national
+    // stocks before the taxes of this turn.
+    let mut taxes: BTreeMap<NationId, NationTaxReport> = BTreeMap::new();
     for &id in &ids {
         execution.push(PhaseExecution {
             phase: TurnPhase::Preparation,
             settlement_id: id,
         });
-        prepared.push((id, world.prepare_settlement_turn(id, finder, turn)));
+        let state = world.prepare_settlement_turn(id, finder, turn);
+        for (nation_id, (received, lost)) in world.collect_duties(state.duties()) {
+            let nation = taxes.entry(nation_id).or_default();
+            add_totals(&mut nation.tariffs_received, &received);
+            add_totals(&mut nation.tariffs_lost, &lost);
+        }
+        prepared.push((id, state));
     }
 
     let mut allocated = Vec::with_capacity(prepared.len());
@@ -154,7 +164,6 @@ pub(super) fn run_turn(
         taxed.push((id, state, collection));
     }
 
-    let mut taxes: BTreeMap<NationId, NationTaxReport> = BTreeMap::new();
     let mut settlements = BTreeMap::new();
     for (id, state, mut collection) in taxed {
         execution.push(PhaseExecution {
@@ -199,6 +208,8 @@ pub(super) fn run_turn(
     world.refill_garrisons();
     // Troop observations (MGS-45) at the final positions of the turn.
     world.observe_troops();
+    // War weariness (§8.5): this turn's wars, battles and fallen.
+    let mut weariness = world.update_war_weariness(&war.battles, &soldiers);
     world.advance_nations_turn();
     // Diplomatic events of this turn: from decisions and from the end of the
     // turn (expired proposals, ended truces), per recipient.
@@ -222,9 +233,18 @@ pub(super) fn run_turn(
                 battles: war.battles.remove(&id).unwrap_or_default(),
                 recruits_joined: recruits.remove(&id).unwrap_or_default(),
             };
+            let weariness = weariness.remove(&id).unwrap_or_default();
             (
                 id,
-                NationTurnReport::closing(nation, settlements, taxes, upkeep, events, military),
+                NationTurnReport::closing(
+                    nation,
+                    settlements,
+                    taxes,
+                    upkeep,
+                    events,
+                    military,
+                    weariness,
+                ),
             )
         })
         .collect();

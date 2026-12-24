@@ -8,6 +8,8 @@ pub mod unit_catalog;
 pub use army::{Army, ArmyRegistry, Garrison, Recruitment, Unit};
 pub use report::{
     ArmyMarch, ArmyUpkeepReport, ArmyWithdrawal, BattleReport, BattleSide, DesertedUnit,
-    MarchOutcome, MilitaryTurnReport, RecruitsJoined,
+    MarchOutcome, MilitaryTurnReport, RecruitsJoined, WallDowngrade, WarWearinessReport,
 };
-pub use unit_catalog::{MilitaryRules, UnitCatalog, UnitCatalogError, UnitDefinition, UnitTypeId};
+pub use unit_catalog::{
+    MilitaryRules, TerrainModifiers, UnitCatalog, UnitCatalogError, UnitDefinition, UnitTypeId,
+};

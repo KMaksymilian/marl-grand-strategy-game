@@ -3,19 +3,25 @@
 //! variance, retreats, conquest and withdrawals after a peace.
 mod common;
 use common::material;
+use simulation_core::buildings::catalog::BuildingCatalog;
 use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::{ArmyId, NationId, SettlementId};
-use simulation_core::military::{BattleReport, BattleSide, MarchOutcome, UnitCatalog, UnitTypeId};
+use simulation_core::ids::{BuildingId, ProjectId};
+use simulation_core::military::{
+    BattleReport, BattleSide, MarchOutcome, UnitCatalog, UnitTypeId, WallDowngrade,
+};
 use simulation_core::nation::decree::DecreeId;
 use simulation_core::nation::diplomacy::Treaty;
 use simulation_core::settlement::Settlement;
 use simulation_core::settlement::decision::{OfferSide, OfferSpec};
+use simulation_core::settlement::projects::ProjectCost;
 use simulation_core::simulation::{
     ActionError, ActionOutcome, NationAction, NationActionEffect, NationActionError,
     NationActionOutcome, NationDecision, SettlementAction, SettlementDecision, Simulation,
     SimulationTurnReport,
 };
-use simulation_core::world::{Map, Province, World, terrain::area::Area};
+use simulation_core::world::terrain::biome::Biome;
+use simulation_core::world::{Map, Position, Province, World, terrain::area::Area};
 use std::sync::Arc;
 
 const A: SettlementId = SettlementId(1);
@@ -26,14 +32,20 @@ const FIRST: NationId = NationId(0);
 const SECOND: NationId = NationId(1);
 const THIRD: NationId = NationId(2);
 
-/// Provinces in a row: 10 | 20 | 50 | 30 | 40. A (5000 people) founds nation 0
+/// Provinces in a row on grassland (no terrain defence): 10 | 20 | 50 | 30 | 40.
+/// A (5000 people) founds nation 0
 /// in 10 and B (1000) joins it in 20; 50 has no settlement; C founds nation 1
 /// in 30 with `c_population` people; D founds nation 2 in 40. Nation 0 holds
 /// 10 000 gold and 500 grain. Battles have no random variance unless
 /// `variance`.
 fn world(c_population: u32, variance: bool) -> World {
     let mut world = World::new(
-        Map::new(5, 1, vec![Area::new(0.5, 0.5); 5], vec![10, 20, 50, 30, 40]),
+        Map::new(
+            5,
+            1,
+            vec![Area::new(0.5, 0.45); 5],
+            vec![10, 20, 50, 30, 40],
+        ),
         [10, 20, 50, 30, 40]
             .into_iter()
             .map(Province::new)
@@ -415,6 +427,196 @@ fn walls_from_a_decree_strengthen_the_defence_and_siege_engines_remove_them() {
     assert_eq!(battles(&report, FIRST)[0].wall_multiplier, 1.0);
 }
 
+/// C (province 30, tile 3) with walls of the given level, built and upgraded
+/// one level per turn before the war starts.
+fn walled(level: u32) -> Simulation {
+    let mut world = world(1_000, false);
+    let catalog = || {
+        BuildingCatalog::from_toml(
+            include_str!("../../buildings.toml"),
+            ResourceCatalog::standard(),
+        )
+        .unwrap()
+    };
+    world.set_building_catalog(catalog());
+    let catalog = catalog();
+    let advance = |world: World| {
+        let mut simulation = Simulation::new(world).unwrap();
+        simulation.step().unwrap();
+        simulation.into_world()
+    };
+    world
+        .queue_construction(
+            C,
+            ProjectId(0),
+            Position { x: 3, y: 0 },
+            catalog.get_blueprint("wall_1").unwrap(),
+            ProjectCost::default(),
+        )
+        .unwrap();
+    world = advance(world);
+    for next in 2..=level {
+        world
+            .queue_upgrade(
+                C,
+                ProjectId(next),
+                BuildingId(0),
+                catalog.get_blueprint(&format!("wall_{next}")).unwrap(),
+                ProjectCost::default(),
+            )
+            .unwrap();
+        world = advance(world);
+    }
+    assert_eq!(
+        world
+            .province_fortification_defense_basis_points(30)
+            .unwrap(),
+        [2_500, 5_000, 10_000][level as usize - 1]
+    );
+    Simulation::new(world).unwrap()
+}
+
+#[test]
+fn walls_strengthen_the_defence_of_their_province() {
+    // Wall level 2: +50%. One levy (1.0) against 50 garrison levy (1.0 × 1.5).
+    let mut simulation = walled(2);
+    let (_, report) = besiege(&mut simulation, "levy", 1);
+    let battle = &battles(&report, FIRST)[0];
+    assert!((battle.wall_multiplier - 1.5).abs() < 1e-6);
+    assert!((battle.defender_strength - 1.5).abs() < 1e-6);
+    assert_eq!(battle.winner, BattleSide::Defenders);
+    // Two siege engines remove the 50 points.
+    let mut world = walled(2).into_world();
+    for (resource, amount) in [("planks", 100), ("tools", 50)] {
+        world
+            .deposit_nation_resource(FIRST, material(resource), amount)
+            .unwrap();
+    }
+    let mut simulation = Simulation::new(world).unwrap();
+    let (_, report) = besiege(&mut simulation, "siege_engines", 2);
+    assert_eq!(battles(&report, FIRST)[0].wall_multiplier, 1.0);
+}
+
+#[test]
+fn the_walls_of_a_conquered_settlement_lose_one_level() {
+    let mut simulation = walled(2);
+    let (_, report) = besiege(&mut simulation, "levy", 4);
+    assert_eq!(battles(&report, FIRST)[0].winner, BattleSide::Attackers);
+    assert!(battles(&report, FIRST)[0].walls_downgraded.is_empty());
+    let mut fall = None;
+    for _ in 0..3 {
+        let report = simulation.step().unwrap();
+        if let Some(battle) = battles(&report, FIRST)
+            .into_iter()
+            .find(|battle| battle.conquered_by.is_some())
+        {
+            fall = Some(battle);
+        }
+    }
+    let fall = fall.expect("the settlement fell");
+    assert_eq!(fall.conquered_by, Some(FIRST));
+    assert_eq!(
+        fall.walls_downgraded,
+        vec![WallDowngrade {
+            building_id: BuildingId(0),
+            from: "wall_2".to_owned(),
+            to: Some("wall_1".to_owned()),
+        }]
+    );
+    let world = simulation.world();
+    assert_eq!(
+        world
+            .province_fortification_defense_basis_points(30)
+            .unwrap(),
+        2_500
+    );
+    let wall = world
+        .settlement(C)
+        .unwrap()
+        .buildings()
+        .find(|building| building.instance_id() == BuildingId(0))
+        .unwrap();
+    assert_eq!(wall.definition().id(), "wall_1");
+}
+
+#[test]
+fn the_lowest_wall_level_is_demolished_on_conquest() {
+    let mut simulation = walled(1);
+    besiege(&mut simulation, "levy", 4);
+    let mut fall = None;
+    for _ in 0..3 {
+        let report = simulation.step().unwrap();
+        fall = fall.or_else(|| {
+            battles(&report, FIRST)
+                .into_iter()
+                .find(|battle| battle.conquered_by.is_some())
+        });
+    }
+    assert_eq!(
+        fall.expect("the settlement fell").walls_downgraded,
+        vec![WallDowngrade {
+            building_id: BuildingId(0),
+            from: "wall_1".to_owned(),
+            to: None,
+        }]
+    );
+    assert_eq!(
+        simulation
+            .world()
+            .province_fortification_defense_basis_points(30)
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        simulation
+            .world()
+            .settlement(C)
+            .unwrap()
+            .buildings()
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn the_terrain_of_the_province_changes_the_battle() {
+    // C's province on hills: the defence counts 1.2 times. One levy (1.0)
+    // against 50 levy (1.0 × 1.2).
+    let mut hills = world(1_000, false);
+    hills
+        .set_tile_terrain(Position { x: 3, y: 0 }, Area::new(0.7, 0.45))
+        .unwrap();
+    assert_eq!(hills.province_biome(30), Some(Biome::Hills));
+    assert_eq!(hills.province_biome(50), Some(Biome::Grassland));
+    let mut simulation = Simulation::new(hills).unwrap();
+    let (_, report) = besiege(&mut simulation, "levy", 1);
+    let battle = &battles(&report, FIRST)[0];
+    assert_eq!(battle.terrain, Some(Biome::Hills));
+    assert!((battle.terrain_defense - 1.2).abs() < 1e-6);
+    assert_eq!(battle.attacker_strength, 1.0);
+    assert!((battle.defender_strength - 1.2).abs() < 1e-6);
+    assert_eq!(battle.winner, BattleSide::Defenders);
+
+    // On grassland cavalry attacks 1.2 times as strong: 3 × 1.2.
+    let mut grassland = world(1_000, false);
+    for (resource, amount) in [("cattle", 25), ("steel", 25)] {
+        grassland
+            .deposit_nation_resource(FIRST, material(resource), amount)
+            .unwrap();
+    }
+    let mut simulation = Simulation::new(grassland).unwrap();
+    let army = raise(&mut simulation, "cavalry", 1);
+    let first = act(&mut simulation, FIRST, vec![war(SECOND), march(army, 30)]);
+    let second = simulation.step().unwrap();
+    let battle = battles(&first, FIRST)
+        .into_iter()
+        .chain(battles(&second, FIRST))
+        .next()
+        .expect("the cavalry reached C");
+    assert_eq!(battle.terrain, Some(Biome::Grassland));
+    assert!((battle.attacker_strength - 3.6).abs() < 1e-5);
+}
+
 #[test]
 fn battles_follow_the_seed() {
     let run = |seed: u64| {
@@ -512,4 +714,91 @@ fn a_nation_sees_where_its_armies_march_and_its_garrisons() {
         observation.settlements[0].garrison, 245,
         "5% of the 4900 people left after the recruitment"
     );
+}
+
+// ---------------------------------------------------------------- war weariness
+
+#[test]
+fn war_weariness_grows_every_turn_of_a_war_and_falls_in_peace() {
+    let mut world = world(1_000, false);
+    world.set_war_weariness(FIRST, 10).unwrap();
+    let mut simulation = Simulation::new(world).unwrap();
+    // Peace: −3.
+    let report = simulation.step().unwrap();
+    let weariness = &report.nations[&FIRST].war_weariness;
+    assert_eq!(
+        (weariness.before, weariness.after, weariness.wars),
+        (10, 7, 0)
+    );
+    // Nation 0 starts a war: +1 × 1.5 for the aggressor (8.5, rounded),
+    // +1 for the defender; nation 2 stays at peace.
+    let report = act(&mut simulation, FIRST, vec![war(SECOND)]);
+    let first = &report.nations[&FIRST].war_weariness;
+    assert_eq!(
+        (first.wars, first.wars_as_aggressor, first.after),
+        (1, 1, 9)
+    );
+    let second = &report.nations[&SECOND].war_weariness;
+    assert_eq!(
+        (second.wars, second.wars_as_aggressor, second.after),
+        (1, 0, 1)
+    );
+    assert_eq!(report.nations[&THIRD].war_weariness.after, 0);
+    assert_eq!(simulation.world().nation(FIRST).unwrap().war_weariness(), 9);
+    // Every further turn of the war adds again.
+    let report = simulation.step().unwrap();
+    assert_eq!(report.nations[&SECOND].war_weariness.after, 2);
+}
+
+#[test]
+fn lost_battles_and_fallen_soldiers_add_to_war_weariness() {
+    // One levy loses against the garrison of C (as above): each side loses
+    // 15 soldiers.
+    let mut simulation = simulation(1_000);
+    let (_, report) = besiege(&mut simulation, "levy", 1);
+    let battle = &battles(&report, FIRST)[0];
+    assert_eq!(battle.losses_by_nation[&FIRST], 15);
+    assert_eq!(battle.losses_by_nation[&SECOND], 15);
+
+    let first = &report.nations[&FIRST].war_weariness;
+    assert_eq!((first.battles_lost, first.fallen), (1, 15));
+    // Its army (50) and the garrisons of A (5% of the 4950 people left
+    // after recruiting: 247) and B (50).
+    assert_eq!(first.soldiers, 347);
+    let expected = f32::from(first.before) + 1.5 + 3.0 + 0.2 * 15.0 * 100.0 / 347.0;
+    assert_eq!(first.after, expected.round() as u8);
+
+    // The defender won: its war and 30% of its 50 garrison soldiers fallen.
+    let second = &report.nations[&SECOND].war_weariness;
+    assert_eq!(
+        (second.battles_lost, second.fallen, second.soldiers),
+        (0, 15, 50)
+    );
+    assert_eq!(second.after, second.before + 1 + 6);
+}
+
+#[test]
+fn a_lost_settlement_adds_to_war_weariness() {
+    // Nation 1 also owns E (10 people, no garrison) in the empty province 50.
+    let mut world = world(1_000, false);
+    world
+        .add_settlement_to_nation(
+            SECOND,
+            50,
+            Settlement::new(SettlementId(5), 100, 10, Arc::default()),
+        )
+        .unwrap();
+    let mut simulation = Simulation::new(world).unwrap();
+    let army = raise(&mut simulation, "levy", 1);
+    act(&mut simulation, FIRST, vec![war(SECOND), march(army, 50)]);
+    let report = simulation.step().unwrap();
+    let fall = battles(&report, SECOND)
+        .into_iter()
+        .find(|battle| battle.conquered_by.is_some())
+        .expect("E fell");
+    assert_eq!(fall.settlement_id, SettlementId(5));
+    let second = &report.nations[&SECOND].war_weariness;
+    // No battle was fought: the settlement fell without defenders.
+    assert_eq!((second.settlements_lost, second.battles_lost), (1, 0));
+    assert_eq!(second.after, second.before + 1 + 10);
 }

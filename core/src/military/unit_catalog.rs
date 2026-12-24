@@ -3,6 +3,7 @@
 //! catalogue: `standard()` is the bundled file, `load` reads one from disk.
 //! Equipment names resolve against a resource catalogue.
 use crate::economy::{ResourceCatalog, ResourceType};
+use crate::world::terrain::biome::Biome;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -86,6 +87,65 @@ pub struct MilitaryRules {
     /// Garrison (§11.4).
     pub garrison_unit: UnitTypeId,
     pub garrison_share: f32,
+    /// Production of a settlement under attack is multiplied by this
+    /// (§11.2); 1.0 when the TOML leaves it out.
+    pub siege_production_multiplier: f32,
+}
+
+/// How the land of a province changes a battle fought there (§11.3). The
+/// province's terrain is its most common land biome; a biome without an
+/// entry changes nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainModifiers {
+    biome: Biome,
+    defense: f32,
+    unit_modifiers: BTreeMap<UnitTypeId, f32>,
+    defender_unit_modifiers: BTreeMap<UnitTypeId, f32>,
+}
+
+impl TerrainModifiers {
+    /// No change: the modifiers of a biome without an entry.
+    pub fn neutral(biome: Biome) -> Self {
+        Self {
+            biome,
+            defense: 1.0,
+            unit_modifiers: BTreeMap::new(),
+            defender_unit_modifiers: BTreeMap::new(),
+        }
+    }
+
+    pub fn biome(&self) -> Biome {
+        self.biome
+    }
+
+    /// Multiplier of the whole defending side's strength.
+    pub fn defense(&self) -> f32 {
+        self.defense
+    }
+
+    /// Multiplier of one unit type's strength on either side.
+    pub fn unit_modifiers(&self) -> &BTreeMap<UnitTypeId, f32> {
+        &self.unit_modifiers
+    }
+
+    /// Additional multiplier of one unit type's strength when it defends.
+    pub fn defender_unit_modifiers(&self) -> &BTreeMap<UnitTypeId, f32> {
+        &self.defender_unit_modifiers
+    }
+
+    /// Multiplier of a unit's strength on the attacking or defending side.
+    pub fn unit_modifier(&self, unit: &UnitTypeId, defending: bool) -> f32 {
+        let both = self.unit_modifiers.get(unit).copied().unwrap_or(1.0);
+        let defender = if defending {
+            self.defender_unit_modifiers
+                .get(unit)
+                .copied()
+                .unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        both * defender
+    }
 }
 
 /// One unit type of the catalogue.
@@ -183,6 +243,15 @@ pub enum UnitCatalogError {
     UnknownGarrisonUnit(String),
     /// The rules contradict themselves; the text names the rule.
     InvalidRules(&'static str),
+    /// A terrain entry for the sea or a biome listed twice.
+    InvalidTerrain(Biome),
+    /// A terrain multiplier that is negative, not finite, or a zero defence.
+    InvalidTerrainModifier(Biome),
+    /// A terrain modifier for a unit type missing from the catalogue.
+    UnknownTerrainUnit {
+        biome: Biome,
+        unit: String,
+    },
 }
 
 impl fmt::Display for UnitCatalogError {
@@ -218,6 +287,16 @@ impl fmt::Display for UnitCatalogError {
             ),
             Self::UnknownGarrisonUnit(id) => write!(f, "unknown garrison unit type {id:?}"),
             Self::InvalidRules(rule) => write!(f, "invalid military rules: {rule}"),
+            Self::InvalidTerrain(biome) => {
+                write!(f, "terrain {biome:?} is not land or is listed twice")
+            }
+            Self::InvalidTerrainModifier(biome) => write!(
+                f,
+                "terrain {biome:?} has a multiplier that is negative, not finite or a zero defence"
+            ),
+            Self::UnknownTerrainUnit { biome, unit } => {
+                write!(f, "terrain {biome:?} modifies unknown unit type {unit:?}")
+            }
         }
     }
 }
@@ -238,6 +317,24 @@ struct RawCatalog {
     rules: RawRules,
     #[serde(default)]
     units: Vec<RawUnit>,
+    #[serde(default)]
+    terrain: Vec<RawTerrain>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawTerrain {
+    biome: Biome,
+    #[serde(default = "one")]
+    defense: f32,
+    #[serde(default)]
+    unit_modifiers: BTreeMap<String, f32>,
+    #[serde(default)]
+    defender_unit_modifiers: BTreeMap<String, f32>,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 #[derive(Deserialize)]
@@ -257,6 +354,8 @@ struct RawRules {
     strength_variance: f32,
     garrison_unit: String,
     garrison_share: f32,
+    #[serde(default = "one")]
+    siege_production_multiplier: f32,
 }
 
 #[derive(Deserialize)]
@@ -283,6 +382,7 @@ pub struct UnitCatalog {
     rules: MilitaryRules,
     definitions: Vec<UnitDefinition>,
     index: HashMap<UnitTypeId, usize>,
+    terrain: BTreeMap<Biome, TerrainModifiers>,
 }
 
 fn is_share(value: f32) -> bool {
@@ -335,11 +435,50 @@ impl UnitCatalog {
             }
         }
         let rules = Self::rules_from(raw.rules, &index)?;
+        let terrain = Self::terrain_from(raw.terrain, &index)?;
         Ok(Self {
             rules,
             definitions,
             index,
+            terrain,
         })
+    }
+
+    fn terrain_from(
+        raw: Vec<RawTerrain>,
+        index: &HashMap<UnitTypeId, usize>,
+    ) -> Result<BTreeMap<Biome, TerrainModifiers>, UnitCatalogError> {
+        let mut terrain = BTreeMap::new();
+        for entry in raw {
+            let biome = entry.biome;
+            if biome == Biome::Ocean || terrain.contains_key(&biome) {
+                return Err(UnitCatalogError::InvalidTerrain(biome));
+            }
+            if !(entry.defense.is_finite() && entry.defense > 0.0) {
+                return Err(UnitCatalogError::InvalidTerrainModifier(biome));
+            }
+            let units = |raw: BTreeMap<String, f32>| {
+                raw.into_iter()
+                    .map(|(unit, multiplier)| {
+                        let id = UnitTypeId::new(&unit)
+                            .filter(|id| index.contains_key(id))
+                            .ok_or(UnitCatalogError::UnknownTerrainUnit { biome, unit })?;
+                        if !(multiplier.is_finite() && multiplier >= 0.0) {
+                            return Err(UnitCatalogError::InvalidTerrainModifier(biome));
+                        }
+                        Ok((id, multiplier))
+                    })
+                    .collect::<Result<BTreeMap<_, _>, _>>()
+            };
+            let modifiers = TerrainModifiers {
+                biome,
+                defense: entry.defense,
+                unit_modifiers: units(entry.unit_modifiers)?,
+                defender_unit_modifiers: units(entry.defender_unit_modifiers)?,
+            };
+            terrain.insert(biome, modifiers);
+        }
+        Ok(terrain)
     }
 
     fn definition(
@@ -433,6 +572,10 @@ impl UnitCatalog {
                 raw.strength_variance,
                 "strength_variance must be within 0.0 through 1.0",
             ),
+            (
+                raw.siege_production_multiplier,
+                "siege_production_multiplier must be within 0.0 through 1.0",
+            ),
         ] {
             if !is_share(share) {
                 return Err(UnitCatalogError::InvalidRules(rule));
@@ -453,6 +596,7 @@ impl UnitCatalog {
             strength_variance: raw.strength_variance,
             garrison_unit,
             garrison_share: raw.garrison_share,
+            siege_production_multiplier: raw.siege_production_multiplier,
         })
     }
 
@@ -467,6 +611,23 @@ impl UnitCatalog {
     /// Every unit type, in file order.
     pub fn definitions(&self) -> &[UnitDefinition] {
         &self.definitions
+    }
+
+    /// Battle modifiers of a biome; neutral when `units.toml` has no entry.
+    pub fn terrain(&self, biome: Biome) -> TerrainModifiers {
+        self.terrain
+            .get(&biome)
+            .cloned()
+            .unwrap_or_else(|| TerrainModifiers::neutral(biome))
+    }
+
+    /// Every material some unit type needs as equipment: the materials the
+    /// Military Levy decree taxes more (§9).
+    pub fn equipment_materials(&self) -> std::collections::BTreeSet<ResourceType> {
+        self.definitions
+            .iter()
+            .flat_map(|definition| definition.equipment.keys().cloned())
+            .collect()
     }
 
     /// The unit type of settlement garrisons (§11.4).

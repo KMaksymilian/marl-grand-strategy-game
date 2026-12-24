@@ -13,7 +13,12 @@
 //!    settlement's owner stands: the attackers against the garrison and the
 //!    armies of the owner and its allies there;
 //! 4. settlements with an enemy army in their province are under attack: no
-//!    tax, no trade (and, for the economy, half production).
+//!    tax, no trade and `siege_production_multiplier` (half) production.
+//!
+//! Battles count the walls of the province, the terrain of its most common
+//! land biome (`[[terrain]]` in `units.toml`) and the unit advantages. A
+//! conquered settlement's walls lose one level. At the end of the turn every
+//! nation's war weariness changes (`[war_weariness]` in `diplomacy.toml`).
 //!
 //! At the end of the turn, garrisons of settlements not under attack refill.
 use super::World;
@@ -21,9 +26,11 @@ use super::nations::NationOperationError;
 use crate::ids::{ArmyId, NationId, SettlementId};
 use crate::military::battle::{self, Stat};
 use crate::military::{
-    Army, ArmyMarch, ArmyWithdrawal, BattleReport, BattleSide, Garrison, MarchOutcome, Unit,
+    Army, ArmyMarch, ArmyWithdrawal, BattleReport, BattleSide, Garrison, MarchOutcome,
+    TerrainModifiers, Unit, WarWearinessReport,
 };
 use crate::nation::diplomacy::Relation;
+use crate::world::terrain::biome::{Biome, most_common_land_biome};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -76,20 +83,30 @@ impl World {
             .is_some_and(|owner| self.at_war(nation, owner))
     }
 
-    /// Terrain multiplier of a battle in the province (§11.3); 1.0 until the
-    /// terrain rules exist.
-    pub fn terrain_modifier(&self, _province: usize) -> f32 {
-        1.0
+    /// The terrain of the province: its most common land biome (ties go to
+    /// the earlier biome of `LAND_BIOMES`); None without land.
+    pub fn province_biome(&self, province: usize) -> Option<Biome> {
+        most_common_land_biome(
+            self.province_positions(province)
+                .into_iter()
+                .filter_map(|position| self.map.biome_at(position)),
+        )
+    }
+
+    /// Battle modifiers of the province's terrain (§11.3), from the unit
+    /// catalogue; None for a province without land.
+    pub fn terrain_modifiers(&self, province: usize) -> Option<TerrainModifiers> {
+        self.province_biome(province)
+            .map(|biome| self.unit_catalog.terrain(biome))
     }
 
     /// Bonus of the walls to the defence in the province (0.25, 0.5 or 1.0
     /// for the wall levels, §11.4), plus the owner's decree points.
     pub fn wall_bonus(&self, province: usize, owner: NationId) -> f32 {
-        // ECONOMY (walls, §11.4): walls are a building of the economy. Take
-        // the level's bonus here, e.g. from
-        // `province_fortification_defense_basis_points(province) / 10_000`.
-        let _ = province;
-        let walls = 0.0;
+        let walls = self
+            .province_fortification_defense_basis_points(province)
+            .unwrap_or(0) as f32
+            / 10_000.0;
         let decree_points = self
             .nation_decree_effects(owner)
             .map_or(0.0, |effects| effects.wall_bonus_points);
@@ -332,15 +349,19 @@ impl World {
             attacking_armies: attackers.to_vec(),
             defending_armies: defenders.to_vec(),
             garrison_soldiers: garrison.soldiers,
+            terrain: None,
+            terrain_defense: 1.0,
             wall_multiplier: 1.0,
             attacker_strength: 0.0,
             defender_strength: 0.0,
             winner: BattleSide::Attackers,
             attacker_losses: 0,
             defender_losses: 0,
+            losses_by_nation: BTreeMap::new(),
             retreated: Vec::new(),
             destroyed: Vec::new(),
             conquered_by: None,
+            walls_downgraded: Vec::new(),
         };
 
         // §11.5: a settlement without defenders falls without a battle.
@@ -350,7 +371,16 @@ impl World {
         }
 
         let catalog = std::sync::Arc::clone(&self.unit_catalog);
-        let terrain = self.terrain_modifier(province);
+        let terrain = self.terrain_modifiers(province);
+        let unit_terrain = |defending: bool| {
+            let terrain = terrain.clone();
+            move |unit: &crate::military::UnitTypeId| {
+                terrain
+                    .as_ref()
+                    .map_or(1.0, |terrain| terrain.unit_modifier(unit, defending))
+            }
+        };
+        let terrain_defense = terrain.as_ref().map_or(1.0, TerrainModifiers::defense);
         let walls =
             battle::wall_multiplier(&catalog, self.wall_bonus(province, owner), &attacking_units);
         let variance = rules.strength_variance;
@@ -363,16 +393,19 @@ impl World {
             &attacking_units,
             &defending_units,
             Stat::Attack,
-            terrain,
+            unit_terrain(false),
         ) * roll();
         let defense = battle::side_strength(
             &catalog,
             &defending_units,
             &attacking_units,
             Stat::Defense,
-            terrain,
-        ) * walls
+            unit_terrain(true),
+        ) * terrain_defense
+            * walls
             * roll();
+        report.terrain = terrain.as_ref().map(TerrainModifiers::biome);
+        report.terrain_defense = terrain_defense;
         report.wall_multiplier = walls;
         report.attacker_strength = attack;
         report.defender_strength = defense;
@@ -404,20 +437,24 @@ impl World {
         // Losses: every unit of the loser loses 30% (rounded up) and morale;
         // every unit of the winner loses 30% × the strength ratio.
         for &army_id in attackers {
-            report.attacker_losses += self.take_losses(
+            let fallen = self.take_losses(
                 army_id,
                 share(attackers_win),
                 !attackers_win,
                 rules.loser_morale_loss,
             );
+            report.attacker_losses += fallen;
+            self.record_losses(&mut report, army_id, fallen);
         }
         for &army_id in defenders {
-            report.defender_losses += self.take_losses(
+            let fallen = self.take_losses(
                 army_id,
                 share(!attackers_win),
                 attackers_win,
                 rules.loser_morale_loss,
             );
+            report.defender_losses += fallen;
+            self.record_losses(&mut report, army_id, fallen);
         }
         let mut garrison_after = garrison_unit;
         if garrison.soldiers > 0 {
@@ -429,6 +466,9 @@ impl World {
                 garrison_after.morale = garrison_after.morale.saturating_sub(loss);
             }
             report.defender_losses += fallen;
+            if fallen > 0 {
+                *report.losses_by_nation.entry(owner).or_default() += fallen;
+            }
             // §11.4: the fallen of the garrison leave the population.
             self.settlement_mut(settlement_id)
                 .expect("an existing settlement")
@@ -492,6 +532,12 @@ impl World {
         report
     }
 
+    fn record_losses(&self, report: &mut BattleReport, army_id: ArmyId, fallen: u32) {
+        if let (Some(army), true) = (self.armies.get(army_id), fallen > 0) {
+            *report.losses_by_nation.entry(army.nation()).or_default() += fallen;
+        }
+    }
+
     /// Applies an army's share of losses; the loser also loses morale.
     /// Returns the fallen soldiers.
     fn take_losses(&mut self, army_id: ArmyId, share: f32, lost: bool, morale_loss: u32) -> u32 {
@@ -553,8 +599,8 @@ impl World {
                     morale,
                 },
             );
-            // ECONOMY (walls, §11.5): the walls of a conquered settlement lose
-            // one level; call the economy's downgrade here.
+            // §11.5: the walls of a conquered settlement lose one level.
+            report.walls_downgraded = self.downgrade_fortifications(settlement_id);
         }
     }
 
@@ -596,5 +642,87 @@ impl World {
         for settlement in calm {
             self.armies.reset_garrison(settlement);
         }
+    }
+}
+
+/// War weariness (§8.5), updated once at the end of every turn.
+impl World {
+    /// Soldiers of every nation now: its armies and its settlements'
+    /// garrisons.
+    pub(crate) fn nation_soldiers(&self) -> BTreeMap<NationId, u32> {
+        let mut soldiers: BTreeMap<NationId, u32> = BTreeMap::new();
+        for army in self.armies.iter() {
+            *soldiers.entry(army.nation()).or_default() += army.soldiers();
+        }
+        for settlement in self.settlement_ids() {
+            if let (Some(owner), Some(garrison)) =
+                (self.settlement_owner(settlement), self.garrison(settlement))
+            {
+                *soldiers.entry(owner).or_default() += garrison.soldiers;
+            }
+        }
+        soldiers
+    }
+
+    /// Changes every nation's war weariness by the rules of
+    /// `diplomacy.toml`: its wars at the end of the turn, the battles of the
+    /// turn (`battles`, per involved nation) and its soldiers before them
+    /// (`soldiers`). Returns what changed, per nation.
+    pub(crate) fn update_war_weariness(
+        &mut self,
+        battles: &BTreeMap<NationId, Vec<BattleReport>>,
+        soldiers: &BTreeMap<NationId, u32>,
+    ) -> BTreeMap<NationId, WarWearinessReport> {
+        let rules = self.diplomacy.rules().war_weariness;
+        let ids: Vec<NationId> = self.nations.iter().map(|nation| nation.id()).collect();
+        let mut reports = BTreeMap::new();
+        for &nation in &ids {
+            let mut report = WarWearinessReport {
+                before: self
+                    .nation(nation)
+                    .map_or(0, |nation| nation.war_weariness()),
+                soldiers: soldiers.get(&nation).copied().unwrap_or(0),
+                ..WarWearinessReport::default()
+            };
+            for &other in ids.iter().filter(|&&other| other != nation) {
+                if let Relation::War { aggressor } = self.diplomacy.relation(nation, other) {
+                    report.wars += 1;
+                    if aggressor == nation {
+                        report.wars_as_aggressor += 1;
+                    }
+                }
+            }
+            for battle in battles.get(&nation).into_iter().flatten() {
+                let attacking = battle.attackers.contains(&nation);
+                let fought = battle.garrison_soldiers > 0 || !battle.defending_armies.is_empty();
+                if fought && attacking == (battle.winner == BattleSide::Defenders) {
+                    report.battles_lost += 1;
+                }
+                if battle.defender == nation && battle.conquered_by.is_some() {
+                    report.settlements_lost += 1;
+                }
+                report.fallen += battle.losses_by_nation.get(&nation).copied().unwrap_or(0);
+            }
+            let defending_wars = report.wars - report.wars_as_aggressor;
+            let mut change = rules.per_war_turn * defending_wars as f32
+                + rules.per_war_turn * rules.aggressor_multiplier * report.wars_as_aggressor as f32
+                + rules.per_lost_battle * report.battles_lost as f32
+                + rules.per_lost_settlement * report.settlements_lost as f32;
+            if report.soldiers > 0 {
+                change +=
+                    rules.casualty_points * report.fallen as f32 * 100.0 / report.soldiers as f32;
+            }
+            if report.wars == 0 {
+                change -= rules.peace_recovery;
+            }
+            report.after = (f32::from(report.before) + change)
+                .round()
+                .clamp(0.0, 100.0) as u8;
+            if let Ok(nation) = self.nation_mut(nation) {
+                nation.set_war_weariness(report.after);
+            }
+            reports.insert(nation, report);
+        }
+        reports
     }
 }

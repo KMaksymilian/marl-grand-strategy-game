@@ -1,7 +1,8 @@
 //! What the military part of a turn did to one nation, for its turn report.
 use super::UnitTypeId;
 use crate::economy::ResourceType;
-use crate::ids::{ArmyId, NationId, SettlementId};
+use crate::ids::{ArmyId, BuildingId, NationId, SettlementId};
+use crate::world::terrain::biome::Biome;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -110,6 +111,13 @@ pub struct BattleReport {
     pub defending_armies: Vec<ArmyId>,
     /// Garrison soldiers before the battle.
     pub garrison_soldiers: u32,
+    /// The province's most common land biome the battle was fought on
+    /// (None when it fell without a battle).
+    #[serde(default)]
+    pub terrain: Option<Biome>,
+    /// Multiplier of the defence from the terrain (1.0 without a battle).
+    #[serde(default = "one")]
+    pub terrain_defense: f32,
     /// Multiplier of the defence from walls, after siege engines (≥ 1).
     pub wall_multiplier: f32,
     /// Strength with the random variance applied.
@@ -121,6 +129,9 @@ pub struct BattleReport {
     /// and leave the population).
     pub attacker_losses: u32,
     pub defender_losses: u32,
+    /// The same losses by nation (the garrison's count for the owner).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub losses_by_nation: BTreeMap<NationId, u32>,
     /// Attacking armies that retreated to the province they came from.
     pub retreated: Vec<ArmyId>,
     /// Armies destroyed: attackers without a way back, defenders of a fallen
@@ -128,6 +139,42 @@ pub struct BattleReport {
     pub destroyed: Vec<ArmyId>,
     /// The settlement fell to this nation (§11.5).
     pub conquered_by: Option<NationId>,
+    /// Fortifications of the fallen settlement that lost one level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub walls_downgraded: Vec<WallDowngrade>,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+/// A fortification of a conquered settlement that lost one level (§11.5):
+/// it becomes the building type it was upgraded from, or is demolished
+/// (`to` None) when it has none. Its upgrades in progress are cancelled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WallDowngrade {
+    pub building_id: BuildingId,
+    pub from: String,
+    pub to: Option<String>,
+}
+
+/// How the nation's war weariness changed at the end of the turn (§8.5).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarWearinessReport {
+    pub before: u8,
+    pub after: u8,
+    /// Wars the nation was in at the end of the turn, and those it started.
+    pub wars: u32,
+    pub wars_as_aggressor: u32,
+    /// Battles its side lost and own settlements conquered this turn.
+    pub battles_lost: u32,
+    pub settlements_lost: u32,
+    /// Its soldiers (armies and garrisons) before the battles of the turn,
+    /// and those fallen in them.
+    pub soldiers: u32,
+    pub fallen: u32,
 }
 
 /// The military part of a nation's turn report.

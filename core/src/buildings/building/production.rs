@@ -3,7 +3,8 @@
 use super::{Building, ProductionResult};
 use crate::buildings::definition::ProductionRecipe;
 use crate::buildings::productivity::{
-    ProductionModifier, ProductionModifierContext, ProductionModifierStrategy, ProductionYield,
+    OutputFactors, ProductionModifier, ProductionModifierContext, ProductionModifierStrategy,
+    ProductionYield,
 };
 use crate::economy::ResourceType;
 use crate::spatial::site::SiteEvaluation;
@@ -33,6 +34,7 @@ impl Building {
         granted: Option<&HashMap<ResourceType, u32>>,
         site: SiteEvaluation,
         modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
+        output_factors: &OutputFactors,
     ) -> ProductionResult {
         let mut material_grants = granted.cloned().unwrap_or_default();
 
@@ -51,6 +53,7 @@ impl Building {
                 self.current_workers,
                 self.definition.max_workers(),
                 self.production_yield(site, modifier_strategies),
+                output_factors,
             ),
             None => ProductionResult {
                 produced: HashMap::new(),
@@ -101,6 +104,7 @@ impl ProductionRecipe {
         workers: u32,
         capacity: u32,
         production_yield: ProductionYield,
+        output_factors: &OutputFactors,
     ) -> ProductionResult {
         let mut produced = HashMap::new();
         // Exact fractions avoid floating-point rounding at the withdrawal boundary.
@@ -128,7 +132,9 @@ impl ProductionRecipe {
         }
 
         for (resource, amount) in &self.outputs {
-            let output = production_yield.scale_output(*amount, numerator, denominator);
+            let output = production_yield
+                .scaled(output_factors.get(resource))
+                .scale_output(*amount, numerator, denominator);
             produced.insert(resource.clone(), output);
         }
         ProductionResult { produced, unused }

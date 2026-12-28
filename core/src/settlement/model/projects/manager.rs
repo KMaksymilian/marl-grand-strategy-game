@@ -2,7 +2,7 @@ use crate::economy::allocation::{AllocationRecipient, AllocationResult, DemandRe
 use crate::ids::{BuildingId, ProjectId};
 use crate::settlement::projects::{Project, ProjectError, ProjectOutcome, ProjectResult};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ProjectManager {
     active_projects: Vec<Project>,
     /// Lowest ID never used by this settlement; IDs are not reused after completion.

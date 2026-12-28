@@ -179,10 +179,12 @@ class DualRoleEnvironment:
         timeout_s: float = 30,
         command_limit: int | None = None,
         decision_contract_version: int = DECISION_CONTRACT_VERSION,
+        economic_context: bool = False,
     ) -> None:
         """Start the Rust bridge for the scenario and initialize serialized access to the session."""
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("bridge timeout must be finite and positive")
+        self._economic_context = economic_context
         self._command_limit = None if command_limit is None else _uint(command_limit, 32)
         if _uint(decision_contract_version, 32) not in SUPPORTED_DECISION_CONTRACT_VERSIONS:
             raise ValueError("unsupported decision contract version")
@@ -289,6 +291,8 @@ class DualRoleEnvironment:
     def reset(self, seed: int | None = None) -> TurnState:
         """Reset the simulation with an optional seed and store the confirmed opening state."""
         command: JsonObject = {"op": "reset"}
+        if self._economic_context:
+            command["economic_context"] = True
         if seed is not None:
             command["seed"] = _uint(seed)
         if self._command_limit is not None:
@@ -315,6 +319,16 @@ class DualRoleEnvironment:
                 raise BridgeError(f"could not confirm Rust reset: {error}") from error
             self._state = opening
             return state
+
+    def forecast(self, turn, settlement_id, actions, variants):
+        """Read an actor-local counterfactual at the confirmed opening only."""
+        command = dict(op="forecast", turn=turn, settlement_id=settlement_id,
+                       actions=actions, variants=variants)
+        with self._lock:
+            self._ensure_open()
+            if self._state is None or self._state.turn != turn:
+                raise ValueError("stale forecast")
+            return _result_or_rejection(self._exchange(_json_line(command)), turn)
 
     def step(self, request: TurnRequest) -> TurnResponse:
         """Serialize and submit decisions for both roles through the bridge."""

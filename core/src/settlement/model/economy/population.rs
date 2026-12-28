@@ -47,7 +47,7 @@ impl NeedRegistry {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct PopulationManager {
     pub population: u32,
     pub registry: Arc<NeedRegistry>,

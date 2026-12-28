@@ -64,45 +64,66 @@ pub(crate) fn handle_decision(
 ) -> Result<DecisionOutcome, WorldError> {
     let settlement_id = decision.settlement_id;
     dispatch.require_settlement(settlement_id)?;
-    let mut claimed = HashMap::new();
-    let mut project_targets = HashMap::new();
+    let mut claims = Claims::default();
     let results = decision
         .actions
         .iter()
         .enumerate()
         .map(|(index, action)| {
-            let target = Target::of(action);
-            let outcome = match target.and_then(|target| target.conflict(&claimed)) {
-                Some(with_index) => ActionOutcome::Rejected {
-                    error: ActionError::Conflict { with_index },
-                },
-                None => match dispatch.execute(settlement_id, action) {
-                    Ok(effect) => {
-                        if let ActionEffect::ProjectCanceled { project_id } = effect
-                            && let Some(released) = project_targets.remove(&project_id)
-                        {
-                            claimed.remove(&released);
-                        }
-                        if let Some(target) = target {
-                            claimed.insert(target, index);
-                            if let ActionEffect::ProjectQueued { project_id } = effect {
-                                project_targets.insert(project_id, target);
-                            }
-                        }
-                        ActionOutcome::Applied { effect }
-                    }
-                    Err(error) => ActionOutcome::Rejected { error },
-                },
-            };
-            ActionResult {
-                index,
-                kind: action.kind(),
-                outcome,
-            }
+            claims.apply(index, action, || dispatch.execute(settlement_id, action))
         })
         .collect();
     Ok(DecisionOutcome {
         settlement_id,
         results,
     })
+}
+
+/// Reuse successful claims from the prefix when evaluating independent alternatives.
+#[derive(Clone, Default)]
+pub(crate) struct Claims {
+    claimed: HashMap<Target, usize>,
+    project_targets: HashMap<ProjectId, Target>,
+}
+
+impl Claims {
+    pub(crate) fn apply(
+        &mut self,
+        index: usize,
+        action: &SettlementAction,
+        execute: impl FnOnce() -> Result<ActionEffect, ActionError>,
+    ) -> ActionResult {
+        let Self {
+            claimed,
+            project_targets,
+        } = self;
+        let target = Target::of(action);
+        let outcome = match target.and_then(|target| target.conflict(claimed)) {
+            Some(with_index) => ActionOutcome::Rejected {
+                error: ActionError::Conflict { with_index },
+            },
+            None => match execute() {
+                Ok(effect) => {
+                    if let ActionEffect::ProjectCanceled { project_id } = effect
+                        && let Some(released) = project_targets.remove(&project_id)
+                    {
+                        claimed.remove(&released);
+                    }
+                    if let Some(target) = target {
+                        claimed.insert(target, index);
+                        if let ActionEffect::ProjectQueued { project_id } = effect {
+                            project_targets.insert(project_id, target);
+                        }
+                    }
+                    ActionOutcome::Applied { effect }
+                }
+                Err(error) => ActionOutcome::Rejected { error },
+            },
+        };
+        ActionResult {
+            index,
+            kind: action.kind(),
+            outcome,
+        }
+    }
 }

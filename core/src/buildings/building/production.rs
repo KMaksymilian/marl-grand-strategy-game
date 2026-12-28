@@ -32,7 +32,7 @@ impl Building {
         &mut self,
         granted: Option<&HashMap<ResourceType, u32>>,
         site: SiteEvaluation,
-        modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
+        modifier_strategies: &[std::sync::Arc<dyn ProductionModifierStrategy>],
     ) -> ProductionResult {
         let mut material_grants = granted.cloned().unwrap_or_default();
 
@@ -62,7 +62,7 @@ impl Building {
     fn production_yield(
         &self,
         site: SiteEvaluation,
-        modifier_strategies: &[Box<dyn ProductionModifierStrategy>],
+        modifier_strategies: &[std::sync::Arc<dyn ProductionModifierStrategy>],
     ) -> ProductionYield {
         let context = ProductionModifierContext {
             building: self,

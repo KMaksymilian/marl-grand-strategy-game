@@ -54,6 +54,7 @@ class NationPolicyObservation(TypedDict):
 
 
 class SettlementObservation(TypedDict):
+    economic_forecast: NotRequired[JsonObject]
     turn: int
     settlement_id: int
     province_id: int

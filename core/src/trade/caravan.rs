@@ -54,7 +54,7 @@ pub enum CaravanOutcome {
 }
 
 /// Funded book leaving a settlement, before a route is assigned.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CaravanCargo {
     pub sender_id: SettlementId,
     pub receiver_id: SettlementId,
@@ -62,7 +62,7 @@ pub struct CaravanCargo {
 }
 
 /// Book carried back to the sender, with the trades made on the journey.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CaravanReturn {
     pub receiver_id: SettlementId,
     pub outcome: CaravanOutcome,

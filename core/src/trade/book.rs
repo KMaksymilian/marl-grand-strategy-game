@@ -9,7 +9,7 @@ use crate::{
 use std::collections::{BTreeMap, HashMap};
 
 /// Funded offers available for bilateral trade.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TradeBook {
     gold: u128,
     offers: HashMap<ResourceType, TradeOffer>,

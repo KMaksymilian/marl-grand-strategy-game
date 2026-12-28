@@ -21,6 +21,31 @@ pub struct TaxCollection {
 }
 
 impl World {
+    pub(crate) fn settlement_tax_policy(
+        &self,
+        settlement_id: SettlementId,
+    ) -> Result<(NationId, TaxStatus, f32), WorldError> {
+        let ownership = *self
+            .nations
+            .ownership(settlement_id)
+            .ok_or(WorldError::MissingSettlement(settlement_id))?;
+        let nation_id = ownership.nation();
+        let nation = self
+            .nation(nation_id)
+            .ok_or(WorldError::MissingNation(nation_id))?;
+
+        // 1. Which share of the rate this settlement pays.
+        let status = if ownership.is_under_attack() {
+            TaxStatus::UnderAttack
+        } else if ownership.is_freshly_conquered() {
+            TaxStatus::FreshlyConquered
+        } else {
+            TaxStatus::Regular
+        };
+        let nominal_rate = nation.tax_rate();
+        Ok((nation_id, status, nominal_rate))
+    }
+
     /// Takes the owner's production tax from the settlement's gross output:
     ///
     /// 1. status and effective rate: nothing under attack, half while freshly
@@ -32,24 +57,9 @@ impl World {
         settlement_id: SettlementId,
         produced: &mut ProducedTurn,
     ) -> Result<TaxCollection, WorldError> {
-        let ownership = *self
-            .nations
-            .ownership(settlement_id)
-            .ok_or(WorldError::MissingSettlement(settlement_id))?;
-        let nation_id = ownership.nation();
+        let (nation_id, status, nominal_rate) = self.settlement_tax_policy(settlement_id)?;
         let nation = self.nation_mut(nation_id)?;
-
-        // 1. Which share of the rate this settlement pays.
-        let status = if ownership.is_under_attack() {
-            TaxStatus::UnderAttack
-        } else if ownership.is_freshly_conquered() {
-            TaxStatus::FreshlyConquered
-        } else {
-            TaxStatus::Regular
-        };
-        let nominal_rate = nation.tax_rate();
         let effective_rate = status.effective_rate(nominal_rate);
-
         // 2. Settlement side: the tax leaves this turn's gross output.
         let production_tax = produced.levy_production_tax(effective_rate);
 

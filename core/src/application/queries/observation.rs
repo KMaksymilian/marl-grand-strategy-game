@@ -26,6 +26,8 @@ pub type ResourceTotals = BTreeMap<ResourceType, u64>;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SettlementObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economic_forecast: Option<super::forecast::EconomicForecast>,
     /// Completed global turns when the observation was generated.
     pub turn: u64,
     pub settlement_id: SettlementId,
@@ -206,9 +208,13 @@ pub struct LastTurnObservation {
     pub production_tax: ResourceTotals,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TileObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travel_cost: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access_efficiency: Option<f64>,
     pub position: Position,
     pub elevation: Elevation,
     pub moisture: Moisture,

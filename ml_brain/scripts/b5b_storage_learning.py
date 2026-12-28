@@ -1,7 +1,7 @@
 """Replay a two-turn Rust storage decision and test CUDA TD credit."""
 
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 import json
 from math import isclose
@@ -104,6 +104,9 @@ def make_variant(row):
         lambda state: state.head.valid_indices[state.head.stage.options.index(first)],
         domains=domains,
     )
+    if "fixed_plan" in row:
+        projection = json.dumps(row["fixed_plan"], sort_keys=True)
+        trace = tuple(replace(d, state=replace(d.state, projection=projection)) for d in trace)
     voluntary = [d for d in trace if not d.forced]
     if len(voluntary) != 1 or voluntary[0].state.head.stage.options != OPTIONS:
         raise ValueError(f"{row['case']}: expected exactly one two-way choice")
@@ -123,7 +126,7 @@ def make_variant(row):
                    feedback[0].value + DISCOUNT.environment * feedback[1].value, details)
 
 
-def load_cases():
+def load_cases(*, mixed=False):
     rust = subprocess.run(
         ["cargo", "test", "--offline", "-p", "simulation_core", "--test",
          "b5b_storage_tests", "storage_learning_cases", "--", "--nocapture"],
@@ -134,11 +137,16 @@ def load_cases():
     for line in rust.stdout.splitlines():
         if line.startswith("B5B_LEARNING "):
             row = json.loads(line.removeprefix("B5B_LEARNING "))
+            if not mixed and row["split"].startswith("mix_"):
+                continue
             case = cases.setdefault(row["case"], Case(row["case"], row["split"]))
             if case.split != row["split"] or row["first"] in case.variants:
                 raise ValueError(f"inconsistent fixture {case.name}")
             case.variants[row["first"]] = make_variant(row)
-    if {case.split for case in cases.values()} != {"train", "validation", "control", "diagnostic"}:
+    expected = {"train", "validation", "control", "diagnostic"}
+    if mixed:
+        expected.update(("mix_train", "mix_validation"))
+    if {case.split for case in cases.values()} != expected:
         raise ValueError("missing Rust learning fixtures")
     for case in cases.values():
         if set(case.variants) != set(OPTIONS) or len({v.choice for v in case.variants.values()}) != 1:

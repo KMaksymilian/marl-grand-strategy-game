@@ -119,14 +119,14 @@ def _evaluate(learner, cases, credit):
     return rows
 
 
-def _trial(profile, encoder, train, evaluation, seed, repeats, credit, *, coverage=False):
+def _trial(profile, encoder, train, evaluation, seed, repeats, credit, *, coverage=False, backend="cuda"):
     config = Config(
         encoder.state_dim, encoder.action_dim, seed=seed, state_vigilance=.999,
-        action_vigilance=.999, backend="cuda", device="cuda:0",
+        action_vigilance=.999, backend=backend, device="cuda:0" if backend == "cuda" else "cpu",
     )
     model = TDFalcon(config)
     device = model._memory.rows.device
-    if device.type != "cuda":
+    if device.type != backend:
         raise AssertionError(f"{profile} ART memory is on {device}")
     events = []
     learner = TDFalconLearner(model, encoder, SCALE, emit=events.append)
@@ -137,8 +137,9 @@ def _trial(profile, encoder, train, evaluation, seed, repeats, credit, *, covera
     counts = {case.name: Counter(dict.fromkeys(PRIORITIES, 0)) for case in train}
     updates = []
     events.clear()
-    torch.cuda.synchronize(device)
-    torch.cuda.reset_peak_memory_stats(device)
+    if backend == "cuda":
+        torch.cuda.synchronize(device)
+        torch.cuda.reset_peak_memory_stats(device)
     start = perf_counter()
     for repeat in range(repeats):
         order = list(train)
@@ -167,7 +168,8 @@ def _trial(profile, encoder, train, evaluation, seed, repeats, credit, *, covera
                 key: value for key, value in event.items() if key not in ("event", "learn_ns")
             }})
             events.clear()
-    torch.cuda.synchronize(device)
+    if backend == "cuda":
+        torch.cuda.synchronize(device)
     elapsed = perf_counter() - start
     metrics = model.get_metrics()
     budget = len(train) * repeats
@@ -176,7 +178,7 @@ def _trial(profile, encoder, train, evaluation, seed, repeats, credit, *, covera
     return {
         "profile": profile,
         "training_seconds": elapsed,
-        "peak_cuda_bytes": torch.cuda.max_memory_allocated(device),
+        "peak_cuda_bytes": torch.cuda.max_memory_allocated(device) if backend == "cuda" else 0,
         "config": asdict(config),
         "device": str(device),
         "coverage": "alternating_diagnostic" if coverage else "online",

@@ -268,10 +268,16 @@ fn storage_learning_cases() {
             20,
             10,
         ),
+        ("mix_a", "mix_train", "bread", 8, 15, 8, 17),
+        ("mix_b", "mix_train", "stone", 9, 16, 20, 9),
+        ("mix_c", "mix_train", "bread", 12, 21, 12, 26),
+        ("mix_d", "mix_train", "stone", 14, 25, 28, 14),
+        ("mix_e", "mix_validation", "bread", 11, 20, 11, 23),
+        ("mix_f", "mix_validation", "stone", 13, 23, 27, 13),
     ];
     for (name, split, preferred, population, capacity, bread_output, stone_output) in cases {
         let needs: &[_] = match (split, preferred) {
-            ("diagnostic", _) => &["bread", "stone"],
+            ("diagnostic" | "mix_train" | "mix_validation", _) => &["bread", "stone"],
             (_, "bread") => &["bread"],
             (_, "stone") => &["stone"],
             _ => unreachable!(),
@@ -289,10 +295,28 @@ fn storage_learning_cases() {
         for first in ["bread", "stone"] {
             let mut simulation = storage_simulation(&scenario);
             let opening = simulation.observe(TOWN).unwrap();
+            // Staffing is an experiment-controlled commitment common to both arms.
+            // Keep the historical packet order and opening observation untouched.
+            let fixed_plan = simulation_core::application::queries::forecast::forecast(
+                simulation.world(),
+                TOWN,
+                &[SettlementAction::SetBuildingWorkers {
+                    building_id: MILL,
+                    workers: 1,
+                }],
+                &[],
+            )
+            .unwrap();
             apply_storage_priority(&mut simulation, first, 1);
             let after = simulation.observe(TOWN).unwrap();
             let admission = after.last_turn.as_ref().unwrap();
             assert_eq!(admission.satisfaction_percent, 0.0);
+            for (resource, amount) in &admission.produced {
+                assert_eq!(
+                    fixed_plan.economic_forecast.resources[resource].feasible_output,
+                    *amount
+                );
+            }
             for resource in [material("bread"), material("stone")] {
                 let accepted = after.inventory.stored.get(&resource).copied().unwrap_or(0);
                 let rejected = admission.lost.get(&resource).copied().unwrap_or(0);
@@ -320,6 +344,7 @@ fn storage_learning_cases() {
                     "split": split,
                     "first": material(first),
                     "opening": opening,
+                    "fixed_plan": fixed_plan,
                     "turns": [after, next],
                 });
                 println!("B5B_LEARNING {record}");
@@ -334,7 +359,9 @@ fn storage_learning_cases() {
         let preferred = usize::from(preferred == "stone");
         let better = outcomes[preferred].1;
         let worse = outcomes[1 - preferred].1;
-        if split == "diagnostic" {
+        if split.starts_with("mix_") {
+            assert!(better > worse, "{name} {better} {worse}");
+        } else if split == "diagnostic" {
             // Admitting the smaller delivery first leaves room for both materials.
             assert_eq!((better, worse), (0.9, 0.5), "{name}");
         } else {

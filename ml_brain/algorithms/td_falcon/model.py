@@ -31,9 +31,16 @@ class Scale:
         return (2*unit(q)-1)*self.bound
 
 
+def _bounded_step(q: float, delta: float, alpha: float, weight: float) -> float:
+    """Limit amplification to half the remaining distance, preserving single steps."""
+    single = alpha * abs(delta)
+    fraction = min(single * weight, max(.5, single), 1.)
+    return max(0., min(1., q + fraction * (1.-q if delta >= 0 else -q)))
+
+
 def bounded_q(predicted_q: float, target: float, alpha_td: float) -> float:
     q = unit(predicted_q)
-    return unit(q + unit(alpha_td)*(unit(target)-q)*(1-q))
+    return _bounded_step(q, unit(target)-q, unit(alpha_td), 1.)
 
 
 class TDFalcon:
@@ -202,8 +209,7 @@ class TDFalcon:
         values = {}
         for i, strengths in weights.items():
             q = self._nodes[i].value[0]
-            change = self.config.alpha_td * (1-q) * delta * fsum(strengths)
-            new = max(0., min(1., q + change))
+            new = _bounded_step(q, delta, self.config.alpha_td, fsum(strengths))
             changes[i] = q, new
             if new != q:
                 values[i] = complement((new,))

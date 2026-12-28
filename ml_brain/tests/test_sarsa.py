@@ -54,7 +54,9 @@ def reference(keys, rewards, gamma, lam, alpha, horizon):
         for k, raw in values.items():
             weight = sum((gamma*lam)**(t-i) for i in range(max(0, t-horizon+1), t+1)
                          if keys[i] == k)
-            values[k] = raw + alpha*(.5-raw/200)*delta*weight
+            boundary = 100 if delta >= 0 else -100
+            step = alpha*abs(delta)/200
+            values[k] = raw + min(step*weight, max(.5, step), 1.)*(boundary-raw)
     return values, errors
 
 
@@ -216,7 +218,7 @@ class SarsaTests(unittest.TestCase):
             self.start(lambda_environment=1.)
             for t in range(10):
                 self.send(t, 100*sign if t == 9 else 0, keys=[0], terminal=t == 9)
-            self.assertEqual(self.raw(0), 100*sign)
+            self.assertEqual(self.raw(0), 50*sign)
             self.assertEqual(sum(self.model._nodes[0].value), 1.)
 
     def test_long_episode_bounded_history(self):

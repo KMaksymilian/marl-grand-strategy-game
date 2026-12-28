@@ -7,6 +7,36 @@ from ml_brain.algorithms.td_falcon.partition import Partitioned
 
 
 class ArtTraceTests(unittest.TestCase):
+    def test_reversal_after_checkpoint(self):
+        from ml_brain.scripts.p1_stability import trial
+        run = trial("python", 42)
+        self.assertEqual([s["choice"] for s in run["stages"]], [0, 1])
+        self.assertEqual(run["metrics"]["categories"], 2)
+        self.assertEqual(run["metrics"]["saturation_share"], 0.)
+        self.assertEqual(run["stages"], trial("python", 42, resume=False)["stages"])
+
+    def test_direction_and_shared_weight_cap(self):
+        for q, delta, expected in ((1., -.5, .75), (0., .5, .25),
+                                   (1., .5, 1.), (0., -.5, 0.), (.6, 0., .6)):
+            model = TDFalcon(Config(1, 1, initial_q=q))
+            model.correct_traces([([0], [1], 1.)], delta)
+            self.assertEqual(model._nodes[0].value, (expected, 1-expected))
+            self.assertEqual(bounded_q(q, min(1., max(0., q+delta)), .5), expected)
+        for count in (8, 64):
+            model = TDFalcon(Config(1, 1))
+            pairs = [([0], [1], 1.)]*count
+            for delta in (.5, -.5)*32:
+                result = model.correct_traces(pairs, delta)
+                _, q, new = result[-1]
+                self.assertEqual(new, q + .5*(1-q if delta > 0 else -q))
+                self.assertTrue(0 < new < 1)
+                self.assertEqual(len(model._nodes), 1)
+                self.assertEqual(model._nodes[0].value, (new, 1-new))
+                self.assertEqual(model._nodes[0].state, (0., 1.))
+            for bad in (float("inf"), float("-inf"), float("nan")):
+                with self.assertRaises(ValueError):
+                    model.correct_traces(pairs, bad)
+
     def test_cuda_batched_rematch_against_scalar_search(self):
         try:
             import torch

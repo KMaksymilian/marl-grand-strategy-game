@@ -52,9 +52,27 @@ Q(q) = B(2q−1)               B = 100
 y = R + D Q(q_next)          δ = y − Q(q_current)
 δ_encoded = δ/(2B)           encoded_target = 0.5 + y/(2B)
 E_c = Σ_{i dopasowane do c} e_i
-q'_c = clip(q_c + α_td (1−q_c) δ_encoded E_c, 0, 1)
+d_c = 1−q_c jeśli δ_encoded ≥ 0, inaczej −q_c
+s = α_td |δ_encoded|
+f_c = min(s E_c, max(0.5, s), 1)
+q'_c = clip(q_c + f_c d_c, 0, 1)
 value'_c = (q'_c, 1−q'_c)
 ~~~
+
+W P1.1 kierunek błędu wskazuje granicę, do której mierzymy odległość.
+Dla q=1 błąd ujemny korzysta z całej odległości do zera. Przy q=0
+działa to symetrycznie. Przesunięcie 0,5 kodera Scale znika w różnicy,
+więc znak δ jest zachowany. Dla pojedynczego celu w skali stosujemy
+δ_encoded = target − q oraz E=1. Ta sama funkcja obsługuje ślady
+i pojedyncze aktualizacje w obu układach pamięci, także na CUDA.
+
+Klasyczna suma śladów nadal działa, dopóki wzmocnienie nie przekracza
+połowy odległości do granicy. Wybraliśmy połowę, żeby po typowym dużym
+impulsie pozostała co najmniej połowa zapasu. Jeżeli już pojedynczy krok
+jest silniejszy, zachowujemy jego siłę bez dodatkowego wzmocnienia.
+Przy α=0,5 i δ_encoded=0,5 osiem pełnych wizyt daje f=0,5 zamiast 2.
+Ograniczenie osłabia duże korekty, pozostawia historię i dyskonto bez
+zmian. Ekstremalny błąd lub zaokrąglenie może nadal dać 0 albo 1.
 
 1. Każdy dobrowolny wybór, także STOP, zaczyna z e=1. Najpierw
    zamykamy poprzednie przejście. Q obu akcji czytamy z bieżącej pamięci
@@ -72,7 +90,7 @@ value'_c = (q'_c, 1−q'_c)
    Wagi dla wieku 0, 1, 5, 9 wynoszą 1, 0,9405, 0,735858 i 0,575744.
    Wiek 10 wyklucza nową nagrodę. Przy λ środowiska równym 0 pozostaje
    jedynie bieżąca decyzja przy jednym wyborze na turę. Dla celu w skali
-   jest to dawna reguła bounded TD z bootstrapem SARSA. Przy celu poza
+   jest to kierunkowa reguła bounded TD z bootstrapem SARSA. Przy celu poza
    skalą ograniczamy końcowe q. Historyczny licznik mean_abs_td ogranicza
    moduł do 1 z powodu formatu checkpointu, log δ zachowuje pełny błąd.
 4. Wymuszony parametr, STOP, fallback i potwierdzony timeout nie tworzą
@@ -81,6 +99,19 @@ value'_c = (q'_c, 1−q'_c)
    okno, tylko wygasająca część dostaje resztę R_dotąd − Q_current
    przed nową nagrodą. To przybliżenie bez wartości dalszej części,
    oznaczone cutoff. Pozostałe ślady nadal czekają na pełne przejście.
+
+### Odwrócenie preferencji P1.1
+
+`python -m ml_brain.scripts.p1_stability` porównuje dawny wzór z P1.1.
+W każdej z dwóch faz odtwarzamy 64 zbalansowane pakiety po osiem takich
+samych zleceń, z technicznym przerwaniem i wznowieniem w pamięci przed
+wymuszonym STOP. Marża ±10 za sztukę wpływa turę później. Między fazami
+odczytujemy checkpoint modelu i odwracamy marże. Przed każdym pakietem
+oceniamy osobno wybór zachłanny. Dla seeda 42 na CPU i cuda:0 po zmianie
+dawna reguła dała Q=(1,1) i 0/64 trafień, P1.1 Q≈(0,104  0,896)
+i 62/64. Udział nasyconych kategorii spadł z 1 do 0, liczba rzeczywistych
+korekt wzrosła z 34 do 128 na 1024 aktualizacje dwóch kategorii.
+To próba mechanizmu kredytu z kontrolowaną ekspozycją na obie akcje.
 
 ### Granice i konfiguracja
 
@@ -94,11 +125,7 @@ Terminal i utrata osady zamykają okres z ostatnią widoczną nagrodą
 i zerowym bootstrapem. Nie kodujemy stanu nowego właściciela.
 Bezpośredni strumień TRUNCATED można kontynuować na tym samym learnerze
 bez resetu. Runner run_episode zawsze resetuje świat przy kolejnym wywołaniu.
-Przy jego limicie próbkujemy raz akcję kontynuacji z tej samej polityki.
-Jest to próbka graniczna, która nie trafia do symulatora. Jeżeli dostępny
-jest wyłącznie wymuszony STOP i brakuje przyszłej nagrody, raport zwraca
-incomplete_bootstrap i CLI oraz batch blokują zapis. Należy objąć przebiegiem
-także kolejną turę dobrowolną albo terminal. Wznawianie z dysku działa
+Przy limicie tylko aktywne ślady potrzebują akcji kontynuacji. Wymuszony STOP powoduje [domknięcie](truncation.md) na dodatkowych potwierdzonych turach, raportowanych osobno w closure_turns. Wznawianie z dysku działa
 na granicy rozliczonych przebiegów, z RNG modelu i kontraktem parametrów.
 Sam plik wag nie zawiera środowiska ani oczekujących przejść.
 

@@ -30,7 +30,7 @@ class FalconTest(unittest.TestCase):
     def test_bounded_q(self):
         self.assertAlmostEqual(bounded_q(.5, .8, .5), .575)
         self.assertAlmostEqual(bounded_q(.5, .2, .5), .425)
-        self.assertEqual(bounded_q(1., 0., 1.), 1.)
+        self.assertEqual(bounded_q(1., 0., 1.), 0.)
         self.assertEqual(bounded_q(0., .8, .5), .4)
 
     def test_resonance_boundary_and_reset(self):
@@ -190,7 +190,7 @@ class FalconTest(unittest.TestCase):
             model.select_action(S, (A, B))
             model.learn(S, A, 0.)
         metrics = model.get_metrics()
-        self.assertEqual(metrics["saturation_share"], 1.)
-        self.assertEqual(metrics["mean_abs_td"], 1.)
+        self.assertEqual(metrics["saturation_share"], 0.)
+        self.assertEqual(metrics["mean_abs_td"], .75)
         self.assertEqual(metrics["resonance_rate"], .5)
         self.assertEqual(metrics["epsilon"], .02)

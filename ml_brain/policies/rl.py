@@ -250,6 +250,7 @@ class MaskedAgent:
 def replay_trace(
     observation: _Observation, context: DecisionContext, trace: tuple[Selection, ...],
     *, bins: int | None = None, space: PolicySpace | None = None, domains: DomainConfig | None = None,
+    forecast=None,
 ) -> NationChoice:
     """Recheck the recorded domains against the original opening and decode one packet."""
     if domains:
@@ -264,6 +265,8 @@ def replay_trace(
         if stage is None or stage != selection.head.stage:
             raise InvalidChoiceError("trace does not match the current candidate domain")
         packet.choose(selection.head.stage.options[selection.head.local_index(selection.index)])
+        if space and forecast:
+            packet.refresh_plan(context, forecast)
     if packet.stage is not None:
         raise InvalidChoiceError("incomplete trace")
     return packet.choice()

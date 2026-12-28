@@ -26,7 +26,7 @@ from ..algorithms.td_falcon.partition import Partitioned
 from ..policies.encoding.contextual import ContextEncoder
 from ..policies.encoding import Encoder, Profile
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
-from ..policies.sequential import DomainConfig
+from ..policies.discretization import training_domains
 from ..policies.td_online import TDFalconLearner
 from .td_falcon_online import learning_contract, fine_tune, trace_options
 
@@ -95,13 +95,13 @@ def derive(seed, stream, index=0):
 
 def environment(p):
     return DualRoleEnvironment(os.getenv("SIMULATION_BRIDGE", "target/debug/simulation_bridge.exe"),
-                               p.scenario, command_limit=p.command_limit)
+                               p.scenario, command_limit=p.command_limit, economic_context=p.profile == "economic_v2")
 
 
 def encoder_for(p, state):
     if p.actor not in state.settlement_observations:
         raise ValueError(f"unknown settlement {p.actor}")
-    start = _start(state, ("settlement", p.actor), DomainConfig(p.bins))
+    start = _start(state, ("settlement", p.actor), training_domains(p.profile, p.bins))
     if p.profile in ("compact", "detailed"):
         return Encoder(start, Profile(p.profile))
     return ContextEncoder(start, p.profile)
@@ -154,14 +154,12 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
 
         report = run_episode(env, seed=seed, policy_seed=bots, resolve=resolve, episode_id=label,
                              actor_timeout_s=actor_timeout, max_turns=limit,
-                             domains=DomainConfig(p.bins), reward=log.reward,
+                             domains=training_domains(p.profile, p.bins), reward=log.reward,
                              discount=Discount(p.gamma_internal, p.gamma_turn),
                              credit_assignment=CreditAssignment(p.credit_assignment),
                              emit=log, retain_trajectories=False)
         if report.failure:
             raise RuntimeError(report.failure)
-        if report.incomplete_bootstrap:
-            raise RuntimeError(f"unresolved forced turn at cutoff: {report.incomplete_bootstrap}")
         summary = log.summary()
         summary.update(context_counts=learner.created, prior_reuse=learner.prior_reuse,
                        state_dim=encoder.state_dim, action_dim=encoder.action_dim)
@@ -169,7 +167,7 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
             registry.release_actor(actor)
     elapsed = perf_counter() - start
     summary.update(episode=n, actor_timeout=actor_timeout, mode=mode, seed=seed, policy_seed=bots, model_id=p.model_id,
-                   role=actor[0], actor=p.actor, scenario=p.scenario, turns=report.turns,
+                   role=actor[0], actor=p.actor, scenario=p.scenario, turns=report.turns, closure_turns=report.closure_turns,
                    reason=report.reason, elapsed_s=elapsed, turns_per_s=report.turns/elapsed)
     device = getattr(model._memory, "device", "cpu")
     summary.update(backend=device.type if model._memory else "python", device=str(device), dtype="float64",

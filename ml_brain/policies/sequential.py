@@ -34,6 +34,7 @@ class DecisionState:
     available_stock: tuple[tuple[str, int], ...] = ()
     raw_count: int | None = None
     policy_count: int | None = None
+    projection: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,28 @@ def initial_state(observation: NationObservation | SettlementObservation, contex
     return _opening(packet, observation, context, remaining_turns, domains=domains)
 
 
+def _variants(packet, head):
+    """One completed legal command per alternative, in policy-head order."""
+    from copy import deepcopy
+
+    name = head.stage.parameter
+    if len(head.valid_indices) < 2:
+        return []
+    if name == "resource" and packet.raw.pending.get("type") == "set_storage_order":
+        prefix = [item["resource"] for item in packet.raw.items]
+        remaining = packet.raw.stage.options
+        return [dict(type="set_storage_order", order=prefix + [first] +
+                     [r for r in remaining if r != first]) for first in head.stage.options]
+    if name not in ("workers", "recipe_id", "storage_strategy"):
+        return []
+    actions = []
+    for index in head.valid_indices:
+        branch = deepcopy(packet)
+        branch.choose(head.stage.options[head.local_index(index)])
+        actions.append(branch.choice()["actions"][-1])
+    return actions
+
+
 def build_packet(
     observation: NationObservation | SettlementObservation,
     context: DecisionContext,
@@ -95,6 +118,7 @@ def build_packet(
     *,
     domains: DomainConfig | None = None,
     max_decisions: int = 1024,
+    forecast: Callable | None = None,
     measure_domain: Callable[[int], None] | None = None,
 ) -> tuple[NationChoice, tuple[Decision, ...]]:
     """Use the exact MaskedAgent domains and emit replay_trace-compatible selections."""
@@ -103,11 +127,31 @@ def build_packet(
     state = _opening(packet, observation, context, remaining_turns, domains=domains)
     if measure_domain is not None:
         measure_domain(perf_counter_ns() - start)
+    economic = (context.role == "settlement" and domains and domains.space
+                and domains.space.version == "economic-v2")
+    plan = None
     decisions = []
     while True:
         if len(decisions) >= max_decisions:
             # Never submit the prefix of an unfinished compound action.
             raise InvalidChoiceError("packet decision budget exhausted")
+        if economic and forecast:
+            variants = _variants(packet, state.head)
+            if variants:
+                from .encoding.economic import totals
+                started = perf_counter_ns()
+                result = forecast(context.turn, context.entity_id, packet.choice().get("actions", []), variants)
+                # Retain only aggregates in the eligibility window, never whole candidate worlds.
+                result["variants"] = [
+                    totals(v, action.get("order", [None])[len(packet.raw.items)]
+                           if state.head.stage.parameter == "resource" else None) if v else None
+                    for v, action in zip(result["variants"], variants, strict=True)
+                ]
+                state = replace(state, projection=_snapshot(result))
+                if measure_domain:
+                    measure_domain(perf_counter_ns() - started)
+            elif state.commands:
+                state = replace(state, projection=plan)
         head = state.head
         valid = head.valid_indices
         forced = len(valid) == 1
@@ -117,6 +161,8 @@ def build_packet(
         start = perf_counter_ns()
         packet.choose(decision.raw_value)
         decisions.append(decision)
+        if economic and (result := packet.refresh_plan(context, forecast)):
+            plan = _snapshot(result)
         stage = packet.stage
         if stage is None:
             if measure_domain is not None:
@@ -126,7 +172,7 @@ def build_packet(
         if stage.parameter == "type":
             commands = tuple(_snapshot(action) for action in packet.choice().get("actions", ()))
         state = replace(
-            state, **_domain(packet, observation, domains), commands=commands, history=(*state.history, decision.action),
+            state, **_domain(packet, observation, domains), commands=commands, projection=None, history=(*state.history, decision.action),
             remaining_commands=context.command_limit - len(commands),
         )
         if measure_domain is not None:

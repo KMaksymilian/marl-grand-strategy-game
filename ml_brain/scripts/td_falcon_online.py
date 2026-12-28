@@ -17,7 +17,7 @@ from ..environment import DualRoleEnvironment
 from ..episodes.sequential import Controller, CreditAssignment, Discount, Mode, _start, run_episode
 from ..policies.encoding import Encoder, Profile
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
-from ..policies.sequential import DomainConfig
+from ..policies.discretization import training_domains
 from ..policies.td_online import TDFalconLearner
 
 
@@ -30,7 +30,7 @@ def arguments(argv=None):
     p.add_argument("--fine-tune", action="store_true",
                    help="import compatible knowledge with fresh exploration (requires --load and train)")
     p.add_argument("--save", type=Path)
-    p.add_argument("--profile", choices=["compact", "detailed"], default="compact")
+    p.add_argument("--profile", choices=["compact", "detailed", "economic_v2"], default="compact")
     p.add_argument("--mode", choices=["train", "eval"], default="train")
     p.add_argument("--diagnostics", choices=["light", "trace"], default="light")
     p.add_argument("--credit-assignment", choices=[c.value for c in CreditAssignment], default="sarsa_lambda")
@@ -204,14 +204,20 @@ def _restore(path, contract, config, importing):
 
 def run(args):
     actor = ("settlement", args.actor)
-    domains = DomainConfig(args.bins)
+    domains = training_domains(args.profile, args.bins)
     trace = args.diagnostics == "trace"
     args.output.mkdir(parents=True, exist_ok=True)
-    with DualRoleEnvironment(args.bridge, args.scenario, command_limit=args.command_limit) as env:
+    with DualRoleEnvironment(args.bridge, args.scenario, command_limit=args.command_limit,
+                             economic_context=args.profile == "economic_v2") as env:
         sample = env.reset(args.seed)
         if args.actor not in sample.settlement_observations:
             raise ValueError(f"unknown settlement {args.actor}")
-        encoder = Encoder(_start(sample, actor, domains), Profile(args.profile))
+        start = _start(sample, actor, domains)
+        if args.profile == "economic_v2":
+            from ..policies.encoding.contextual import ContextEncoder
+            encoder = ContextEncoder(start, args.profile)
+        else:
+            encoder = Encoder(start, Profile(args.profile))
         if args.fine_tune and (not args.load or args.mode != "train"):
             raise ValueError("--fine-tune requires --load and --mode train")
         exploration = {} if args.epsilon is None else dict(epsilon_start=args.epsilon, epsilon_end=args.epsilon)
@@ -242,14 +248,12 @@ def run(args):
                                  emit=log, retain_trajectories=False)
             if report.failure:
                 raise RuntimeError(report.failure)
-            if report.incomplete_bootstrap:
-                raise RuntimeError(f"unresolved forced turn at cutoff: {report.incomplete_bootstrap}")
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         model.save(args.save)
         Path(str(args.save) + ".meta.json").write_text(json.dumps(_metadata(args.save, contract)))
     result = dict(args=vars(args), contract=contract, config=asdict(model.config),
-                  turns=report.turns, reason=report.reason, initial=initial, final=model.get_metrics(),
+                  turns=report.turns, closure_turns=report.closure_turns, reason=report.reason, initial=initial, final=model.get_metrics(),
                   **log.summary())
     (args.output / "summary.json").write_text(json.dumps(result, default=str, indent=2))
     return result
@@ -257,4 +261,4 @@ def run(args):
 
 if __name__ == "__main__":
     result = run(arguments())
-    print(json.dumps({k: result[k] for k in ("turns", "reason", "final", "bytes", "digest")}))
+    print(json.dumps({k: result[k] for k in ("turns", "closure_turns", "reason", "final", "bytes", "digest")}))

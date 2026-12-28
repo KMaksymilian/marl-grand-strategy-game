@@ -11,11 +11,13 @@ class ContextEncoder(Encoder):
     version = "decision-context-v1"
 
     def __init__(self, sample, variant):
-        if variant not in ("enriched", "contextual", "relative", "partitioned"):
+        if variant not in ("enriched", "contextual", "relative", "partitioned", "economic_v2"):
             raise ValueError("unknown representation")
         self.role, self.domains = sample.role, sample.domains
         self.profile = Profile()
         self.variant = variant
+        if variant == "economic_v2":
+            self.version = "economic-context-v2"
         self._last = None
         self._packet = {}
         view = self._view(sample)
@@ -30,6 +32,9 @@ class ContextEncoder(Encoder):
         if self._last is not state:
             self._current = context.provide(state, enriched=self.variant == "enriched",
                                             relative=self.variant in ("relative", "partitioned"))
+            if self.variant == "economic_v2":
+                from .economic import extend
+                extend(state, self._current)
             self._last = state
         return self._current
 
@@ -55,5 +60,11 @@ class ContextEncoder(Encoder):
                       contexts=list(context.CONTEXTS), relative=self.variant in ("relative", "partitioned"),
                       ratio="x/(x+y), 0/0=0", context_version=1,
                       projection=sha256((inspect.getsource(context)+inspect.getsource(ContextEncoder)).encode()).hexdigest())
+        if self.variant == "economic_v2":
+            from . import economic
+            from .. import sites, trade
+            source = "".join(inspect.getsource(module) for module in (economic, sites, trade))
+            schema.update(context_version=2, forecast_version=1,
+                          economic_projection=sha256(source.encode()).hexdigest())
         schema["id"] = sha256(json.dumps(schema, sort_keys=True).encode()).hexdigest()
         return schema

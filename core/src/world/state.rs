@@ -142,6 +142,8 @@ pub struct World {
     /// Building types agents may construct or upgrade to.
     building_catalog: BuildingCatalog,
     base_trade_limits: Option<crate::buildings::passive::TradeLimitBonuses>,
+    /// Tiles a caravan moves per turn before decrees.
+    caravan_speed: usize,
     happiness_rules: Option<crate::settlement::happiness::HappinessRules>,
     resource_catalog: Arc<ResourceCatalog>,
     /// Unit types and military rules (`units.toml`).
@@ -409,6 +411,7 @@ impl World {
             province_settlements: HashMap::new(),
             building_catalog: BuildingCatalog::default(),
             base_trade_limits: None,
+            caravan_speed: crate::trade::caravan::DEFAULT_CARAVAN_SPEED,
             happiness_rules: None,
             resource_catalog,
             unit_catalog: Arc::new(UnitCatalog::standard().clone()),
@@ -453,6 +456,18 @@ impl World {
         settlement: Settlement,
     ) -> Result<(), WorldError> {
         self.register_settlement(province_id, None, settlement, Some(nation_id))
+    }
+
+    /// Registers an empty settlement at an explicit capital position as a
+    /// member of an existing nation (scenario setup).
+    pub fn add_settlement_to_nation_at(
+        &mut self,
+        nation_id: NationId,
+        province_id: usize,
+        capital: Position,
+        settlement: Settlement,
+    ) -> Result<(), WorldError> {
+        self.register_settlement(province_id, Some(capital), settlement, Some(nation_id))
     }
 
     /// `owner`: the nation to join, or None to found a new nation. All checks

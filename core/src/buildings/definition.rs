@@ -239,6 +239,20 @@ impl BuildingDefinition {
         self
     }
 
+    /// Walls and other fortifications: a building whose stat modifier adds
+    /// to the defence of its province (`defense_basis_points`).
+    pub fn is_fortification(&self) -> bool {
+        self.behaviors.iter().any(|behavior| {
+            matches!(
+                behavior,
+                BuildingBehavior::StatModifier {
+                    stat: StatType::DefenseBasisPoints,
+                    ..
+                }
+            )
+        })
+    }
+
     pub fn passive_rules(&self) -> &PassiveBuildingRules {
         &self.passive_rules
     }

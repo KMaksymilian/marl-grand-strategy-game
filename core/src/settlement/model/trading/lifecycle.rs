@@ -8,7 +8,9 @@ use crate::settlement::turn_report::{
 };
 use crate::trade::book::TradeBook;
 use crate::trade::caravan::{Caravan, CaravanOutcome, CaravanReturn, CaravanState};
+use crate::trade::execution::TradeSide;
 use crate::trade::offer::TradeOffer;
+use crate::trade::tariff::TariffTerms;
 use std::collections::HashMap;
 
 fn totals<'a>(goods: impl IntoIterator<Item = (&'a ResourceType, &'a u32)>) -> MaterialTotals {
@@ -93,6 +95,7 @@ impl Settlement {
         report: &mut TradeTurnReport,
         turn: u64,
         province_id: usize,
+        tariffs: &HashMap<crate::ids::SettlementId, TariffTerms>,
     ) {
         let mut guests: Vec<&mut Caravan> = visitors
             .iter_mut()
@@ -121,12 +124,38 @@ impl Settlement {
         };
         for (caravan, executions) in guests.into_iter().zip(log) {
             let caravan_sender_id = caravan.sender_id;
-            report
-                .market_trades
-                .extend(executions.iter().cloned().map(|execution| MarketTrade {
+            let terms = tariffs.get(&caravan_sender_id);
+            for execution in &executions {
+                let duty = terms.map_or(0, |terms| {
+                    let (market, visitor) = terms.duties(execution.units);
+                    // The buyer gives up the duty from the goods it bought.
+                    let buyer = match execution.side {
+                        TradeSide::Bought => &mut self.book,
+                        TradeSide::Sold => caravan.book_mut(),
+                    };
+                    let paid = buyer.pay_duty(&execution.resource, market + visitor);
+                    let market = market.min(paid);
+                    for (nation, units) in [
+                        (terms.market_nation, market),
+                        (terms.visitor_nation, paid - market),
+                    ] {
+                        if units > 0 {
+                            *report
+                                .duties
+                                .entry(nation)
+                                .or_default()
+                                .entry(execution.resource.clone())
+                                .or_default() += u64::from(units);
+                        }
+                    }
+                    paid
+                });
+                report.market_trades.push(MarketTrade {
                     caravan_sender_id,
-                    execution,
-                }));
+                    execution: execution.clone(),
+                    duty,
+                });
+            }
             caravan.finish_trading(executions, snapshot.clone());
         }
     }

@@ -14,11 +14,14 @@ of the turn. Fractions of a person are rounded down. Production uses its
 staffing, recipe, resources and site modifiers.
 
 Gold income uses the opening population and unrounded, clamped happiness.
-The final amount is floored once. A population of 1,000 at happiness 50 earns
-1,000 gold. Gold is credited up to the settlement's balance limit, and the
+The final amount is floored once. With the default
+`gold_per_person_basis_points = 10000`, a population of 1,000 at happiness 50
+earns 1,000 × 50 = 50,000 gold. Gold is credited up to the settlement's balance limit, and the
 report records both gross income and the amount actually credited.
 
 Settlements expose current happiness and the last turn's demographic and
 income report. The nation's decree slots use the mean current happiness of its
-settlements. The world accepts national war weariness from the system that
-owns it. Changes in ownership and capital update their existing timers.
+settlements. National war weariness comes from the war weariness rules in
+[diplomacy.toml](../../../diplomacy.toml), updated at the end of every turn
+(see [nations](nations.md)); `World::set_war_weariness` remains for scenarios.
+Changes in ownership and capital update their existing timers.

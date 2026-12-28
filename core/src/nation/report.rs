@@ -5,7 +5,7 @@ use super::diplomacy::DiplomaticEvent;
 use super::taxation::NationTaxReport;
 use crate::economy::ResourceType;
 use crate::ids::SettlementId;
-use crate::military::MilitaryTurnReport;
+use crate::military::{MilitaryTurnReport, WarWearinessReport};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -34,6 +34,9 @@ pub struct NationTurnReport {
     pub diplomacy: Vec<DiplomaticEvent>,
     /// Army upkeep, morale, desertions and finished recruitments (§10).
     pub military: MilitaryTurnReport,
+    /// How the war weariness changed at the end of the turn (§8.5).
+    #[serde(default)]
+    pub war_weariness: WarWearinessReport,
 }
 
 impl NationTurnReport {
@@ -46,6 +49,7 @@ impl NationTurnReport {
         decree_upkeep: DecreeUpkeepReport,
         diplomacy: Vec<DiplomaticEvent>,
         military: MilitaryTurnReport,
+        war_weariness: WarWearinessReport,
     ) -> Self {
         Self {
             tax_rate: nation.tax_rate(),
@@ -59,6 +63,7 @@ impl NationTurnReport {
             decree_upkeep,
             diplomacy,
             military,
+            war_weariness,
         }
     }
 }

@@ -5,7 +5,7 @@ use simulation_core::buildings::{
     Building,
     definition::{BuildingBehavior, BuildingDefinition},
 };
-use simulation_core::ids::{BuildingId, SettlementId};
+use simulation_core::ids::{BuildingId, NationId, SettlementId};
 use simulation_core::settlement::decision::{OfferSide, OfferSpec};
 use simulation_core::settlement::happiness::HappinessRules;
 use simulation_core::settlement::projects::ProjectCost;
@@ -54,7 +54,10 @@ fn two_settlement_world() -> World {
         .unwrap();
     let seller = Settlement::new(SELLER, 2_000, 100, Arc::default());
     let seller_capital = Position { x: 3, y: 0 };
-    world.add_settlement_at(20, seller_capital, seller).unwrap();
+    // One nation: the delivery pays no customs duty (§8.3).
+    world
+        .add_settlement_to_nation_at(NationId(0), 20, seller_capital, seller)
+        .unwrap();
     let quarry = BuildingDefinition::new(
         "quarry",
         "Quarry",

@@ -7,10 +7,10 @@ policy, and submits decisions through the same CQRS flow as settlements.
 Ownership, capital, treasury, stock, extinction, subsidies, taxes, decrees,
 diplomacy, nation decisions, the nation's turn report and nation observations
 are implemented. Decrees are a
-catalogue loaded from `decrees.toml` (see [Decrees](#decrees-7)); their effects
-are data for the systems that apply them. Diplomacy follows `diplomacy.toml`
-(see [Diplomacy](#diplomacy-8)). Customs are a later system; armies are in
-[Military](military.md).
+catalogue loaded from `decrees.toml` (see [Decrees](#decrees-7)); the economy,
+trade and the army apply their effects. Diplomacy follows `diplomacy.toml`
+(see [Diplomacy](#diplomacy-8)), including customs duties and war weariness;
+armies are in [Military](military.md).
 
 | Part | Source |
 | --- | --- |
@@ -108,11 +108,33 @@ state from the nation layer each turn.
 | Tax factor of happiness | `Nation::tax_rate` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | `10 − rate × 100` points in every settlement of the nation |
 | Capital-loss penalty | `Nation::capital_loss_turns` ([nation/mod.rs](../../../core/src/nation/mod.rs)) | −10 happiness while above zero (10 turns) |
 | Conquest penalty | `Ownership::conquest_turns` ([nation/registry.rs](../../../core/src/nation/registry.rs)) | `−5 × conquest_turns` happiness (−20, −15, −10, −5) |
-| War weariness | `Nation::war_weariness` | Subtract the national value from each settlement's score |
+| War weariness | `Nation::war_weariness`, updated by `World::update_war_weariness` | Subtract the national value from each settlement's score |
 | Gold income | Settlement economic updates | Compute income from opening population and the turn's happiness score, then apply the effective tax rate before crediting settlement gold |
 
 The capital-loss and conquest counters count down at the end of every turn.
 The nation observation also exposes the current war weariness value.
+
+**War weariness (§8.5).** At the end of every turn, after the recruitments,
+every nation's weariness (0–100) changes by the `[war_weariness]` rules of
+[diplomacy.toml](../../../diplomacy.toml):
+
+```text
+Δ = Σ wars (per_war_turn, × aggressor_multiplier for a war it started)
+  + per_lost_battle × battles its side lost
+  + per_lost_settlement × own settlements conquered
+  + casualty_points × fallen / soldiers × 100
+  − peace_recovery (only in a turn without any war)
+```
+
+With the bundled values (1, ×1.5, 3, 10, 0.2, 3), a nation that starts a war
+gains 1.5 a turn and its target 1; a lost battle adds 3 and a lost settlement
+10. `soldiers` are its armies and garrisons before the battles of the turn,
+`fallen` its losses in them (`losses_by_nation` of the battle reports). A
+settlement that falls without defenders is no lost battle. The sum is rounded
+to a whole number and the result clamped to 0–100. The nation report shows
+`war_weariness`: `before`, `after`, `wars`, `wars_as_aggressor`,
+`battles_lost`, `settlements_lost`, `soldiers` and `fallen`.
+`World::set_war_weariness` still sets the value directly for scenarios.
 
 ## Decrees (§7)
 
@@ -135,30 +157,39 @@ rules.
 | Unpaid upkeep | revoked exactly like a revocation (cooldown), listed in `decree_upkeep.revoked_unpaid` |
 | Slots | 2; pending and active decrees use one each (more from happiness 70, see below) |
 
-Effects are data (`DecreeEffects`), never applied by the nation layer. In the
+Effects are data (`DecreeEffects`); the nation layer only combines them. In the
 file a missing field is neutral (fraction 0, multiplier 1, flag false); across
 decrees fractions add up, multipliers multiply, flags combine with "or".
 Production changes name `categories` and `tiers` of `resources.toml`
 (`{ categories = ["raw_food"], tiers = [1], change = 0.2 }`; an empty filter
 matches every material), so `DecreeEffects::production_change(definition)`
 gives the total change for one material. `World::decree_effects(settlement)`
-returns the owner's combined effects; places for the economy are marked
-`ECONOMY` (production, construction cost, caravan speed, happiness, monument
-multiplier, food consumption, slots from average happiness). Tariffs, the
-military levy, army and walls fields wait for their systems.
+returns the owner's combined effects, applied as follows:
+
+| Effect | Applied by | Rule |
+| --- | --- | --- |
+| `production` | `World::output_factors` | every building's output of a material × `max(0, 1 + Σ changes)`, exact fractions, rounded down once |
+| `construction_cost`, `wall_cost` | `World::effective_construction_cost` | materials × `max(0, 1 + construction_cost (+ wall_cost for fortifications))`, rounded up, fixed when the project is ordered; also in `building_types` of the settlement observation and the candidates |
+| `caravan_speed` | `World::caravan_speed` | tiles per turn `max(1, floor(base × (1 + caravan_speed)))`, every turn from the sender owner's decrees |
+| `food_consumption` | `World::food_ration` | raw and processed food the people need × `max(0, 1 + food_consumption)`, rounded down; satisfaction is measured against it; `needs_per_turn` shows it |
+| `tariff_multiplier` | `World::tariff_terms` | multiplies the nation's half of every customs duty |
+| `military_levy_multiplier` | `World::collect_taxes` | unit equipment taxed at `min(1, rate × multiplier)` |
+| `happiness`, `monument_happiness_multiplier` | settlement happiness | points in every settlement, monument bonus multiplier |
+| `conscription_pool_multiplier`, `instant_recruitment`, `morale_loss_multiplier`, `army_upkeep_multiplier`, `wall_bonus_points` | army and battles | see [Military](military.md) |
 
 ## Diplomacy (§8)
 
 Every pair of nations has one relation, `neutral` until changed. The numbers
 are content: [diplomacy.toml](../../../diplomacy.toml) holds the truce length,
-the betrayal window, the reputation added per break and the tariffs.
+the betrayal window, the reputation added per break, the tariffs and the war
+weariness rules.
 `DiplomacyRules::standard()` is the bundled file; `DiplomacyRules::load` reads
 one from disk and `World::set_diplomacy_rules` installs it (the game does this
 at startup; refused with `DiplomacyInProgress` once a relation has left
-neutrality or a proposal waits). Loading rejects unknown fields, a zero truce
-and tariffs outside 0–1.
+neutrality or a proposal waits). Loading rejects unknown fields, a zero truce,
+tariffs outside 0–1 and negative or missing war weariness points.
 
-| `Relation` | Trade | Tariff in the bundled file (§9, for the customs system) |
+| `Relation` | Trade | Tariff in the bundled file (§9) |
 | --- | --- | --- |
 | `war { aggressor }` | blocked | — |
 | `truce { turns_left }` | allowed | 20% (as neutral) |
@@ -167,7 +198,17 @@ and tariffs outside 0–1.
 | `trade_agreement` | allowed | 5% |
 | `alliance` | allowed | 0% |
 
-Tariffs are data (`DiplomacyRules::tariff`) until customs exist.
+**Customs (§8.3).** Every trade between a caravan and a market of different
+nations gives up the relation's tariff in kind from the units the buyer
+receives. Half of the tariff belongs to each nation, multiplied by that
+nation's decree `tariff_multiplier` (Protectionism ×2, Free Trade ×0.5), and
+rounded down per nation: at 20% a trade of 100 units gives 10 to each nation
+and the buyer receives 80; with Protectionism in one of them 20 + 10. Trade
+within one nation pays nothing. The duties go to the national stocks (above
+their capacity they are lost). Reports: `duty` of every market trade and
+`duties` per nation in the market's trade report; `tariffs_received` and
+`tariffs_lost` in the nation's tax report. The settlement observation shows
+`tariff_rate` of every trade partner (see [trading](trading.md)).
 
 | Action | Kind | From | To |
 | --- | --- | --- | --- |

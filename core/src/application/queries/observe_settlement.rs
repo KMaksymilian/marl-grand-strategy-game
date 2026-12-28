@@ -84,7 +84,10 @@ impl ObservationQuery<'_> {
                     .map(|building| u64::from(building.current_workers))
                     .sum(),
             },
-            needs_per_turn: settlement.needs_per_turn().into_iter().collect(),
+            needs_per_turn: settlement
+                .needs_per_turn_under(self.world.food_ration(settlement_id).as_ref())
+                .into_iter()
+                .collect(),
             buildings,
             projects: projects(settlement),
             next_project_id: settlement.next_project_id(),
@@ -106,7 +109,7 @@ impl ObservationQuery<'_> {
             last_turn: last_turn.map(last_turn_observation),
             territory: self.own_tiles(settlement_id)?,
             trade_partners: self.trade_partners(settlement_id),
-            building_types: self.building_types(),
+            building_types: self.building_types(settlement_id),
             nation: self
                 .nation_policy(settlement_id)
                 .ok_or(WorldError::MissingSettlement(settlement_id))?,
@@ -200,26 +203,31 @@ impl ObservationQuery<'_> {
                     province_id: self.world.settlement_province(id)?,
                     nation_id: self.world.settlement_owner(id)?,
                     trade_allowed: self.world.trade_allowed(settlement_id, id),
+                    tariff_rate: self.world.tariff_rate(settlement_id, id),
                 })
             })
             .collect()
     }
 
-    fn building_types(&self) -> Vec<BuildingTypeObservation> {
+    fn building_types(&self, settlement_id: SettlementId) -> Vec<BuildingTypeObservation> {
         self.world
             .building_catalog()
             .ids()
             .into_iter()
             .filter_map(|id| self.world.building_catalog().get_blueprint(id))
-            .map(|definition| BuildingTypeObservation {
+            .map(|definition| {
+                let cost = self
+                    .world
+                    .effective_construction_cost(settlement_id, &definition);
+                (definition, cost)
+            })
+            .map(|(definition, cost)| BuildingTypeObservation {
                 building_type: BuildingTypeId::new(definition.id()),
                 name: definition.name().to_owned(),
                 tier: definition.tier(),
                 max_workers: definition.max_workers(),
-                construction_resources: positive(
-                    definition.construction_cost().needed_resources.iter(),
-                ),
-                construction_turns: definition.construction_cost().turn_cost,
+                construction_resources: positive(cost.needed_resources.iter()),
+                construction_turns: cost.turn_cost,
                 required_deposit: definition.required_deposit(),
                 requires_coast: definition.requires_coast(),
                 requires_province_deposit: definition.requires_province_deposit(),

@@ -5,7 +5,9 @@ use crate::trade::execution::TradeExecution;
 use crate::world::pathfinding::{a_star::AStar, path_finder::PathFinder};
 use crate::world::{Map, Point};
 use serde::Serialize;
-const MOVE_SPEED: usize = 10;
+/// Tiles a caravan moves per turn without decrees, unless
+/// `configuration.toml` sets `economy.caravan_speed`.
+pub const DEFAULT_CARAVAN_SPEED: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CaravanState {
@@ -206,10 +208,12 @@ impl Caravan {
         passed
     }
 
-    pub fn travel(&mut self) {
+    /// Moves `speed` tiles (at least one) along the route.
+    pub fn travel(&mut self, speed: usize) {
+        let speed = speed.max(1);
         match self.caravan_state {
-            CaravanState::TravelTo => self.travel_to(),
-            CaravanState::TravelBack => self.travel_back(),
+            CaravanState::TravelTo => self.travel_to(speed),
+            CaravanState::TravelBack => self.travel_back(speed),
             _ => {}
         }
     }
@@ -267,17 +271,17 @@ impl Caravan {
         self.current_position = self.path[index];
     }
 
-    fn travel_to(&mut self) {
-        if self.current_position_idx + MOVE_SPEED < self.path.len() - 1 {
-            self.step_to(self.current_position_idx + MOVE_SPEED);
+    fn travel_to(&mut self, speed: usize) {
+        if self.current_position_idx + speed < self.path.len() - 1 {
+            self.step_to(self.current_position_idx + speed);
         } else {
             self.step_to(self.path.len() - 1);
             self.caravan_state = CaravanState::Trading;
         }
     }
-    fn travel_back(&mut self) {
-        if self.current_position_idx > MOVE_SPEED {
-            self.step_to(self.current_position_idx - MOVE_SPEED);
+    fn travel_back(&mut self, speed: usize) {
+        if self.current_position_idx > speed {
+            self.step_to(self.current_position_idx - speed);
         } else {
             self.step_to(0);
             self.caravan_state = CaravanState::Back;
@@ -304,9 +308,10 @@ impl CaravanFleet {
         &mut self.caravans
     }
 
-    pub(crate) fn advance(&mut self) {
+    /// Moves every caravan by its speed, given by sender.
+    pub(crate) fn advance(&mut self, speed: impl Fn(SettlementId) -> usize) {
         for caravan in &mut self.caravans {
-            caravan.travel();
+            caravan.travel(speed(caravan.sender_id));
         }
     }
 
@@ -355,7 +360,7 @@ mod tests {
             ));
         }
 
-        fleet.advance();
+        fleet.advance(|_| DEFAULT_CARAVAN_SPEED);
 
         let [first, second] = fleet.caravans() else {
             panic!("expected both registered caravans");
@@ -439,7 +444,7 @@ mod tests {
             TradeBook::default(),
         )
         .unwrap();
-        caravan.travel();
+        caravan.travel(DEFAULT_CARAVAN_SPEED);
         assert_eq!(caravan.state(), CaravanState::Trading);
         assert_eq!(caravan.position(), Point(4, 0));
         let observation = InformationSnapshot::new(
@@ -454,7 +459,7 @@ mod tests {
         assert_eq!(caravan.state(), CaravanState::TravelBack);
         let mut caravan = *caravan.try_into_return().unwrap_err();
         assert_eq!(caravan.state(), CaravanState::TravelBack);
-        caravan.travel();
+        caravan.travel(DEFAULT_CARAVAN_SPEED);
         assert_eq!(caravan.state(), CaravanState::Back);
         assert_eq!(caravan.position(), Point(0, 0));
         let returned = caravan.try_into_return().unwrap();

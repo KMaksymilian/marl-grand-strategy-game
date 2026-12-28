@@ -58,8 +58,10 @@ movement, unknown or zero equipment, advantages against unknown types or the
 type itself, a wall bonus reduction outside 0–1, an unknown garrison unit and
 contradictory rules.
 
-Decided for later stages: walls are a building of the economy (the battle
-reads their level); the terrain modifier is 1.0 for now.
+Walls are a building of the economy; the battle reads their level. The
+terrain of a battle comes from `[[terrain]]` in `units.toml`, and
+`[rules] siege_production_multiplier` gives the output of a besieged
+settlement.
 
 ## Armies, recruitment and upkeep (§10)
 
@@ -112,17 +114,18 @@ recruitments in progress, the conscription pool of every own settlement and
 the food and gold upkeep per turn. The nation report shows `military`: the
 upkeep paid, the morale change, deserted units and recruits that joined.
 
-## For the economy
+## Links to the economy
 
-| What | Where | For |
+| What | Where | Effect |
 | --- | --- | --- |
-| Recruited people leave the settlement, disbanded soldiers join one | `Settlement::remove_population`, `add_population` (`ECONOMY` note) | fewer workers from the next turn; workers above the population are the settlement's problem |
+| Recruited people leave the settlement, disbanded soldiers join one | `Settlement::remove_population`, `add_population` | fewer workers from the next turn; workers above the population are the settlement's problem |
 | Armies eat from the national stock, not from the settlement | `World::pay_army_upkeep` | soldiers are not part of any settlement's needs |
-| A settlement under attack produces half (§11.2) | `World::is_under_attack(settlement)` | apply −50% production, e.g. with a production modifier; tax and trade are already blocked |
-| Walls (§11.4) | `World::wall_bonus` (`ECONOMY` note) | return the level's bonus (0.25 / 0.5 / 1.0), e.g. from `province_fortification_defense_basis_points` |
-| Walls lose a level on conquest (§11.5) | `World::conquer` in `war.rs` (`ECONOMY` note) | call the economy's downgrade of the walls |
+| A settlement under attack produces less (§11.2) | `World::output_factors` | every output × `siege_production_multiplier` (0.5), on top of decree production changes; no tax, no trade |
+| Walls (§11.4) | `World::wall_bonus` | `province_fortification_defense_basis_points / 10000` (0.25 / 0.5 / 1.0) plus the owner's decree points / 100 |
+| Walls lose a level on conquest (§11.5) | `World::downgrade_fortifications` | each fortification becomes its `upgrade.from` blueprint (`wall_3` → `wall_2` → `wall_1`); `wall_1` is demolished; its upgrades in progress are cancelled; `walls_downgraded` in the battle report |
 | Fallen garrison soldiers leave the population | `Settlement::remove_population` | fewer people and workers |
-| War weariness | `RelationObservation::since_turn`, `Relation::War { aggressor }` | computed by the economy from the relations |
+| Military Levy | `World::collect_taxes` | unit equipment (bronze, planks, tools, cattle, steel) is taxed at `min(1, rate × 2)`; `levy_rate` in the tax report |
+| War weariness (§8.5) | `World::update_war_weariness` | changed at the end of every turn from wars, lost battles, lost settlements and fallen soldiers (see [nations](nations.md)) |
 
 ## War on the map (§11)
 
@@ -144,14 +147,21 @@ Every turn, after the armies are fed (`World::resolve_war`):
    army of a nation at war with the settlement's owner stands. The attackers
    are all such armies; the defenders are the garrison and the armies of the
    owner and its allies there. Strength of a side:
-   `Σ stat × soldiers / 50 × advantage × terrain × morale / 100`, for the
-   defenders also `× walls`, then `× variance` (±10%, `set_battle_seed`).
+   `Σ stat × soldiers / 50 × advantage × terrain(unit) × morale / 100`, for
+   the defenders also `× terrain defense × walls`, then `× variance` (±10%,
+   `set_battle_seed`).
    - Advantage: ×1.5 weighted by the share of enemy soldiers of the types the
      unit beats (spearmen > cavalry > archers > spearmen).
-   - Terrain: `World::terrain_modifier`, 1.0 for now.
+   - Terrain: the most common land biome of the province
+     (`World::province_biome`, ties to the earlier biome of `LAND_BIOMES`) and
+     its `[[terrain]]` entry in `units.toml` (`World::terrain_modifiers`).
+     `unit_modifiers` multiply a unit type on both sides,
+     `defender_unit_modifiers` in addition when it defends, `defense` the
+     whole defending side. A biome without an entry changes nothing.
    - Walls (§11.4): `1 + wall bonus − 0.25 per attacking siege engine unit`,
-     at least 1; the bonus comes from the walls (economy) and the owner's
-     National Fortification (+10 points).
+     at least 1; the bonus comes from the walls of the province (0.25, 0.5 or
+     1.0 for `wall_1`–`wall_3`) and the owner's National Fortification (+10
+     points).
    - The higher strength wins; a tie goes to the defenders. Every unit of the
      loser loses 30% of its soldiers (rounded up) and 30 morale (×0.5 with
      Discipline); every unit of the winner loses `30% × loser / winner`
@@ -165,11 +175,24 @@ Every turn, after the armies are fed (`World::resolve_war`):
    without a battle). It passes, with its province, to the attacking nation
    with the most soldiers there; the defending armies there are destroyed.
    `transfer_settlement` applies the conquest penalty, the half tax, the
-   capital loss and the extinction of a nation left without settlements.
+   capital loss and the extinction of a nation left without settlements. The
+   settlement's walls lose one level (`walls_downgraded`).
 5. **Sieges (§11.2).** A settlement is under attack while an army of a nation
-   at war with its owner stands in its province: it pays no tax and does not
+   at war with its owner stands in its province: it pays no tax, does not
    trade (`settlement_under_attack` for caravan orders, `trade_allowed` false,
-   caravans to or from it do not trade).
+   caravans to or from it do not trade) and produces half.
+
+**Terrain table** (`units.toml`, bundled values):
+
+| Biome | Defence | Unit modifiers |
+| --- | --- | --- |
+| Grassland | 1.0 | cavalry ×1.2 |
+| Desert | 1.0 | cavalry ×1.1, archers ×1.1 |
+| Forest, Rainforest | 1.15 | cavalry ×0.75, archers ×0.85 |
+| Taiga | 1.15 | cavalry ×0.8 |
+| Hills | 1.2 | cavalry ×0.85; defending archers ×1.1 |
+| Tundra | 1.1 | cavalry ×0.9 |
+| Snow | 1.3 | cavalry ×0.6, siege engines ×0.7 |
 
 **Garrison (§11.4).** Levy from 5% of the settlement's people, without upkeep
 and outside the conscription pool (`World::garrison`). The fallen leave the
@@ -182,8 +205,9 @@ settlement is not under attack; a conquered settlement starts empty.
 
 The nation report's `military` adds `withdrawals`, `marches` and `battles`
 (every battle the nation took part in, as attacker, defender or ally:
-strengths, wall multiplier, winner, losses, retreated and destroyed armies,
-`conquered_by`). The nation observation shows each army's `destination` and
+`terrain` and `terrain_defense`, strengths, wall multiplier, winner, losses
+in total and `losses_by_nation`, retreated and destroyed armies,
+`conquered_by`, `walls_downgraded`). The nation observation shows each army's `destination` and
 each own settlement's `garrison`.
 
 

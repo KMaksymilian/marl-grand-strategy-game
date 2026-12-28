@@ -102,25 +102,27 @@ impl ProductionChange {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DecreeEffects {
-    // ECONOMY (production, §2 and §7): changes of output, applied by the
-    // production system; `production_change` sums them for one material.
+    /// Production (§2 and §7): changes of output; every building's output of
+    /// a material is multiplied by `max(0, 1 + production_change)`.
     pub production: Vec<ProductionChange>,
-    // ECONOMY (construction): change of the material cost of new
-    // constructions and upgrades, as a fraction (−0.2).
+    /// Construction: change of the material cost of new constructions and
+    /// upgrades, as a fraction (−0.2), fixed when the project is ordered.
     pub construction_cost: f32,
-    // ECONOMY (trade): change of caravan travel speed, as a fraction (+0.25).
+    /// Trade: change of caravan travel speed, as a fraction (+0.25), for
+    /// the caravans of the nation's settlements.
     pub caravan_speed: f32,
-    // ECONOMY (happiness, §4.2): happiness points in every settlement.
+    /// Happiness (§4.2): happiness points in every settlement.
     pub happiness: f32,
-    // ECONOMY (happiness, §4.2): multiplier of the monuments' happiness.
+    /// Happiness (§4.2): multiplier of the monuments' happiness.
     pub monument_happiness_multiplier: f32,
-    // ECONOMY (population needs, §4.1): change of food consumption, as a
-    // fraction (−0.25).
+    /// Population needs (§4.1): change of the food (raw and processed)
+    /// the people need, as a fraction (−0.25).
     pub food_consumption: f32,
-    /// Customs (§9): multiplier of the nation's customs duties.
+    /// Customs (§8.3): multiplier of the nation's half of every duty.
     pub tariff_multiplier: f32,
-    /// Taxation (§6): multiplier of the production tax on planks, steel,
-    /// bronze and cattle; applies once those rules exist.
+    /// Taxation (§6): multiplier of the production tax on unit equipment
+    /// (bronze, planks, tools, cattle and steel in the bundled catalogue),
+    /// at most a rate of 1.
     pub military_levy_multiplier: f32,
     /// Army (§10.2): multiplier of the conscription pool.
     pub conscription_pool_multiplier: f32,
@@ -159,9 +161,8 @@ impl Default for DecreeEffects {
 
 impl DecreeEffects {
     /// Total change of output of one material, as a fraction: the sum of every
-    /// production change that applies to it (0.0 when none does).
-    // ECONOMY (production): call with the material's catalogue definition,
-    // e.g. `output × (1 + effects.production_change(definition))`.
+    /// production change that applies to it (0.0 when none does). The output
+    /// is multiplied by `max(0, 1 + production_change)`.
     pub fn production_change(&self, material: &ResourceDefinition) -> f32 {
         self.production
             .iter()

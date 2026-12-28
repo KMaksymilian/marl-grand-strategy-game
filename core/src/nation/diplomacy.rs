@@ -225,6 +225,27 @@ pub struct TariffRates {
     pub alliance: f32,
 }
 
+/// How war weariness (0–100, lowers happiness) changes at the end of every
+/// turn (§8.5): it grows with every war, lost battle, lost settlement and
+/// fallen soldier, and falls in peace.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarWearinessRules {
+    /// Points per turn for every war the nation is in.
+    pub per_war_turn: f32,
+    /// Multiplier of `per_war_turn` for a war the nation started.
+    pub aggressor_multiplier: f32,
+    /// Points for every battle the nation's side lost.
+    pub per_lost_battle: f32,
+    /// Points for every own settlement conquered.
+    pub per_lost_settlement: f32,
+    /// Points per percent of the nation's soldiers (armies and garrisons at
+    /// the start of the turn) fallen in battle.
+    pub casualty_points: f32,
+    /// Points removed in a turn without any war.
+    pub peace_recovery: f32,
+}
+
 /// The numbers of diplomacy, loaded from `diplomacy.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -239,6 +260,7 @@ pub struct DiplomacyRules {
     /// Reputation added for a war within the betrayal window.
     pub betrayal_reputation: u32,
     pub tariffs: TariffRates,
+    pub war_weariness: WarWearinessRules,
 }
 
 #[derive(Debug)]
@@ -296,6 +318,22 @@ impl DiplomacyRules {
         {
             return Err(DiplomacyRulesError::Invalid(
                 "tariffs must be fractions from 0.0 to 1.0",
+            ));
+        }
+        let weariness = rules.war_weariness;
+        if ![
+            weariness.per_war_turn,
+            weariness.aggressor_multiplier,
+            weariness.per_lost_battle,
+            weariness.per_lost_settlement,
+            weariness.casualty_points,
+            weariness.peace_recovery,
+        ]
+        .iter()
+        .all(|points| points.is_finite() && *points >= 0.0)
+        {
+            return Err(DiplomacyRulesError::Invalid(
+                "war_weariness points must be finite and not negative",
             ));
         }
         Ok(rules)
@@ -897,6 +935,17 @@ mod tests {
         assert_eq!(rules.tariff(Relation::Alliance), Some(0.0));
         assert_eq!(rules.tariff(Relation::War { aggressor: A }), None);
         assert_eq!(rules.tariff(Relation::Embargo { imposed_by: A }), None);
+        assert_eq!(
+            rules.war_weariness,
+            WarWearinessRules {
+                per_war_turn: 1.0,
+                aggressor_multiplier: 1.5,
+                per_lost_battle: 3.0,
+                per_lost_settlement: 10.0,
+                casualty_points: 0.2,
+                peace_recovery: 3.0,
+            }
+        );
     }
 
     #[test]
@@ -907,6 +956,7 @@ mod tests {
             ("truce_turns = 10", "truce_turns = 0"),
             ("neutral = 0.2", "neutral = 1.5"),
             ("alliance = 0.0", "alliance = -0.1"),
+            ("peace_recovery = 3.0", "peace_recovery = -1.0"),
         ] {
             assert!(
                 matches!(
@@ -917,7 +967,11 @@ mod tests {
             );
         }
         assert!(matches!(
-            DiplomacyRules::from_toml(&format!("{source}\nwar_weariness = 3\n")),
+            DiplomacyRules::from_toml(&format!("{source}\nattrition = 3\n")),
+            Err(DiplomacyRulesError::Parse(_))
+        ));
+        assert!(matches!(
+            DiplomacyRules::from_toml(&source.replace("per_lost_battle = 3.0", "")),
             Err(DiplomacyRulesError::Parse(_))
         ));
     }

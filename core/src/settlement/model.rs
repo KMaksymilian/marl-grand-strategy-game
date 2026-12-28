@@ -9,7 +9,7 @@ mod turn;
 
 pub use commands::TradeCommandError;
 pub(crate) use commands::{CaravanUsage, offer_units};
-pub use economy::{NeedRegistry, NeedTier, NeedsConfigError};
+pub use economy::{FoodRation, NeedRegistry, NeedTier, NeedsConfigError};
 pub use trading::CaravanOrder;
 pub use turn::report as turn_report;
 pub(crate) use turn::{AllocatedTurn, ConsumedTurn, PreparedTurn, ProducedTurn};
@@ -138,8 +138,8 @@ impl Settlement {
     /// recruited into the army leave (§10.2). Takes at most the whole
     /// population and returns how many left. The labour capacity follows at
     /// the next turn preparation.
-    // ECONOMY (population, §4): workers above the new population are the
-    // settlement's problem; its allocation sees less labour from next turn.
+    // Workers above the new population are the settlement's problem; its
+    // allocation sees less labour from the next turn.
     pub(crate) fn remove_population(&mut self, people: u32) -> u32 {
         let removed = people.min(self.population_manager.population);
         self.population_manager.population -= removed;
@@ -155,6 +155,19 @@ impl Settlement {
     /// Materials the population requests every turn at its current size.
     pub fn needs_per_turn(&self) -> std::collections::HashMap<ResourceType, u32> {
         self.population_manager.calculate_demand()
+    }
+
+    /// Materials the population would request under the given food ration.
+    pub fn needs_per_turn_under(
+        &self,
+        ration: Option<&FoodRation>,
+    ) -> std::collections::HashMap<ResourceType, u32> {
+        self.population_manager.calculate_demand_under(ration)
+    }
+
+    /// Sets the food ration of the coming allocation and consumption.
+    pub(crate) fn set_food_ration(&mut self, ration: Option<FoodRation>) {
+        self.population_manager.set_ration(ration);
     }
 
     pub(crate) fn first_unknown_population_material(&self) -> Option<ResourceType> {

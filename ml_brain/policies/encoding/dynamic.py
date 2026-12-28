@@ -1,5 +1,7 @@
 """Semantic H/B/D and candidate channels. No mutable packet or world references."""
 
+import json
+
 from ..numeric import ACTION_TYPES, _QUANTITIES, _scale, model_value
 from ..profiles import STORAGE_DESCRIPTIONS
 from ..sequential import DecisionState
@@ -122,12 +124,17 @@ def _pending(state):
             name = choice.head.stage.parameter
             if name == "more":
                 # Keep fixed fields of a compound command, drop the previous item's fields.
-                for key in ("units", "resource", "side"):
+                for key in ("units", "resource", "side", "price_per_unit"):
                     pending.setdefault(key, None)
             else:
                 pending.setdefault(name, choice.value)
             if name == "type":
                 break
+    if "opportunity" in pending:
+        receiver, resource, side = json.loads(pending.pop("opportunity"))
+        pending["receiver_id"] = receiver
+        pending.setdefault("resource", resource)
+        pending.setdefault("side", side)
     return {k: v for k, v in pending.items() if v is not None}
 
 

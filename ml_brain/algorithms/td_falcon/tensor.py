@@ -45,6 +45,12 @@ class Memory:
             torch.cuda.current_stream(self.device).synchronize()
 
     @torch.no_grad()
+    def write_values(self, values):
+        """Update only the reward channel for a group of distinct winners."""
+        indices = torch.tensor(list(values), dtype=torch.long, device=self.device)
+        self.value.index_copy_(0, indices, self.rows.new_tensor(list(values.values())))
+
+    @torch.no_grad()
     def adapt(self, index, state, action, value):
         """Apply both beta rules together and return the checkpoint mirror."""
         split = len(state)
@@ -65,6 +71,30 @@ class Memory:
             return overlap, (x == w).all(-1), torch.zeros_like(overlap, dtype=torch.bool)
         match = overlap / dim
         return overlap, match >= rho, (match-rho).abs() <= tol
+
+    @torch.no_grad()
+    def trace_winners(self, nodes, pairs):
+        """Independent CUDA queries against a single immutable prototype snapshot."""
+        c, n = self.cfg, len(nodes)
+        tol = 32 * 2.22e-16 * (c.state_dim+c.action_dim)
+        block = max(1, 2**20 // (n * (c.state_dim+c.action_dim)))
+        for start in range(0, len(pairs), block):
+            batch = pairs[start:start+block]
+            rows = self.rows.new_tensor([s+a for s, a in batch])[:, None, :]
+            states, actions = rows.split([2*c.state_dim, 2*c.action_dim], dim=2)
+            sm, valid, edge = self._channel(states, self.state[:n], c.state_dim,
+                                            c.state_vigilance, tol)
+            am, ok, near = self._channel(actions, self.action[:n], c.action_dim,
+                                         c.action_vigilance, tol)
+            score = (c.state_share*sm/(c.state_alpha+self.norms[:n, 0])
+                     + (1-c.state_share)*am/(c.action_alpha+self.norms[:n, 1]))
+            eligible = valid & ok
+            best, idx = score.masked_fill(~eligible, -1).max(1)
+            close = ((score-best[:, None]).abs() <= tol) & eligible
+            ambiguous = (edge | near).any(1) | (close.sum(1) > 1)
+            ids = idx.masked_fill(best < 0, -1).masked_fill(ambiguous, -2)
+            for i, (s, a) in zip(ids.tolist(), batch, strict=True):
+                yield search(nodes, s, a, c)[0] if i == -2 else (None if i == -1 else i)
 
     @torch.no_grad()
     def query(self, nodes, s, actions, *, rank=False):

@@ -19,6 +19,7 @@ class Partitioned(TDFalcon):
         local = replace(config, state_dim=config.state_dim - _WIDTH)
         self._banks = [TDFalcon(local) for _ in CONTEXTS]
         self._ids = [[] for _ in CONTEXTS]
+        self._local_ids = []
 
     @staticmethod
     def _index(state: Input) -> int:
@@ -43,15 +44,16 @@ class Partitioned(TDFalcon):
         i, sm, am, q = self._banks[k].inspect_action(state[_WIDTH:], action)
         return None if i is None else self._ids[k][i], sm, am, q
 
-    def learn_details(self, state, action, target):
+    def _learn_details(self, state, action, target):
         if self.mode != Mode.TRAIN:
             raise RuntimeError("evaluation is read-only")
         k = self._index(state)
         bank = self._banks[k]
         previous = bank._rejected
-        i, q, updated = bank.learn_details(state[_WIDTH:], action, target)
+        i, q, updated = bank._learn_details(state[_WIDTH:], action, target)
         self._updates += 1
-        self._error += abs(target - q)
+        if target is not None:
+            self._error += abs(target - q)
         self._rejected += bank._rejected - previous
         # The global host mirror preserves creation order for logs and resume.
         # Only local rows enter the tensor indices.
@@ -61,12 +63,23 @@ class Partitioned(TDFalcon):
         full = Category(prefix + node.state[:dim] + tuple(1-x for x in prefix)
                         + node.state[dim:], node.action, node.value)
         if i is None:
+            self._local_ids.append((k, len(self._ids[k])))
             self._ids[k].append(len(self._nodes))
             self._nodes.append(full)
             return None, q, updated
         index = self._ids[k][i]
         self._nodes[index] = full
         return index, q, updated
+
+    def _write_values(self, values):
+        local = {}
+        for index, value in values.items():
+            k, row = self._local_ids[index]
+            local.setdefault(k, {})[row] = value
+            node = self._nodes[index]
+            self._nodes[index] = Category(node.state, node.action, value)
+        for k, updates in local.items():
+            self._banks[k]._write_values(updates)
 
     def get_metrics(self):
         metrics = super().get_metrics()
@@ -83,6 +96,7 @@ class Partitioned(TDFalcon):
                 raise ValueError("corrupt context prefix")
             local = node.state[_WIDTH:dim] + node.state[dim+_WIDTH:]
             self._banks[k]._nodes.append(Category(local, node.action, node.value))
+            self._local_ids.append((k, len(self._ids[k])))
             self._ids[k].append(index)
         self._updates, self._error = source._updates, source._error
 

@@ -111,7 +111,9 @@ if __name__ == "__main__":
     print("| Problem | Strategia | Seed | Losowa | Przed | Po | Akcje przed -> po | Kategorie |")
     print("|---|---|---:|---:|---:|---:|---|---:|")
     for name in "ABCD":
-        strategies = tuple(CreditAssignment) if name == "D" else (CreditAssignment.ONE_STEP_TD,)
+        # This historical comparison only consumes frozen targets.
+        strategies = ((CreditAssignment.TURN_RETURN, CreditAssignment.ONE_STEP_TD)
+                      if name == "D" else (CreditAssignment.ONE_STEP_TD,))
         for assignment in strategies:
             for run_seed in SEEDS:
                 control(name, assignment, run_seed)

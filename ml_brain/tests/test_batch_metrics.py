@@ -34,6 +34,14 @@ class BatchMetricsTest(unittest.TestCase):
         self.assertEqual(result["counts"]["stop_first"], 1)
         self.assertEqual(result["counts"]["stop_after"], 1)
 
+    def test_confirmed_timeout_does_not_interrupt_sarsa(self):
+        self.log(dict(event="actor_turn", role="settlement", actor_id=1, period=0,
+                      credit_assignment="sarsa_lambda", status="timeout", actions=[],
+                      commands=0, decisions=0, forced=0, stops=0, fallbacks=1, invalid=0,
+                      voluntary=0, raw_counts=[], policy_counts=[], reward=1., components={}))
+        self.assertEqual(self.log.counts["timeouts"], 1)
+        self.assertEqual(self.log.series["reward"], [1.])
+
     def test_minimal_summary(self):
         self.log(dict(event="decision", index=0, categories=0))
         result = self.log.summary()

@@ -1,8 +1,10 @@
 mod common;
 
 use common::material;
+use serde_json::json;
 use simulation_core::buildings::{
     Building,
+    catalog::BuildingCatalog,
     definition::{BuildingBehavior, BuildingDefinition},
 };
 use simulation_core::ids::{BuildingId, SettlementId};
@@ -13,7 +15,6 @@ use simulation_core::simulation::{SettlementAction, SettlementDecision, Simulati
 use simulation_core::world::{
     Map, Position, Province, World, pathfinding::path_finder::PathFinder, terrain::area::Area,
 };
-use std::collections::HashMap;
 use std::sync::Arc;
 
 const TOWN: SettlementId = SettlementId(1);
@@ -33,7 +34,17 @@ struct Outcome {
     next_happiness: f64,
 }
 
-fn trial(capacity: u32, first: &str, workers: u32, grain: u32, stone: u32) -> Outcome {
+struct StorageScenario {
+    capacity: u32,
+    population: u32,
+    needs: &'static [&'static str],
+    grain: u32,
+    stone: u32,
+    bread_output: u32,
+    stone_output: u32,
+}
+
+fn storage_simulation(scenario: &StorageScenario) -> Simulation {
     let mut world = World::new(
         Map::new(2, 1, vec![Area::new(0.5, 0.5); 2], vec![10, 10]),
         vec![Province::new(10)],
@@ -45,11 +56,15 @@ fn trial(capacity: u32, first: &str, workers: u32, grain: u32, stone: u32) -> Ou
         .unwrap();
     let needs = Arc::new(NeedRegistry::new(vec![NeedTier {
         min_population: 1,
-        needs_per_capita: HashMap::from([(material("bread"), 1)]),
+        needs_per_capita: scenario
+            .needs
+            .iter()
+            .map(|&name| (material(name), 1))
+            .collect(),
     }]));
-    let mut town = Settlement::new(TOWN, capacity, 10, needs);
-    town.deposit(material("grain"), grain);
-    town.deposit(material("stone"), stone);
+    let mut town = Settlement::new(TOWN, scenario.capacity, scenario.population, needs);
+    town.deposit(material("grain"), scenario.grain);
+    town.deposit(material("stone"), scenario.stone);
     let capital = Position { x: 0, y: 0 };
     world.add_settlement_at(10, capital, town).unwrap();
     // A two-output fixture isolates admission order from building scheduling.
@@ -60,19 +75,29 @@ fn trial(capacity: u32, first: &str, workers: u32, grain: u32, stone: u32) -> Ou
         1,
         vec![BuildingBehavior::production(
             vec![(material("grain"), 1)],
-            vec![(material("stone"), 20), (material("bread"), 20)],
+            vec![
+                (material("stone"), scenario.stone_output),
+                (material("bread"), scenario.bread_output),
+            ],
         )],
         ProjectCost::default(),
     )
     .unwrap();
+    let mut catalog = BuildingCatalog::default();
+    catalog.register(mill);
+    let mill = catalog.get_blueprint("mill").unwrap();
+    world.set_building_catalog(catalog);
     world
         .add_building(
             TOWN,
-            Building::new(MILL, capital, Arc::new(mill)),
+            Building::new(MILL, capital, mill),
             &mut PathFinder::new(2, 1),
         )
         .unwrap();
-    let mut simulation = Simulation::new(world).unwrap();
+    Simulation::new(world).unwrap()
+}
+
+fn apply_storage_priority(simulation: &mut Simulation, first: &str, workers: u32) {
     let opening = simulation.observe(TOWN).unwrap();
     let mut order = opening.inventory.storage_order.clone();
     order.sort_by_key(|r| r != &material(first));
@@ -100,6 +125,21 @@ fn trial(capacity: u32, first: &str, workers: u32, grain: u32, stone: u32) -> Ou
     );
     let after = simulation.observe(TOWN).unwrap();
     assert_eq!(after.inventory.storage_order, order);
+}
+
+fn trial(capacity: u32, first: &str, workers: u32, grain: u32, stone: u32) -> Outcome {
+    let mut simulation = storage_simulation(&StorageScenario {
+        capacity,
+        population: 10,
+        needs: &["bread"],
+        grain,
+        stone,
+        bread_output: 20,
+        stone_output: 20,
+    });
+    let opening = simulation.observe(TOWN).unwrap();
+    apply_storage_priority(&mut simulation, first, workers);
+    let after = simulation.observe(TOWN).unwrap();
     if std::env::var_os("B5B_STORAGE_SNAPSHOTS").is_some() {
         println!(
             "B5B {} {} {} {}",
@@ -193,4 +233,113 @@ fn staff_inputs_and_free_space_are_separate_constraints() {
     assert_eq!((full.lost_bread, full.lost_stone), (17, 18));
     assert_eq!(full.next_consumption, 1);
     assert_eq!(full.next_satisfaction, 1.0 / full.next_need as f32);
+}
+
+#[test]
+fn storage_learning_cases() {
+    // case, split, better priority, population, capacity, bread output, stone output
+    let cases = [
+        ("bread_original", "train", "bread", 10, 18, 20, 20),
+        ("stone_original", "train", "stone", 10, 18, 20, 20),
+        ("bread_small", "train", "bread", 7, 11, 12, 16),
+        ("stone_small", "train", "stone", 8, 12, 16, 13),
+        ("bread_large", "train", "bread", 13, 23, 24, 29),
+        ("stone_large", "train", "stone", 12, 23, 28, 22),
+        ("bread_held_out", "validation", "bread", 9, 16, 17, 24),
+        ("stone_held_out", "validation", "stone", 11, 20, 25, 16),
+        ("bread_partial", "validation", "bread", 12, 21, 21, 18),
+        ("stone_partial", "validation", "stone", 13, 22, 18, 23),
+        ("ample_space", "control", "bread", 10, 37, 20, 20),
+        (
+            "recipe_prefers_bread",
+            "diagnostic",
+            "bread",
+            10,
+            18,
+            10,
+            20,
+        ),
+        (
+            "recipe_prefers_stone",
+            "diagnostic",
+            "stone",
+            10,
+            18,
+            20,
+            10,
+        ),
+    ];
+    for (name, split, preferred, population, capacity, bread_output, stone_output) in cases {
+        let needs: &[_] = match (split, preferred) {
+            ("diagnostic", _) => &["bread", "stone"],
+            (_, "bread") => &["bread"],
+            (_, "stone") => &["stone"],
+            _ => unreachable!(),
+        };
+        let scenario = StorageScenario {
+            capacity,
+            population,
+            needs,
+            grain: 1,
+            stone: 0,
+            bread_output,
+            stone_output,
+        };
+        let mut outcomes = Vec::new();
+        for first in ["bread", "stone"] {
+            let mut simulation = storage_simulation(&scenario);
+            let opening = simulation.observe(TOWN).unwrap();
+            apply_storage_priority(&mut simulation, first, 1);
+            let after = simulation.observe(TOWN).unwrap();
+            let admission = after.last_turn.as_ref().unwrap();
+            assert_eq!(admission.satisfaction_percent, 0.0);
+            for resource in [material("bread"), material("stone")] {
+                let accepted = after.inventory.stored.get(&resource).copied().unwrap_or(0);
+                let rejected = admission.lost.get(&resource).copied().unwrap_or(0);
+                let tax = admission
+                    .production_tax
+                    .get(&resource)
+                    .copied()
+                    .unwrap_or(0);
+                assert_eq!(
+                    u64::from(accepted) + rejected + tax,
+                    admission.produced[&resource],
+                    "{name} {first} {resource:?}"
+                );
+            }
+            // The one unit of grain has been used. Residents can now consume the admitted stock.
+            simulation.step().unwrap();
+            let next = simulation.observe(TOWN).unwrap();
+            let last = next.last_turn.as_ref().unwrap();
+            assert!(last.produced.is_empty());
+            outcomes.push((after.inventory.stored.clone(), last.satisfaction_percent));
+
+            if std::env::var_os("B5B_STORAGE_LEARNING_SNAPSHOTS").is_some() {
+                let record = json!({
+                    "case": name,
+                    "split": split,
+                    "first": material(first),
+                    "opening": opening,
+                    "turns": [after, next],
+                });
+                println!("B5B_LEARNING {record}");
+            }
+        }
+        if split == "control" {
+            assert_eq!(outcomes[0], outcomes[1], "{name}");
+            assert_eq!(outcomes[0].0[&material("bread")], 18);
+            assert_eq!(outcomes[0].0[&material("stone")], 18);
+            continue;
+        }
+        let preferred = usize::from(preferred == "stone");
+        let better = outcomes[preferred].1;
+        let worse = outcomes[1 - preferred].1;
+        if split == "diagnostic" {
+            // Admitting the smaller delivery first leaves room for both materials.
+            assert_eq!((better, worse), (0.9, 0.5), "{name}");
+        } else {
+            assert_eq!(better, 1.0, "{name}");
+            assert!(worse < better, "{name}");
+        }
+    }
 }

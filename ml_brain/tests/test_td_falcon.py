@@ -134,7 +134,7 @@ class FalconTest(unittest.TestCase):
         first = Transition("e", 2, "nation", 7, 0, state, None, state, Kind.COMMAND, 0., 1.)
         last = replace(first, decision_index=1, kind=Kind.TERMINAL,
                        reward=-1., discount=0., next_state=None)
-        for strategy in CreditAssignment:
+        for strategy in (CreditAssignment.TURN_RETURN, CreditAssignment.ONE_STEP_TD):
             model = TDFalcon(Config(1, 1, initial_q=.75))
 
             def bootstrap(_):

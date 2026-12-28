@@ -6,6 +6,7 @@ from time import perf_counter_ns
 
 from ..algorithms.td_falcon import Mode, Scale, TDFalcon
 from ..episodes.transitions import Transition
+from .eligibility import Eligibility
 from .encoding import Encoder
 from .context import family
 from .sequential import DecisionState
@@ -15,7 +16,10 @@ class TDFalconLearner:
     """An injected model owns exploration, mode and knowledge across episodes."""
 
     def __init__(self, model: TDFalcon, encoder: Encoder, scale: Scale = Scale(100), *,
-                 emit: Callable[[dict], None] | None = None, trace: bool = False):
+                 emit: Callable[[dict], None] | None = None, trace: bool = False,
+                 lambda_environment: float = .95, lambda_internal: float = 1.,
+                 trace_horizon_turns: int = 10):
+        self.eligibility = Eligibility(lambda_environment, lambda_internal, trace_horizon_turns)
         if (encoder.state_dim, encoder.action_dim) != (model.config.state_dim, model.config.action_dim):
             raise ValueError("model dimensions differ from semantic schema")
         self.model = model
@@ -36,7 +40,13 @@ class TDFalconLearner:
         # Preserve the checkpoint RNG and reject accidental exploration in EVAL.
         if self.mode != Mode(mode):
             raise ValueError("controller and model mode differ")
+        if self.mode == Mode.TRAIN:
+            self.eligibility.reset()
         self.observed = 0
+
+    def bootstrap_index(self, state: DecisionState) -> int:
+        """Sample at a reset-only rollout boundary without logging an executed action."""
+        return self.encoder.select_index(self.model, state)
 
     def select_action(self, state: DecisionState) -> int:
         if self.emit is None:
@@ -85,8 +95,18 @@ class TDFalconLearner:
     def observe_transition(self, transition: Transition) -> None:
         self.observed += 1
 
+    def finish_rollout(self, state, action_index):
+        if self.mode == Mode.TRAIN:
+            if state is None:
+                return not any(path.entries for path in self.eligibility.paths.values())
+            self.eligibility.finish(self, state, action_index)
+        return True
+
     def learn_trajectory(self, steps: tuple[Transition, ...]) -> None:
         if self.mode == Mode.EVAL:
+            return
+        if steps and steps[0].target is None:
+            self.eligibility.accept(self, steps)
             return
         prepared = []
         for step in steps:

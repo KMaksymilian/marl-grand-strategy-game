@@ -16,6 +16,7 @@ from ..contracts import DecisionContext, TurnState
 from ..orchestrator import EpisodeEnvironment, EpisodeOrchestrator
 from ..policies.assignment import AssignmentPolicy
 from ..policies.sequential import Decision, DecisionState, DomainConfig, build_packet, initial_state
+from ..policies.td_online import TDFalconLearner
 from .packet_lease import PacketLease, UnsafeDecisionError, require_idle
 from .rewards import RewardContext, RewardFunction, SettlementReward
 from .transitions import Actor, CreditAssignment, Discount, Transition, settle, training_batch
@@ -148,6 +149,7 @@ class Report:
     turns: int
     reason: str
     failure: str | None = None
+    incomplete_bootstrap: tuple[Actor, ...] = ()
 
 
 def _observation(state: TurnState, actor: Actor):
@@ -177,11 +179,12 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 retain_trajectories: bool = True,
                 max_turns: int | None = None, reverse: bool = True,
                 actor_timeout_s: float = 30,
-                credit_assignment: CreditAssignment = CreditAssignment.TURN_RETURN,
+                credit_assignment: CreditAssignment | None = None,
                 reward: RewardFunction = SettlementReward(), discount: Discount = Discount()) -> Report:
     """The caller owns env. Only a confirmed joint step can reach learning callbacks."""
     mode = Mode(mode)
-    credit_assignment = CreditAssignment(credit_assignment)
+    if credit_assignment is not None:
+        credit_assignment = CreditAssignment(credit_assignment)
     if max_turns is not None and (type(max_turns) is not int or max_turns < 1):
         raise ValueError("max_turns must be a positive integer")
     state = env.reset(seed)
@@ -193,11 +196,12 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
     policy_seed = seed if policy_seed is None else policy_seed
     measured = _MeasuredEnvironment(env)
     initial = {}
+    incomplete = []
     turns = 0
 
     def report(reason, failure=None):
         return Report({key: tuple(rows) for key, rows in trajectories.items()},
-                      tuple(metrics), turns, reason, failure)
+                      tuple(metrics), turns, reason, failure, tuple(incomplete))
 
     while not state.episode_ended:
         started = perf_counter_ns()
@@ -217,8 +221,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 learner = controller.learner
                 if learner is not None:
                     identity = getattr(learner, "model", learner)
-                    if any(getattr(c.learner, "model", c.learner) is identity
-                           for c in controllers.values() if c.learner is not None):
+                    if any(c.learner is learner for c in controllers.values()):
                         raise ValueError("a learner cannot control multiple actors")
                     require_idle(identity)
                     learner.reset_episode(episode_id, binding.policy_seed, Mode(controller.mode))
@@ -229,6 +232,8 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                               _PacketAgent(controller.learner, state.turn_limit - state.turn, domains))
         runner = EpisodeOrchestrator(
             measured, assignments, policy_seed=policy_seed, actor_timeout_s=actor_timeout_s,
+            # Distinct actor-local learners may share a model and its exploration RNG.
+            actor_workers=1,
             turn_decision_timeout_s=2*actor_timeout_s,
             nation_agents={str(i): packets["nation", i] for i in state.nation_observations},
             settlement_agents={str(i): packets["settlement", i] for i in state.settlement_observations},
@@ -281,6 +286,10 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     steps = tuple(replace(step, control_period=periods[actor]) for step in steps)
                 if retain_trajectories:
                     trajectories[actor].extend(steps)
+            strategy = credit_assignment or (CreditAssignment.SARSA_LAMBDA
+                                              if isinstance(learner, TDFalconLearner)
+                                              else CreditAssignment.TURN_RETURN)
+            sarsa = strategy == CreditAssignment.SARSA_LAMBDA
             totals[actor] += feedback.value
             metrics.append(Metrics(
                 actor, state.turn, len(choice.actions), len(trace), sum(d.forced for d in trace),
@@ -292,6 +301,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 emit(dict(
                     event="actor_turn", role=choice.role, actor_id=choice.entity_id,
                     turn=state.turn, period=periods[actor], status=choice.status,
+                    credit_assignment=strategy.value,
                     commands=row.commands, decisions=row.decisions, forced=row.forced,
                     voluntary=row.decisions - row.forced, stops=row.stops, fallbacks=row.fallbacks,
                     invalid=int(error == "invalid_output"), reward=feedback.value,
@@ -302,17 +312,37 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     policy_counts=[len(d.state.head.valid_indices) for d in trace],
                 ))
             if learner is not None and controller.mode == Mode.TRAIN:
-                selected = training_batch(steps, learner.max_q, credit_assignment)
+                selected = training_batch(steps, learner.max_q, strategy)
                 if selected:
-                    updates.append((learner, selected))
-            if terminal or error == "timeout":
+                    updates.append((learner, selected, sarsa))
+            # After the lease has drained a SARSA fallback has no action, but
+            # still carries a confirmed reward for the same control period.
+            if terminal or (error == "timeout" and not sarsa):
                 del controllers[actor]
                 periods[actor] += 1
                 del initial[actor]
-        for learner, selected in updates:
+        for learner, selected, sarsa in updates:
             for step in selected:
                 learner.observe_transition(step)
-            learner.learn_trajectory(selected[::-1] if reverse else selected)
+            learner.learn_trajectory(selected[::-1] if reverse and not sarsa else selected)
+        if truncated:
+            # This runner always resets at the next call. Draw one on-policy
+            # boundary action only after all confirmed packets have settled.
+            boundary = []
+            for learner, selected, sarsa in updates:
+                last = selected[-1]
+                if not (sarsa and last.truncated and isinstance(learner, TDFalconLearner)):
+                    continue
+                following = last.next_state
+                # The command head always offers STOP. A singleton forces a
+                # whole turn, whose unobserved reward cannot be invented.
+                if len(following.head.valid_indices) == 1:
+                    if not learner.finish_rollout(None, None):
+                        incomplete.append((last.role, last.actor_id))
+                else:
+                    boundary.append((learner, following, learner.bootstrap_index(following)))
+            for learner, following, index in boundary:
+                learner.finish_rollout(following, index)
         if emit is not None:
             emit(dict(event="turn", turn=state.turn, rust_ns=measured.rust_ns,
                       turn_ns=perf_counter_ns() - started))

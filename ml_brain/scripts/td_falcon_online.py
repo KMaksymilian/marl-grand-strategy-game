@@ -33,13 +33,15 @@ def arguments(argv=None):
     p.add_argument("--profile", choices=["compact", "detailed"], default="compact")
     p.add_argument("--mode", choices=["train", "eval"], default="train")
     p.add_argument("--diagnostics", choices=["light", "trace"], default="light")
-    p.add_argument("--credit-assignment", choices=[c.value for c in CreditAssignment], default="turn_return")
+    p.add_argument("--credit-assignment", choices=[c.value for c in CreditAssignment], default="sarsa_lambda")
+    p.add_argument("--gamma-environment", "--gamma-turn", dest="gamma_turn", type=float, default=.99)
+    p.add_argument("--trace-horizon-turns", type=int, default=10)
     for name, default in (("seed", 7), ("policy-seed", 7), ("actor", 0), ("bins", 16),
                           ("turns", 10), ("command-limit", 3)):
         p.add_argument("--" + name, type=int, default=default)
     for name, default in (("state-vigilance", .999), ("action-vigilance", .999),
                           ("epsilon", None), ("alpha-td", .5), ("scale", 100.),
-                          ("gamma-turn", .99), ("gamma-internal", 1.)):
+                          ("lambda-environment", .95), ("lambda-internal", 1.), ("gamma-internal", 1.)):
         p.add_argument("--" + name, type=float, default=default)
     return p.parse_args(argv)
 
@@ -72,8 +74,11 @@ class Diagnostics:
                 return
             self.counts["timeouts"] += row.get("status") == "timeout"
             if row["fallbacks"]:
-                print(json.dumps(row), file=self.stream)
-                raise RuntimeError(f"failed settlement packet {row}")
+                if row.get("credit_assignment") != CreditAssignment.SARSA_LAMBDA:
+                    print(json.dumps(row), file=self.stream)
+                    raise RuntimeError(f"failed settlement packet {row}")
+                if not self.trace:
+                    print(json.dumps(row), file=self.stream)
             self.commands.update(a["type"] for a in row["actions"])
             for key in ("commands", "decisions", "forced", "stops", "fallbacks", "invalid", "voluntary"):
                 self.counts[key] += row[key]
@@ -97,13 +102,19 @@ class Diagnostics:
                 self._selection_offset = len(self.series["select_ns"])
             self.previous = current
         self.counts[event] += 1
+        if event == "update" and "active_trace_count" in row:
+            self.counts["historical_updates"] += row["historical_updates"]
+            self.counts["trace_updates"] += row["active_trace_count"]
+            self.counts["created_categories"] += int(row["created"])
         if event == "actor_turn":
             for key in ("raw_counts", "policy_counts"):
                 self.series[key].extend(row[key])
         for key, value in row.items():
             if type(value) in (float, int) and (key.endswith("_ns") or key in (
                     "reward", "commands", "q_before", "q_after", "abs_td", "change",
-                    "state_match", "action_match", "target", "bootstrap", "encoded_target")):
+                    "state_match", "action_match", "target", "bootstrap", "encoded_target",
+                    "reward_raw", "q_current", "q_next_selected", "td_error_raw", "td_error_encoded",
+                    "active_trace_count", "elapsed_environment_turns", "effective_horizon_turns")):
                 self.series[key].append(value)
         if event in ("decision", "actor_turn", "update"):
             keys = ("turn", "index", "actions", "results", "reward", "target", "categories", "q_after")
@@ -122,20 +133,28 @@ class Diagnostics:
                 len(nodes) * 16 * (config.state_dim + config.action_dim + 1))
         memory = self.model._memory
         return dict(allocated_matrix_bytes=memory.rows.nbytes if memory else 0,
+                    trace_updates_per_decision=self.counts["trace_updates"]/max(1, self.counts["voluntary"]),
                     total_reward=sum(self.series["reward"]), counts=self.counts, commands=self.commands, activity=self.activity,
                     bytes=size, bytes_per_category=size/len(nodes) if nodes else None,
                     q=stats(q), headroom=stats(1-x for x in q), digest=self.digest.hexdigest(),
                     stats={k: stats(v) for k, v in self.series.items()})
 
 
+def trace_options(options):
+    return dict(lambda_environment=options.lambda_environment,
+                lambda_internal=options.lambda_internal,
+                trace_horizon_turns=options.trace_horizon_turns)
+
+
 def learning_contract(encoder, config, *, scale, gamma_turn, gamma_internal,
-                      credit_assignment, command_limit):
+                      credit_assignment, command_limit, **trace_parameters):
     schema = encoder.schema()
+    extra = dict(traces=trace_parameters) if credit_assignment == CreditAssignment.SARSA_LAMBDA else {}
     return dict(version=2, schema=schema["id"], encoder_version=schema["version"],
                 role=schema["role"], profile=schema["profile"], domains=schema["domains"],
                 reward="settlement-welfare-v1", scale=scale, gamma_turn=gamma_turn,
                 gamma_internal=gamma_internal, credit_assignment=credit_assignment,
-                command_limit=command_limit, config=asdict(config))
+                command_limit=command_limit, config=asdict(config), **extra)
 
 
 def fine_tune(model, config):
@@ -173,9 +192,9 @@ def _restore(path, contract, config, importing):
         old["config"].update(backend="python", device=None)
     if old.get("config") != asdict(source_config):
         raise ValueError("incompatible metadata or model digest")
-    allowed = {"config", "credit_assignment", "gamma_internal", "gamma_turn"} if importing else set()
+    allowed = {"config", "credit_assignment", "gamma_internal", "gamma_turn", "traces"} if importing else set()
     changed = sorted(k for k in old.keys() | contract.keys()
-                     if k not in old or k not in contract or (k not in allowed and old[k] != contract[k]))
+                     if k not in allowed and (k not in old or k not in contract or old[k] != contract[k]))
     if "config" in changed:
         changed.extend(k for k, v in asdict(config).items() if old["config"].get(k) != v)
     if changed:
@@ -201,13 +220,14 @@ def run(args):
                         alpha_td=args.alpha_td, **exploration)
         contract = learning_contract(encoder, config, scale=args.scale, gamma_turn=args.gamma_turn,
                                      gamma_internal=args.gamma_internal, credit_assignment=args.credit_assignment,
-                                     command_limit=args.command_limit)
+                                     command_limit=args.command_limit, **trace_options(args))
         model = _restore(args.load, contract, config, args.fine_tune) if args.load else TDFalcon(config)
         model.mode = args.mode
         initial = model.get_metrics()
         with (args.output / "events.jsonl").open("w", encoding="utf8") as stream:
             log = Diagnostics(stream, model, actor, trace)
-            learner = TDFalconLearner(model, encoder, Scale(args.scale), emit=log, trace=trace)
+            learner = TDFalconLearner(model, encoder, Scale(args.scale), emit=log, trace=trace,
+                                      **trace_options(args))
 
             def resolve(key, period):
                 if key == actor and period == 0:
@@ -222,6 +242,8 @@ def run(args):
                                  emit=log, retain_trajectories=False)
             if report.failure:
                 raise RuntimeError(report.failure)
+            if report.incomplete_bootstrap:
+                raise RuntimeError(f"unresolved forced turn at cutoff: {report.incomplete_bootstrap}")
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         model.save(args.save)

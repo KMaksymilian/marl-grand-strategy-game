@@ -9,6 +9,16 @@ from ml_brain.scripts import batch
 
 
 class PlanTest(unittest.TestCase):
+    def test_sarsa_plan(self):
+        plan = batch.Plan(gamma_turn=.75, lambda_environment=0, lambda_internal=.8)
+        self.assertEqual(plan.credit_assignment, "sarsa_lambda")
+        self.assertEqual(batch.trace_options(plan),
+                         dict(lambda_environment=0, lambda_internal=.8, trace_horizon_turns=10))
+        for invalid in (dict(lambda_environment=-.1), dict(lambda_internal=1.1),
+                        dict(trace_horizon_turns=0), dict(trace_horizon_turns=True)):
+            with self.assertRaises(ValueError):
+                batch.Plan(**invalid)
+
     def test_splits_and_config(self):
         for i in range(10):
             self.assertEqual([batch.derive(3, k, i) >> 30 for k in ("train", "validation", "test")],

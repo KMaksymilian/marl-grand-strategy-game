@@ -126,10 +126,14 @@ class TDFalcon:
 
     def learn_details(self, state: Input, action: Input, target: float) -> tuple[int | None, float, float]:
         """Return the prior winner and both predictions from the same lookup."""
+        return self._learn_details(state, action, unit(target))
+
+    def _learn_details(self, state, action, target):
+        """A missing target commits the representation alone."""
         if self.mode != Mode.TRAIN:
             raise RuntimeError("evaluation is read-only")
         s, a, i, rejected, q = self._lookup(state, action)
-        value = complement((bounded_q(q, target, self.config.alpha_td),))
+        value = complement((q if target is None else bounded_q(q, target, self.config.alpha_td),))
         if i is None:
             # Fast commitment of the implicit all-ones node.
             self._nodes.append(Category(s, a, value))
@@ -144,8 +148,68 @@ class TDFalcon:
             self._memory.write(row, [self._nodes[row]])
         self._updates += 1
         self._rejected += rejected
-        self._error += abs(target-q)
+        if target is not None:
+            self._error += abs(target-q)
         return i, q, value[0]
+
+    def _write_values(self, values):
+        for i, value in values.items():
+            node = self._nodes[i]
+            self._nodes[i] = Category(node.state, node.action, value)
+        if self._memory is not None and values:
+            self._memory.write_values(values)
+
+    def correct_traces(self, pairs: Sequence[tuple[Input, Input, float]], delta_encoded: float,
+                       *, adapt: bool = True) -> list[tuple[int | None, float, float]]:
+        """Apply one frozen error. Only the last (current) pair learns a prototype.
+
+        Return one (prior winner, before, after) per visit. Shared winners
+        repeat their joint correction. An unmatched old visit has no effect.
+        """
+        if self.mode != Mode.TRAIN:
+            raise RuntimeError("evaluation is read-only")
+        delta = number(delta_encoded)
+        if not pairs:
+            raise ValueError("expected active traces")
+        for _, _, strength in pairs:
+            unit(strength)
+        created = False
+        if adapt:
+            state, action, _ = pairs[-1]
+            winner, _, _ = self._learn_details(state, action, None)
+            created = winner is None
+            current = len(self._nodes)-1 if created else winner
+            # The legacy checkpoint counter assumes unit-bounded errors.
+            self._error += min(1., abs(delta))
+
+        history = pairs[:-1] if adapt else pairs
+        c = self.config
+        if (len(history) > 1 and self._memory is not None and self._memory.size
+                and self._memory.device.type == "cuda" and not c.tracking):
+            coded = [(complement(vector(s, c.state_dim)), complement(vector(a, c.action_dim)))
+                     for s, a, _ in history]
+            visits = list(self._memory.trace_winners(self._nodes, coded))
+        else:
+            visits = [self._lookup(s, a)[2] for s, a, _ in history]
+        if adapt:
+            visits.append(current)
+        weights = {}
+        for i, (_, _, strength) in zip(visits, pairs, strict=True):
+            if i is not None:
+                weights.setdefault(i, []).append(strength)
+
+        changes = {None: (self.config.initial_q, self.config.initial_q)}
+        values = {}
+        for i, strengths in weights.items():
+            q = self._nodes[i].value[0]
+            change = self.config.alpha_td * (1-q) * delta * fsum(strengths)
+            new = max(0., min(1., q + change))
+            changes[i] = q, new
+            if new != q:
+                values[i] = complement((new,))
+        self._write_values(values)
+        return [(None if created and j == len(visits)-1 else i, *changes[i])
+                for j, i in enumerate(visits)]
 
     def get_metrics(self) -> dict[str, float]:
         values = [node.value[0] for node in self._nodes]

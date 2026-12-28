@@ -14,6 +14,7 @@ Actor = tuple[Role, int]
 
 
 class CreditAssignment(str, Enum):
+    SARSA_LAMBDA = "sarsa_lambda"
     TURN_RETURN = "turn_return"
     ONE_STEP_TD = "one_step_td"
 
@@ -113,15 +114,20 @@ def settle(episode_id: str, turn: int, actor: Actor, decisions: tuple[Decision, 
     return tuple(steps)
 
 
-def learning_steps(steps: tuple[Transition, ...]) -> tuple[Transition, ...]:
-    """Fold forced suffixes into the preceding selectable edge, retaining its return."""
-    selected = []
+def _validate_packet(steps: tuple[Transition, ...]) -> None:
     for index, step in enumerate(steps):
         if (step.decision_index != index or step.episode_id != steps[0].episode_id
                 or step.turn_id != steps[0].turn_id or step.role != steps[0].role
                 or step.actor_id != steps[0].actor_id
                 or step.control_period != steps[0].control_period):
             raise ValueError("expected one ordered actor packet")
+
+
+def learning_steps(steps: tuple[Transition, ...]) -> tuple[Transition, ...]:
+    """Fold forced suffixes into the preceding selectable edge, retaining its return."""
+    _validate_packet(steps)
+    selected = []
+    for step in steps:
         if step.fallback:
             continue
         if not step.forced:
@@ -139,8 +145,11 @@ def learning_steps(steps: tuple[Transition, ...]) -> tuple[Transition, ...]:
 
 def training_batch(steps: tuple[Transition, ...], max_q: Callable[[DecisionState], float],
                    strategy: CreditAssignment = CreditAssignment.TURN_RETURN) -> tuple[Transition, ...]:
-    """Freeze targets for one confirmed actor packet before any model updates."""
+    """Keep SARSA edges chronological and intact. Legacy strategies freeze targets."""
     strategy = CreditAssignment(strategy)
+    if strategy == CreditAssignment.SARSA_LAMBDA:
+        _validate_packet(steps)
+        return steps
     selected = learning_steps(steps)
     if not selected:
         return ()

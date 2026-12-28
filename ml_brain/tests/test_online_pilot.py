@@ -29,6 +29,48 @@ class PilotTest(unittest.TestCase):
         events = [json.loads(line) for line in (path / "events.jsonl").read_text().splitlines()]
         return result, events
 
+    def test_sarsa_truncation_and_contract(self):
+        path = self.root / "trace.json"
+        result, events = self.pilot("short", "--save", path, "--turns", 2,
+                                    "--gamma-environment", .93, "--lambda-environment", .7,
+                                    "--lambda-internal", .9, "--trace-horizon-turns", 5)
+        self.assertEqual(result["reason"], "truncated")
+        self.assertEqual(result["contract"]["credit_assignment"], "sarsa_lambda")
+        self.assertEqual(result["contract"]["traces"], {
+            "lambda_environment": .7, "lambda_internal": .9, "trace_horizon_turns": 5})
+        self.assertEqual(result["counts"]["voluntary"], result["final"]["updates"])
+        self.assertEqual(result["final"]["choices"], result["counts"]["voluntary"] + 1)
+        self.assertEqual([e for e in events if e["event"] == "update"][-1]["kind"], "truncated")
+        with self.assertRaisesRegex(ValueError, "traces"):
+            self.pilot("changed", "--load", path, "--gamma-environment", .93)
+
+    def test_sarsa_shared_model_serial_replay(self):
+        args = arguments([])
+        domains = DomainConfig()
+
+        def replay():
+            with DualRoleEnvironment(args.bridge, "scenarios/ml-brains-evaluation.toml",
+                                     command_limit=3) as env:
+                state = env.reset(7)
+                enc = Encoder(_start(state, ("settlement", 0), domains))
+                model = TDFalcon(Config(enc.state_dim, enc.action_dim, seed=3))
+                learners = {i: TDFalconLearner(model, enc) for i in state.settlement_observations}
+                self.assertEqual(len(learners), 2)
+
+                def resolve(actor, period):
+                    return Controller(learners[actor[1]] if actor[0] == "settlement" else DemoAgent())
+
+                report = run_episode(env, max_turns=2, domains=domains, resolve=resolve)
+                self.assertEqual(report.reason, "truncated")
+                self.assertFalse(report.incomplete_bootstrap)
+                for i, learner in learners.items():
+                    self.assertFalse(learner.eligibility.paths)
+                    self.assertEqual(learner.observed, len(report.trajectories["settlement", i]))
+                self.assertGreater(model.get_metrics()["updates"], 0)
+                return model._nodes, model.get_metrics(), report.trajectories
+
+        self.assertEqual(replay(), replay())
+
     def test_confirmed_online_updates(self):
         for strategy in ("turn_return", "one_step_td"):
             result, events = self.pilot(strategy, "--credit-assignment", strategy)

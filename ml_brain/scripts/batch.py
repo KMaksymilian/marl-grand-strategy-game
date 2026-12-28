@@ -28,7 +28,7 @@ from ..policies.encoding import Encoder, Profile
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 from ..policies.sequential import DomainConfig
 from ..policies.td_online import TDFalconLearner
-from .td_falcon_online import learning_contract, fine_tune
+from .td_falcon_online import learning_contract, fine_tune, trace_options
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,10 @@ class Plan:
     scale: float = 100.
     gamma_turn: float = .99
     gamma_internal: float = 1.
-    credit_assignment: str = "turn_return"
+    lambda_environment: float = .95
+    lambda_internal: float = 1.
+    trace_horizon_turns: int = 10
+    credit_assignment: str = "sarsa_lambda"
     epsilon_start: float = .2
     epsilon_end: float = .02
     epsilon_steps: int = 1000
@@ -79,6 +82,8 @@ class Plan:
             raise ValueError("unknown backend")
         CreditAssignment(self.credit_assignment)
         Discount(self.gamma_internal, self.gamma_turn)
+        if not (0 <= self.lambda_environment <= 1 and 0 <= self.lambda_internal <= 1):
+            raise ValueError("lambda must be in [0,1]")
         Scale(self.scale)
 
 
@@ -112,7 +117,7 @@ def setup(p):
                     epsilon_steps=p.epsilon_steps, backend=p.backend, device=p.device)
     contract = learning_contract(encoder, config, scale=p.scale, gamma_turn=p.gamma_turn,
                                  gamma_internal=p.gamma_internal, credit_assignment=p.credit_assignment,
-                                 command_limit=p.command_limit)
+                                 command_limit=p.command_limit, **trace_options(p))
     if isinstance(encoder, ContextEncoder):
         contract["projection"] = json.loads(json.dumps(encoder.schema()))
     return config, dict(contract=contract, schema=encoder.schema()["id"], model_seed=model_seed,
@@ -138,7 +143,8 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
         model = (registry.bind_actor(p.model_id, actor, schema) if training
                  else registry.snapshot_model(p.model_id))
         log = BatchMetrics(stream, model, actor, p.trace, p.gamma_turn)
-        learner = TDFalconLearner(model, encoder, Scale(p.scale), emit=log, trace=p.trace)
+        learner = TDFalconLearner(model, encoder, Scale(p.scale), emit=log, trace=p.trace,
+                                  **trace_options(p))
 
         def resolve(key, period):
             if key == actor and period == 0:
@@ -154,6 +160,8 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
                              emit=log, retain_trajectories=False)
         if report.failure:
             raise RuntimeError(report.failure)
+        if report.incomplete_bootstrap:
+            raise RuntimeError(f"unresolved forced turn at cutoff: {report.incomplete_bootstrap}")
         summary = log.summary()
         summary.update(context_counts=learner.created, prior_reuse=learner.prior_reuse,
                        state_dim=encoder.state_dim, action_dim=encoder.action_dim)
@@ -273,6 +281,10 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
     fresh = action in ("train", "fine-tune")
     if fresh:
         options = json.loads(config.read_text(encoding="utf-8-sig")) if config else {}
+        if "gamma_environment" in options:
+            if "gamma_turn" in options:
+                raise ValueError("specify only one environment discount")
+            options["gamma_turn"] = options.pop("gamma_environment")
         if backend is not None:
             options.update(backend=backend, device=device)
         elif device is not None:

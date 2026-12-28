@@ -151,11 +151,17 @@ class TransitionTest(unittest.TestCase):
         terminal = self.close_packet(self.transfer(5), following=None)
         self.assertEqual([s.target for s in training_batch(terminal, unexpected)], [2, 2])
         fallback = self.close_packet((), error="timeout")
-        for strategy in CreditAssignment:
+        for strategy in (CreditAssignment.TURN_RETURN, CreditAssignment.ONE_STEP_TD):
             self.assertEqual(training_batch(fallback, unexpected, strategy), ())
             self.assertEqual(training_batch((), unexpected, strategy), ())
             with self.assertRaises(ValueError):
                 training_batch(self.close_packet(self.transfer(5)), lambda _: float("nan"), strategy)
+
+    def test_sarsa_preserves_raw_packets_without_max_q(self):
+        for packet in ((), self.close_packet((), error="timeout"),
+                       self.close_packet(self.transfer(3, 2))):
+            self.assertIs(training_batch(packet, lambda _: self.fail("unexpected max Q"),
+                                         CreditAssignment.SARSA_LAMBDA), packet)
 
     def test_invalid_discounts(self):
         for values in ({"internal": -0.1}, {"environment": 1.1}, {"internal": float("nan")}, {"terminal": 0.1}):

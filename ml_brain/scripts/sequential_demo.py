@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--mode", choices=[m.value for m in Mode], default="train")
     parser.add_argument("--max-turns", type=int)
-    parser.add_argument("--credit-assignment", choices=[s.value for s in CreditAssignment],
+    parser.add_argument("--credit-assignment", choices=["turn_return", "one_step_td"],
                         default=CreditAssignment.TURN_RETURN.value)
     args = parser.parse_args()
     with DualRoleEnvironment(args.bridge, args.scenario, command_limit=10) as env:

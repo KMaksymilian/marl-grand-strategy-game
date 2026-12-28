@@ -1,5 +1,7 @@
 # Decyzje sekwencyjne w jednej turze
 
+[P1 — decyzje gospodarcze](p1-economic-decision-context.md) · [Eksperymenty A–F](p1-evaluation-report.md)
+
 [Batch B.5B — wspólny kontekst i partycje ART](b5b.md) · [Raport PM](b5b-pm.md)
 
 [Batch B.5A — wektorowy TD-FALCON na CPU i CUDA](b5.md)

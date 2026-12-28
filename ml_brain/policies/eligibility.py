@@ -91,6 +91,10 @@ class Eligibility:
                 del self.paths[actor]
                 self.closed[actor] = edge.episode_id, edge.control_period
 
+    def pending(self, actor):
+        path = self.paths.get(actor)
+        return bool(path and path.entries)
+
     def finish(self, learner, state, index):
         if state is None:
             return

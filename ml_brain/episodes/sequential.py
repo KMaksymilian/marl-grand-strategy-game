@@ -109,6 +109,8 @@ class _PacketAgent:
     domain_ns: int = 0
     lease: PacketLease = field(default_factory=PacketLease)
 
+    forecast: Callable | None = None
+
     def measure(self, elapsed):
         self.domain_ns += elapsed
 
@@ -123,7 +125,7 @@ class _PacketAgent:
     def _choose(self, observation, context):
         choice, self.trace = build_packet(
             observation, context, self.remaining, self.learner.select_action, domains=self.domains,
-            measure_domain=self.measure,
+            measure_domain=self.measure, forecast=self.forecast,
         )
         return choice
 
@@ -150,6 +152,7 @@ class Report:
     reason: str
     failure: str | None = None
     incomplete_bootstrap: tuple[Actor, ...] = ()
+    closure_turns: int = 0
 
 
 def _observation(state: TurnState, actor: Actor):
@@ -196,12 +199,13 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
     policy_seed = seed if policy_seed is None else policy_seed
     measured = _MeasuredEnvironment(env)
     initial = {}
-    incomplete = []
+    pending: set[Actor] = set()
+    closure_turns = 0
     turns = 0
 
     def report(reason, failure=None):
         return Report({key: tuple(rows) for key, rows in trajectories.items()},
-                      tuple(metrics), turns, reason, failure, tuple(incomplete))
+                      tuple(metrics), turns, reason, failure, tuple(sorted(pending)), closure_turns)
 
     while not state.episode_ended:
         started = perf_counter_ns()
@@ -229,7 +233,8 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 initial[actor] = deepcopy(_observation(state, actor))
             controller = controllers[actor]
             packets[actor] = (controller.agent if controller.agent is not None else
-                              _PacketAgent(controller.learner, state.turn_limit - state.turn, domains))
+                              _PacketAgent(controller.learner, state.turn_limit - state.turn, domains,
+                                           forecast=getattr(env, 'forecast', None)))
         runner = EpisodeOrchestrator(
             measured, assignments, policy_seed=policy_seed, actor_timeout_s=actor_timeout_s,
             # Distinct actor-local learners may share a model and its exploration RNG.
@@ -249,13 +254,18 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
         result = record.result
         if result is None:
             return report("step_error", str(record.failure))
-        turns += 1
+        extending = bool(pending)
+        if extending:
+            closure_turns += 1
+        else:
+            turns += 1
         closing = result.state
         truncated = turns == max_turns and not closing.episode_ended
         changed = {row["settlement_id"] for row in result.lifecycle["owner_changes"]}
         outcomes = {("nation", row.nation_id): row.results for row in result.nation_decisions}
         outcomes.update({("settlement", row.settlement_id): row.results for row in result.settlement_decisions})
         updates = []
+        actual_boundary = []
         for choice in record.intent.choices:
             actor = choice.role, choice.entity_id
             after = _observation(closing, actor)
@@ -274,7 +284,17 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
             learner = controller.learner
             trace = packets[actor].trace if learner is not None and error is None else ()
             steps = ()
-            if learner is not None:
+            # Real joint packets keep the other actors' behaviour intact.
+            # Only a pending actor can receive further credit. If its command
+            # head reopened while another actor was forced, reuse the actual
+            # on-policy choice, without learning any post-budget decisions.
+            credit = not extending or actor in pending
+            if extending and credit and trace and not trace[0].forced:
+                first = trace[0]
+                actual_boundary.append((learner, first.state, first.action.index))
+                pending.remove(actor)
+                credit = False
+            if credit and learner is not None:
                 steps = settle(
                     episode_id, state.turn, actor, trace,
                     trace[0].state if trace else _start(state, actor, domains),
@@ -299,7 +319,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
             if emit is not None:
                 row = metrics[-1]
                 emit(dict(
-                    event="actor_turn", role=choice.role, actor_id=choice.entity_id,
+                    event="actor_turn", closure=extending, role=choice.role, actor_id=choice.entity_id,
                     turn=state.turn, period=periods[actor], status=choice.status,
                     credit_assignment=strategy.value,
                     commands=row.commands, decisions=row.decisions, forced=row.forced,
@@ -311,7 +331,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     raw_counts=[d.state.raw_count or len(d.state.head.valid_indices) for d in trace],
                     policy_counts=[len(d.state.head.valid_indices) for d in trace],
                 ))
-            if learner is not None and controller.mode == Mode.TRAIN:
+            if steps and controller.mode == Mode.TRAIN:
                 selected = training_batch(steps, learner.max_q, strategy)
                 if selected:
                     updates.append((learner, selected, sarsa))
@@ -321,32 +341,37 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 del controllers[actor]
                 periods[actor] += 1
                 del initial[actor]
+        for learner, following, index in actual_boundary:
+            learner.finish_rollout(following, index)
         for learner, selected, sarsa in updates:
             for step in selected:
                 learner.observe_transition(step)
             learner.learn_trajectory(selected[::-1] if reverse and not sarsa else selected)
-        if truncated:
-            # This runner always resets at the next call. Draw one on-policy
-            # boundary action only after all confirmed packets have settled.
+        if truncated or extending:
+            pending.clear()
             boundary = []
             for learner, selected, sarsa in updates:
                 last = selected[-1]
                 if not (sarsa and last.truncated and isinstance(learner, TDFalconLearner)):
                     continue
-                following = last.next_state
-                # The command head always offers STOP. A singleton forces a
-                # whole turn, whose unobserved reward cannot be invented.
-                if len(following.head.valid_indices) == 1:
-                    if not learner.finish_rollout(None, None):
-                        incomplete.append((last.role, last.actor_id))
+                actor = last.role, last.actor_id
+                if learner.eligibility.pending(actor):
+                    pending.add(actor)
+                    boundary.append((learner, last.next_state))
                 else:
-                    boundary.append((learner, following, learner.bootstrap_index(following)))
-            for learner, following, index in boundary:
-                learner.finish_rollout(following, index)
+                    learner.finish_rollout(last.next_state, None)
+            # If one actor has only STOP, the next joint step is required.
+            # Defer all draws to that packet. Otherwise sample all boundary
+            # actions before updating any shared model.
+            if all(len(state_.head.valid_indices) > 1 for _, state_ in boundary):
+                sampled = [(l, s, l.bootstrap_index(s)) for l, s in boundary]
+                for learner, following, index in sampled:
+                    learner.finish_rollout(following, index)
+                pending.clear()
         if emit is not None:
             emit(dict(event="turn", turn=state.turn, rust_ns=measured.rust_ns,
-                      turn_ns=perf_counter_ns() - started))
-        if truncated:
+                      closure=extending, turn_ns=perf_counter_ns() - started))
+        if (truncated or extending) and not pending:
             return report("truncated")
         state = closing
     return report("terminated")

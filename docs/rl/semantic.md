@@ -1,5 +1,7 @@
 # Etapy 3B i 3C — raport dla PM
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Baza 0d416019697b41249c6dc7cb65afd029a89cea11, gałąź feature/sequential-rl-infrastructure.
 Lokalny develop f281ff19ec514286d2af02f8b3eb1500b1402497. W policies różnicą
 na starcie były encoder.py i sequential.py. Graf starszy od źródeł nie
@@ -78,7 +80,7 @@ wybór i uczenie. environment_forced odróżnia przyczynę w Decision.
 
 ## Pomiary generalizacji
 
-Skrypt [semantic_probe.py](../../ml_brain/scripts/semantic_probe.py) bada dwa syntetyczne zadania
+Skrypt [semantic_probe.py](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/semantic_probe.py) bada dwa syntetyczne zadania
 z głowami buy/sell dla drewna oraz stop/subsidize dla skarbca.
 Cztery przykłady treningowe, cztery nowe, kolejność według seedów 7, 42,
 137. Osada ma 100, 200, 1400 lub 1500 drewna przy potrzebie 800, reszta
@@ -116,7 +118,7 @@ skuteczność polityki w grze.
 
 ## Czas i pamięć
 
-Skrypt [semantic_benchmark.py](../../ml_brain/scripts/semantic_benchmark.py) zapisuje też parametry środowiska. Scenariusz
+Skrypt [semantic_benchmark.py](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/semantic_benchmark.py) zapisuje też parametry środowiska. Scenariusz
 ml-brains-evaluation, seed 7, limit trzech poleceń, 10 pomiarów po
 rozgrzaniu. p95 jest tu maksimum. Wszystkie profile otrzymały identyczne
 domeny context. Mediana i p95 budowy pakietu w ms przy 16 reprezentantach.

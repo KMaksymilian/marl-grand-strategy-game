@@ -1,5 +1,7 @@
 # Batch A — uczenie osady w grze
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 ## Odtwarzanie
 
 Z katalogu głównego worktree feature/sequential-rl-infrastructure, baza dc34c69.

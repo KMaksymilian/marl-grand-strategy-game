@@ -1,5 +1,7 @@
 # P1 — wyniki eksperymentów gospodarczych
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 **Najsilniejszy wynik dotyczy magazynu.** Przy niezmienionym vigilance 0,999
 nowa reprezentacja odróżnia przeciwne proporcje produkcji. Poprawne decyzje
 w obu światach pojawiły się dopiero po dodaniu do treningu niezależnych

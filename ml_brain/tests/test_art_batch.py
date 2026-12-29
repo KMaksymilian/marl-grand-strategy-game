@@ -1,13 +1,11 @@
 """Compare the batched decision path against the original scalar search."""
-import os
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 import unittest
 
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
-from ml_brain.algorithms.td_falcon.art import Category, complement, search, winners
-from ml_brain.scripts.art_benchmark import DualRoleEnvironment, SCENARIO, SEED, opening
+from ml_brain.algorithms.td_falcon.art import Category, complement, search
 
 
 class Scalar(TDFalcon):
@@ -20,7 +18,8 @@ class TestArtBatch(unittest.TestCase):
         s = complement(state)
         encoded = tuple(map(complement, actions))
         expected = tuple(search(model._nodes, s, a, model.config)[0] for a in encoded)
-        self.assertEqual(expected, winners(model._nodes, s, encoded, model.config))
+        actual = model._memory.query(model._nodes, s, encoded)
+        self.assertEqual(expected, tuple(index for index, _ in actual))
         scores = tuple(model.predict_q(state, a) for a in actions)
         self.assertEqual(scores, model.score_actions(state, actions))
         self.assertEqual(max(scores), max(model.score_actions(state, actions)))
@@ -61,14 +60,3 @@ class TestArtBatch(unittest.TestCase):
                         self.assertEqual(a.read_bytes(), b.read_bytes())
                         model = TDFalcon.load(a)
                         self.compare(model, x, actions)
-
-    @unittest.skipUnless(os.getenv("SIMULATION_BRIDGE"), "requires simulation bridge")
-    def test_real_openings(self):
-        with DualRoleEnvironment(os.environ["SIMULATION_BRIDGE"], SCENARIO, command_limit=3) as env:
-            turn = env.reset(SEED)
-        for role in ("nation", "settlement"):
-            x, actions = opening(turn, role)
-            model = TDFalcon(Config(len(x), len(actions[0]), action_vigilance=.999))
-            for action in actions:
-                model.learn(x, action, .8)
-                self.compare(model, x, actions)

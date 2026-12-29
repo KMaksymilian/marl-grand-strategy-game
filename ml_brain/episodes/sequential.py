@@ -19,7 +19,7 @@ from ..policies.sequential import Decision, DecisionState, DomainConfig, build_p
 from ..policies.td_online import TDFalconLearner
 from .packet_lease import PacketLease, UnsafeDecisionError, require_idle
 from .rewards import RewardContext, RewardFunction, SettlementReward
-from .transitions import Actor, CreditAssignment, Discount, Transition, settle, training_batch
+from .transitions import Actor, Discount, Transition, settle, validate_packet, learning_steps
 
 
 class Mode(str, Enum):
@@ -180,14 +180,11 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 resolve: Callable[[Actor, int], Controller] | None = None,
                 emit: Callable[[dict], None] | None = None,
                 retain_trajectories: bool = True,
-                max_turns: int | None = None, reverse: bool = True,
+                max_turns: int | None = None,
                 actor_timeout_s: float = 30,
-                credit_assignment: CreditAssignment | None = None,
                 reward: RewardFunction = SettlementReward(), discount: Discount = Discount()) -> Report:
     """The caller owns env. Only a confirmed joint step can reach learning callbacks."""
     mode = Mode(mode)
-    if credit_assignment is not None:
-        credit_assignment = CreditAssignment(credit_assignment)
     if max_turns is not None and (type(max_turns) is not int or max_turns < 1):
         raise ValueError("max_turns must be a positive integer")
     state = env.reset(seed)
@@ -306,10 +303,6 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     steps = tuple(replace(step, control_period=periods[actor]) for step in steps)
                 if retain_trajectories:
                     trajectories[actor].extend(steps)
-            strategy = credit_assignment or (CreditAssignment.SARSA_LAMBDA
-                                              if isinstance(learner, TDFalconLearner)
-                                              else CreditAssignment.TURN_RETURN)
-            sarsa = strategy == CreditAssignment.SARSA_LAMBDA
             totals[actor] += feedback.value
             metrics.append(Metrics(
                 actor, state.turn, len(choice.actions), len(trace), sum(d.forced for d in trace),
@@ -321,7 +314,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 emit(dict(
                     event="actor_turn", closure=extending, role=choice.role, actor_id=choice.entity_id,
                     turn=state.turn, period=periods[actor], status=choice.status,
-                    credit_assignment=strategy.value,
+                    credit_assignment="sarsa_lambda",
                     commands=row.commands, decisions=row.decisions, forced=row.forced,
                     voluntary=row.decisions - row.forced, stops=row.stops, fallbacks=row.fallbacks,
                     invalid=int(error == "invalid_output"), reward=feedback.value,
@@ -332,27 +325,31 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                     policy_counts=[len(d.state.head.valid_indices) for d in trace],
                 ))
             if steps and controller.mode == Mode.TRAIN:
-                selected = training_batch(steps, learner.max_q, strategy)
-                if selected:
-                    updates.append((learner, selected, sarsa))
+                if isinstance(learner, TDFalconLearner):
+                    validate_packet(steps)
+                    updates.append((learner, steps))
+                else:
+                    selected = learning_steps(steps)
+                    if selected:
+                        updates.append((learner, selected))
             # After the lease has drained a SARSA fallback has no action, but
             # still carries a confirmed reward for the same control period.
-            if terminal or (error == "timeout" and not sarsa):
+            if terminal:
                 del controllers[actor]
                 periods[actor] += 1
                 del initial[actor]
         for learner, following, index in actual_boundary:
             learner.finish_rollout(following, index)
-        for learner, selected, sarsa in updates:
+        for learner, selected in updates:
             for step in selected:
                 learner.observe_transition(step)
-            learner.learn_trajectory(selected[::-1] if reverse and not sarsa else selected)
+            learner.learn_trajectory(selected)
         if truncated or extending:
             pending.clear()
             boundary = []
-            for learner, selected, sarsa in updates:
+            for learner, selected in updates:
                 last = selected[-1]
-                if not (sarsa and last.truncated and isinstance(learner, TDFalconLearner)):
+                if not (last.truncated and isinstance(learner, TDFalconLearner)):
                     continue
                 actor = last.role, last.actor_id
                 if learner.eligibility.pending(actor):

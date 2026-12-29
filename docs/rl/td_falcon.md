@@ -1,5 +1,7 @@
 # TD-FALCON Core
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 [Mapa równań i źródeł](td_falcon_sources.md) · [Eksperymenty i benchmark](td_falcon_results.md) · [Kontrakt Sequential RL](README.md)
 
 ## Użycie

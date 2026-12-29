@@ -1,5 +1,7 @@
 # Kontrola magazynu i zatrudnienia w symulacji Rust
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Przy tej samej sumie strat 18 mieszkańcy mogą zaspokoić 100% albo 0% potrzeb.
 Rozstrzyga to, który materiał przepadł. Różnicę widać dopiero w następnej turze.
 

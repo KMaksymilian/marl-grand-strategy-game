@@ -1,5 +1,7 @@
 # Wybór lokalizacji w economic_v2
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 CandidatePacket przekazuje legalne pola wybranego typu budynku. PolicySpace
 z wersją economic-v2 ogranicza ich liczbę parametrem top_k (8, None dla
 pełnej kontroli). Profil M2 zachowuje wcześniejszy ranking biomu.

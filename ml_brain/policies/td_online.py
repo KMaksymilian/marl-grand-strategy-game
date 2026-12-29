@@ -1,4 +1,4 @@
-"""Translate bounded semantic heads and frozen raw returns to TD-FALCON."""
+"""Encode legal settlement decisions and update SARSA eligibility traces."""
 
 import json
 from collections.abc import Callable
@@ -8,7 +8,6 @@ from ..algorithms.td_falcon import Mode, Scale, TDFalcon
 from ..episodes.transitions import Transition
 from .eligibility import Eligibility
 from .encoding import Encoder
-from .context import family
 from .sequential import DecisionState
 
 
@@ -85,13 +84,6 @@ class TDFalconLearner:
             finished(event["select_ns"])
         return index
 
-    def max_q(self, state: DecisionState) -> float:
-        start = perf_counter_ns()
-        raw = self.scale.decode(self.encoder.max_q(self.model, state))
-        if self.emit is not None:
-            self.emit(dict(event="bootstrap", bootstrap=raw, bootstrap_ns=perf_counter_ns()-start))
-        return raw
-
     def observe_transition(self, transition: Transition) -> None:
         self.observed += 1
 
@@ -103,42 +95,5 @@ class TDFalconLearner:
         return True
 
     def learn_trajectory(self, steps: tuple[Transition, ...]) -> None:
-        if self.mode == Mode.EVAL:
-            return
-        if steps and steps[0].target is None:
+        if self.mode == Mode.TRAIN:
             self.eligibility.accept(self, steps)
-            return
-        prepared = []
-        for step in steps:
-            if step.fallback or step.forced:
-                continue
-            if step.action is None or step.action.head != step.state.head or step.target is None:
-                raise ValueError("expected selected action and frozen target")
-            try:
-                encoded = self.scale.encode(step.target)
-            except ValueError as exc:
-                context = dict(role=step.role, actor_id=step.actor_id, turn=step.turn_id,
-                               decision=step.decision_index, target=step.target, bound=self.scale.bound)
-                if self.emit is not None:
-                    self.emit(dict(event="overflow", **context))
-                raise ValueError(f"invalid raw target {context}") from exc
-            prepared.append((step, self.encoder.state(step.state),
-                             self.encoder.action(step.state, step.action.index), encoded))
-        for step, state, action, target in prepared:
-            if self.emit is None:
-                self.model.learn(state, action, target)
-                continue
-            start = perf_counter_ns()
-            category, q, new = self.model.learn_details(state, action, target)
-            duration = perf_counter_ns()-start
-            count = len(self.model._nodes)
-            if category is None:
-                key = family(step.state)
-                self.created[key] = self.created.get(key, 0) + 1
-            elif category < self.opening_categories:
-                self.prior_reuse += 1
-            self.emit(dict(event="update", turn=step.turn_id, decision=step.decision_index,
-                           target=step.target, encoded_target=target, q_before=q, q_after=new,
-                           abs_td=abs(target-q), change=abs(new-q), created=category is None,
-                           categories=count, category=count-1 if category is None else category,
-                           learn_ns=duration))

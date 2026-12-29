@@ -1,5 +1,7 @@
 # Rozliczenie przerwanego przebiegu SARSA(λ)
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Runner resetuje symulację przy każdym wywołaniu. Dlatego zapisuje model po
 rozliczeniu przebiegu. Checkpoint batch zawiera również licznik epizodów,
 kontrakt i pozycję w metrykach. Wznowienie wykorzystuje RNG zapisany w modelu

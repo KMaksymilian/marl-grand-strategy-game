@@ -35,6 +35,7 @@ class DecisionState:
     raw_count: int | None = None
     policy_count: int | None = None
     projection: str | None = None
+    construction_sites: tuple[tuple[str, tuple[int, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,8 +64,11 @@ def _domain(packet, observation, domains):
     gold, stock = raw.nation_budget()
     if domains is None:
         return dict(head=Head(stage), available_gold=gold, available_stock=stock)
+    sites = ()
+    if domains.space and domains.space.version == "economic-v2" and stage.parameter in ("site", "building_type"):
+        sites = tuple(raw.construction_sites().items())
     raw = raw.stage
-    return dict(head=Head(domains.project(packet, observation)), domains=domains,
+    return dict(construction_sites=sites, head=Head(domains.project(packet, observation)), domains=domains,
                 available_gold=gold, available_stock=stock,
                 raw_count=len(raw.options), policy_count=len(stage.options))
 

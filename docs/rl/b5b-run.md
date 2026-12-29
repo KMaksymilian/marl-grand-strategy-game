@@ -1,5 +1,7 @@
 # Odtworzenie B.5B
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Wykonuj z katalogu głównego checkoutu B.5B w PowerShell. Pomiary wykonano na Windows, Python 3.13 i RTX 4070 Ti SUPER. Potrzebny jest PyTorch z CUDA, opis instalacji w [B.5A](b5_rust.md). Ścieżka PYTHONPATH zakłada lokalną instalację do .local/gpu. Przy instalacji w środowisku pomiń tę linię. Duże pliki pozostają w ignorowanym target. Skrypty używają wyłącznie lokalnych danych. Usług JEV i OpenAI nie wywołuje żadne z poniższych poleceń.
 
 ~~~powershell

@@ -83,14 +83,12 @@ class Config:
     action_beta: float = 1.
     tracking: bool = False
     saturation: float = .01
-    backend: str = "python"
+    backend: str = "cpu"
     device: str | None = None
 
     def __post_init__(self):
-        if self.backend not in ("python", "cpu", "cuda", "auto"):
+        if self.backend not in ("cpu", "cuda", "auto"):
             raise ValueError("unknown ART backend")
-        if self.backend == "python" and self.device is not None:
-            raise ValueError("python backend takes no device")
         for n in self.state_dim, self.action_dim, self.epsilon_steps:
             if type(n) is not int or n <= 0:
                 raise ValueError("expected positive dimension or schedule length")
@@ -132,38 +130,3 @@ def search(nodes: list[Category], s: Vector, a: Vector, cfg: Config) -> tuple[in
         if cfg.tracking:
             rho = max(rho, min(1., nextafter(ms, 1.)))
     return None, len(nodes)
-
-
-def winners(nodes: list[Category], s: Vector, actions: Sequence[Vector],
-            cfg: Config) -> tuple[int | None, ...]:
-    """Reuse the state channel only for this decision, never across updates."""
-    if cfg.tracking:
-        # Even rejected categories affect subsequent thresholds.
-        return tuple(search(nodes, s, a, cfg)[0] for a in actions)
-
-    eligible = []
-    for i, node in enumerate(nodes):
-        sm = fsum(map(min, s, node.state))
-        if cfg.state_vigilance == 1:
-            if s != node.state:
-                continue
-        elif sm / cfg.state_dim < cfg.state_vigilance:
-            continue
-        activation = cfg.state_share * sm / (cfg.state_alpha + fsum(node.state))
-        eligible.append((i, node.action, activation, cfg.action_alpha + fsum(node.action)))
-
-    def winner(a):
-        best, index = -1., None
-        for i, weights, activation, denominator in eligible:
-            am = fsum(map(min, a, weights))
-            if cfg.action_vigilance == 1:
-                if a != weights:
-                    continue
-            elif am / cfg.action_dim < cfg.action_vigilance:
-                continue
-            score = activation + (1-cfg.state_share) * am / denominator
-            if score > best:  # Stable first maximum, as in sorted((-score, i, ...)).
-                best, index = score, i
-        return index
-
-    return tuple(map(winner, actions))

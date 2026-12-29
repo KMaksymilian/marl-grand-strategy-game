@@ -8,12 +8,25 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from ml_brain.algorithms.td_falcon import Config, Mode, TDFalcon
-from ml_brain.algorithms.td_falcon.art import Category, complement
+from ml_brain.algorithms.td_falcon.art import Category, complement, search
 
 try:
     import torch
 except ImportError:
     torch = None
+
+
+class SearchReference(TDFalcon):
+    """Use exact sorted search for every action, independently of tensor search."""
+
+    def _lookup(self, state, action):
+        encoded_state, encoded_action = complement(state), complement(action)
+        index, rejected = search(self._nodes, encoded_state, encoded_action, self.config)
+        q = self.config.initial_q if index is None else self._nodes[index].value[0]
+        return encoded_state, encoded_action, index, rejected, q
+
+    def score_actions(self, state, legal_actions):
+        return tuple(self.predict_q(state, action) for action in legal_actions)
 
 
 @unittest.skipUnless(torch, "requires PyTorch")
@@ -23,7 +36,7 @@ class TensorTests(unittest.TestCase):
     def test_thresholds_and_stable_tie(self):
         for rho in (nextafter(.75, 0), .75, nextafter(.75, 1), 1.):
             cfg = Config(1, 1, state_vigilance=rho, action_vigilance=rho)
-            ref = TDFalcon(cfg)
+            ref = SearchReference(cfg)
             vec = TDFalcon(replace(cfg, backend=self.backend))
             for model in ref, vec:
                 model._nodes = [Category(complement((v,)), complement((v,)),
@@ -39,7 +52,7 @@ class TensorTests(unittest.TestCase):
             cfg = Config(7, 3, state_vigilance=rho, action_vigilance=rho,
                          state_beta=.3, action_beta=.7, tracking=tracking)
             rng = Random(31)
-            ref = TDFalcon(cfg)
+            ref = SearchReference(cfg)
             vec = TDFalcon(replace(cfg, backend=self.backend))
             with TemporaryDirectory() as folder:
                 path = Path(folder)/"snapshot"

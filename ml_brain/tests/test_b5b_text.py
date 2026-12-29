@@ -14,6 +14,27 @@ from ml_brain.policies.context import provide
 from ml_brain.policies.sequential import DomainConfig, build_packet
 from ml_brain.tests.helpers.jev import SETTLEMENT, STAFFING, make_context, response
 from ml_brain.tests.test_brains_openai import completion
+from ml_brain.contracts import DecisionContext
+
+
+def context(turn):
+    contract = turn.decision_contract
+    return DecisionContext(turn.turn, 0, "settlement", turn.settlement_action_types,
+                           0, float("inf"), contract.command_limit, contract.settlements[0], contract.version)
+
+
+def packet(turn, kind, space=None, last=False):
+    def select(state):
+        stage = state.head.stage
+        indices = state.head.valid_indices
+        if stage.parameter == "type":
+            return indices[stage.options.index("stop" if state.commands else kind)]
+        if stage.parameter == "more":
+            return indices[stage.options.index("add" if len(state.history) == 1 else "done")]
+        return indices[-1 if last and stage.parameter in ("workers", "site") else 0]
+
+    return build_packet(turn.settlement_observations[0], context(turn), turn.turn_limit-turn.turn,
+                        select, domains=DomainConfig(space=space))
 
 
 class ContextualText(unittest.TestCase):
@@ -87,7 +108,6 @@ class ContextualText(unittest.TestCase):
         from dataclasses import replace
         from time import monotonic
         from ml_brain.contracts import SettlementDecision, TurnRequest
-        from ml_brain.scripts.b5b_probe import context, packet
         from ml_brain.scripts.batch import Plan, derive, environment
 
         def position(view):

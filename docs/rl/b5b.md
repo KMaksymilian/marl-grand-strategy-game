@@ -38,7 +38,7 @@ Wspólnym wejściem jest [provide](../../ml_brain/policies/context.py). Zwraca n
 
 ## Mapa decyzji
 
-We wszystkich wierszach model dostaje etap, komendę, historię i liczbę pozostałych poleceń. Kod numeryczny przechowuje dwie pozycje historii i rekurencyjny skrót nadmiaru. Parametry procentowe i strategie są opcjonalnymi projekcjami. Pełny spis syntetycznych przypadków obejmuje 27 poleceń i 30 nazw parametrów w [teście](../../ml_brain/tests/test_b5b_context.py). Nie wszystkie występują w każdym scenariuszu.
+We wszystkich wierszach model dostaje etap, komendę, historię i liczbę pozostałych poleceń. Kod numeryczny przechowuje dwie pozycje historii i rekurencyjny skrót nadmiaru. Parametry procentowe i strategie są opcjonalnymi projekcjami. Pełny spis syntetycznych przypadków obejmuje 27 poleceń i 30 nazw parametrów w [teście](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/tests/test_b5b_context.py). Nie wszystkie występują w każdym scenariuszu.
 
 | Komenda | Parametry | Grupa, przesłanka wyboru i ograniczenia |
 |---|---|---|

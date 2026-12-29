@@ -1,5 +1,7 @@
 # P1 — kontekst decyzji gospodarczych
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Profil `economic_v2` jest opcjonalny. Ustaw `"profile": "economic_v2"`
 w konfiguracji batch lub `--profile economic_v2` w td_falcon_online.
 Oba programy włączają prognozę w sesji Rust i używają kontraktu decyzji V3.

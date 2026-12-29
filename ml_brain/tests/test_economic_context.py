@@ -12,7 +12,7 @@ from ml_brain.tests.test_online_runner import BRIDGE
 @unittest.skipUnless(BRIDGE.is_file(), "Build simulation_bridge")
 class EconomicContext(unittest.TestCase):
     def setUp(self):
-        self.p = Plan(profile="economic_v2", command_limit=3)
+        self.p = Plan()
         self.env = environment(self.p)
         self.addCleanup(self.env.close)
         self.start = self.env.reset(42)
@@ -38,11 +38,11 @@ class EconomicContext(unittest.TestCase):
                 value = stage.options[0]
             return state.head.valid_indices[stage.options.index(value)]
 
-        choice, decisions = build_packet(self.obs, ctx, 3, choose, domains=training_domains(self.p.profile, 16),
+        choice, decisions = build_packet(self.obs, ctx, 3, choose, domains=training_domains(self.p.bins),
                                  forecast=self.env.forecast)
         from ml_brain.policies.rl import replay_trace
         self.assertEqual(replay_trace(self.obs, ctx, tuple(d.action for d in decisions),
-                                      domains=training_domains(self.p.profile, 16),
+                                      domains=training_domains(self.p.bins),
                                       forecast=self.env.forecast), choice)
         self.assertEqual(choice["actions"][0]["workers"], 0)
         opening = self.obs["economic_forecast"]
@@ -70,8 +70,6 @@ class EconomicContext(unittest.TestCase):
         self.assertNotEqual(totals(alternative, "Grain"), totals(other, "Grain"))
 
     def test_schemas_and_rejection(self):
-        v1 = encoder_for(replace(self.p, profile="contextual"), self.start)
-        self.assertNotEqual(v1.schema()["id"], self.encoder.schema()["id"])
         self.assertEqual(self.encoder.schema()["context_version"], 2)
         with self.assertRaisesRegex(ValueError, "stale"):
             self.env.forecast(1, 0, [], [])

@@ -1,5 +1,7 @@
 # Kontrole syntetyczne TD-FALCON
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Uruchomienie z katalogu repozytorium poleceniem
 `python -m ml_brain.scripts.td_falcon_experiments`. Wyniki dla Python 3.13.5.
 Każdy wiersz to osobny model, 600 epizodów treningu i 300 epizodów

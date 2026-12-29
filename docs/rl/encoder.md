@@ -1,6 +1,8 @@
 # Etap 3 — encoder Sequential TD-FALCON
 
-[Implementacja](../../ml_brain/policies/encoder.py) przyjmuje wyłącznie migawkę
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
+[Implementacja](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/policies/encoder.py) przyjmuje wyłącznie migawkę
 DecisionState z bieżącego kursora. Nie czyta mostu, przejść, nagród ani wyników
 rozliczenia. Za widoczność pól odpowiada kontrakt obserwacji aktora. Dodanie do
 niej prywatnego pola zmieni skrót. Encoder nie służy do filtrowania stanu świata.
@@ -76,7 +78,7 @@ python -m unittest discover -s ml_brain/tests -v
 python -m ml_brain.scripts.benchmark_encoder --bridge target/debug/simulation_bridge.exe > docs/rl/encoder_results.json
 ```
 
-[Skrypt](../../ml_brain/scripts/benchmark_encoder.py) i [wyniki](encoder_results.json)
+[Skrypt](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/benchmark_encoder.py) i [wyniki](encoder_results.json)
 dotyczą scenariusza ml-brains-evaluation, tury otwarcia, seedów 7 i 42,
 odpowiednio osad 0 i 1. Państwo miało 4 opcje typu, osady po 6. Dla każdej
 z 26 pozycji zasobu przy publikacji ofert odtwarzamy wybór strony. Etykieta

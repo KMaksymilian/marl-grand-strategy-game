@@ -1,5 +1,7 @@
 # Jeden priorytet magazynowy w TD-FALCON na CUDA
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 M0 Compact i M2 Contextual nie nauczyły się wybierać lepszego priorytetu
 w nowych stanach. W podstawowym zestawie oba priorytety były legalne,
 a M2 rozróżniał potrzeby osady i oba wektory akcji. Pierwszą utratę sygnału

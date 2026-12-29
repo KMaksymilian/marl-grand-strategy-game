@@ -1,5 +1,7 @@
 # Batch B — problemy, diagnoza i plan naprawczy B.5
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Punkt odniesienia to lokalny commit `fd88d10`. [Przekazanie projektu](PM-HANDOFF.md) zawiera kolejkę i zasady pracy. Ten dokument oddziela błędy implementacji od obserwacji eksperymentalnych. Propozycje i progi docelowe nie są wynikami.
 
 **Najważniejsza decyzja.** Jeden agent powinien zmierzyć i usunąć zbędną pracę podczas wyboru akcji. Równolegle drugi powinien pokazać na kontrolowanych poleceniach, że w badanym świecie da się poprawić dobrobyt. Oba pytania da się zacząć badać bez kolejnego długiego treningu. Jeżeli osada nie ma osiągalnej ścieżki poprawy w 25 turach, samo szybsze przeszukiwanie pamięci nie rozwiąże problemu.
@@ -30,7 +32,7 @@ TRAIN zajął 4837,3 s, EVAL 612,2 s. Suma 90 min 49 s pomija checkpointy, nieuk
 
 **Proponowana naprawa w pierwszym małym commicie**
 
-1. Sprawdź odbiorców pól zdarzeń w [batch_metrics.py](../../ml_brain/episodes/batch_metrics.py) i [td_falcon_online.py](../../ml_brain/scripts/td_falcon_online.py). Prosta podmiana flagi może odebrać metrykom parametr i opcje potrzebne do liczenia kolizji.
+1. Sprawdź odbiorców pól zdarzeń w [batch_metrics.py](../../ml_brain/episodes/batch_metrics.py) i [td_falcon_online.py](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/td_falcon_online.py). Prosta podmiana flagi może odebrać metrykom parametr i opcje potrzebne do liczenia kolizji.
 2. Rozdziel tanie dane decyzji od kosztownej diagnostyki. Indeks, parametr, status wymuszenia, rozmiar domeny i informację o duplikatach pobieraj z już przygotowanych obiektów. Nie materializuj pełnej domeny Rust.
 3. Dla wyboru zachłannego zwracaj opcjonalne dane zwycięzcy i dopasowania z wykonanego wyszukiwania. Podczas eksploracji lub braku pomiaru oznacz brak danych. Nie wpisuj zera jako informacji o braku rezonansu.
 4. Zmierz zewnętrznym zegarem całe select_action wraz z emit. Osobno raportuj kodowanie, wyszukiwanie, diagnostykę, bootstrap i learn. Ustal, czy get_metrics skanuje wszystkie Q przy każdym wywołaniu. Wyłącz zapisy ciężkich danych poza próbkami diagnostycznymi.

@@ -278,7 +278,7 @@ class CandidatePacket:
             return None
         kind = cast(str | None, self._pending.get("type"))
         if kind == "construct":
-            sites = self._construction_sites()
+            sites = self.construction_sites()
             building_type = self._pending.get("building_type")
             if building_type is None:
                 return CandidateStage("building_type", tuple(sites))
@@ -298,7 +298,7 @@ class CandidatePacket:
         types = ["stop"]
         if self._subsidy is not None and self._gold:
             types.append("subsidize")
-        if self._construction_sites():
+        if self.construction_sites():
             types.append("construct")
         return CandidateStage("type", (*types, *(kind for kind in self._extra if self._available(kind))))
 
@@ -436,7 +436,7 @@ class CandidatePacket:
                     return CandidateStage(name, range(minimum, maximum + 1))
         return CandidateStage(name, _parameter_options(domains, excluded))
 
-    def _construction_sites(self) -> dict[str, tuple[int, ...]]:
+    def construction_sites(self) -> dict[str, tuple[int, ...]]:
         if self._complete and self._groups and self._next_project is None:
             return {}
         sites_by_type = {}

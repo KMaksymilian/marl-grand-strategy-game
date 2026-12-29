@@ -21,14 +21,12 @@ from ..algorithms.td_falcon.checkpoint import read_weights
 from ..environment import DualRoleEnvironment
 from ..episodes.batch_metrics import BatchMetrics
 from ..episodes.model_registry import ModelRegistry
-from ..episodes.sequential import Controller, CreditAssignment, Discount, Mode, _start, run_episode
-from ..algorithms.td_falcon.partition import Partitioned
-from ..policies.encoding.contextual import ContextEncoder
-from ..policies.encoding import Encoder, Profile
+from ..episodes.sequential import Controller, Discount, Mode, _start, run_episode
+from ..policies.encoding import Encoder
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 from ..policies.discretization import training_domains
 from ..policies.td_online import TDFalconLearner
-from .td_falcon_online import learning_contract, fine_tune, trace_options
+from ..episodes.training import learning_contract, fine_tune, trace_options
 
 
 @dataclass(frozen=True)
@@ -45,10 +43,9 @@ class Plan:
     eval_every: int = 10
     validation: int = 3
     trace: bool = False
-    backend: str = "python"
+    backend: str = "cpu"
     device: str | None = None
     validation_seed: int = 0
-    profile: str = "compact"
     bins: int = 16
     command_limit: int = 3
     state_vigilance: float = .999
@@ -60,7 +57,6 @@ class Plan:
     lambda_environment: float = .95
     lambda_internal: float = 1.
     trace_horizon_turns: int = 10
-    credit_assignment: str = "sarsa_lambda"
     epsilon_start: float = .2
     epsilon_end: float = .02
     epsilon_steps: int = 1000
@@ -78,9 +74,10 @@ class Plan:
                     raise ValueError(key)
             elif type(default) != type(v) or v == "":
                 raise ValueError(key)
-        if self.backend not in ("python", "cpu", "cuda", "auto"):
+        if self.bins != Plan.bins or self.command_limit != Plan.command_limit:
+            raise ValueError("economic_v2 requires 16 bins and a three-command limit")
+        if self.backend not in ("cpu", "cuda"):
             raise ValueError("unknown backend")
-        CreditAssignment(self.credit_assignment)
         Discount(self.gamma_internal, self.gamma_turn)
         if not (0 <= self.lambda_environment <= 1 and 0 <= self.lambda_internal <= 1):
             raise ValueError("lambda must be in [0,1]")
@@ -95,16 +92,14 @@ def derive(seed, stream, index=0):
 
 def environment(p):
     return DualRoleEnvironment(os.getenv("SIMULATION_BRIDGE", "target/debug/simulation_bridge.exe"),
-                               p.scenario, command_limit=p.command_limit, economic_context=p.profile == "economic_v2")
+                               p.scenario, command_limit=p.command_limit, economic_context=True)
 
 
 def encoder_for(p, state):
     if p.actor not in state.settlement_observations:
         raise ValueError(f"unknown settlement {p.actor}")
-    start = _start(state, ("settlement", p.actor), training_domains(p.profile, p.bins))
-    if p.profile in ("compact", "detailed"):
-        return Encoder(start, Profile(p.profile))
-    return ContextEncoder(start, p.profile)
+    start = _start(state, ("settlement", p.actor), training_domains(p.bins))
+    return Encoder(start)
 
 
 def setup(p):
@@ -116,10 +111,9 @@ def setup(p):
                     alpha_td=p.alpha_td, epsilon_start=p.epsilon_start, epsilon_end=p.epsilon_end,
                     epsilon_steps=p.epsilon_steps, backend=p.backend, device=p.device)
     contract = learning_contract(encoder, config, scale=p.scale, gamma_turn=p.gamma_turn,
-                                 gamma_internal=p.gamma_internal, credit_assignment=p.credit_assignment,
+                                 gamma_internal=p.gamma_internal,
                                  command_limit=p.command_limit, **trace_options(p))
-    if isinstance(encoder, ContextEncoder):
-        contract["projection"] = json.loads(json.dumps(encoder.schema()))
+    contract["projection"] = json.loads(json.dumps(encoder.schema()))
     return config, dict(contract=contract, schema=encoder.schema()["id"], model_seed=model_seed,
                         scenario_sha=sha256(Path(p.scenario).read_bytes()).hexdigest(),
                         seeds="sha256-v1", bots="reference-v1")
@@ -154,9 +148,8 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
 
         report = run_episode(env, seed=seed, policy_seed=bots, resolve=resolve, episode_id=label,
                              actor_timeout_s=actor_timeout, max_turns=limit,
-                             domains=training_domains(p.profile, p.bins), reward=log.reward,
+                             domains=training_domains(p.bins), reward=log.reward,
                              discount=Discount(p.gamma_internal, p.gamma_turn),
-                             credit_assignment=CreditAssignment(p.credit_assignment),
                              emit=log, retain_trajectories=False)
         if report.failure:
             raise RuntimeError(report.failure)
@@ -169,8 +162,8 @@ def episode(root, p, registry, schema, n, limit, validation=None, *, actor_timeo
     summary.update(episode=n, actor_timeout=actor_timeout, mode=mode, seed=seed, policy_seed=bots, model_id=p.model_id,
                    role=actor[0], actor=p.actor, scenario=p.scenario, turns=report.turns, closure_turns=report.closure_turns,
                    reason=report.reason, elapsed_s=elapsed, turns_per_s=report.turns/elapsed)
-    device = getattr(model._memory, "device", "cpu")
-    summary.update(backend=device.type if model._memory else "python", device=str(device), dtype="float64",
+    device = model._memory.device
+    summary.update(backend=device.type, device=str(device), dtype="float64",
                    decisions_per_s=log.counts["voluntary"] / elapsed,
                    updates_per_s=summary["changes"]["updates"] / elapsed)
     if str(device).startswith("cuda"):
@@ -233,15 +226,15 @@ def read(root, *, importing=False):
     n = int((root / "latest").read_text())
     folder = root / f"cp-{n}"
     state = json.loads((folder / "manifest.json").read_text())
-    if (state.pop("digest") != digest(state) or state["version"] != 1
+    if state.get("version") == 1:
+        raise ValueError("Retired experiment schema. Open this checkpoint with Git revision d75fd18.")
+    if (state.get("version") != 2 or state.pop("digest", None) != digest(state)
             or state["episode"] != n or state["next_episode"] != n+1
             or state["model_hash"] != sha256((folder / "model.json").read_bytes()).hexdigest()):
         raise ValueError("invalid experiment checkpoint")
     if metrics_digest(root / "episodes.jsonl", state["metrics_offset"]) != state["metrics_hash"]:
         raise ValueError("inconsistent metrics")
     path = folder / "model.json"
-    if state["plan"]["profile"] == "partitioned":
-        return state, Partitioned.load(path, importing=importing)
     return state, read_weights(path)[1] if importing else TDFalcon.load(path)
 
 
@@ -289,14 +282,14 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
             options["device"] = device
         p = Plan(**options)
         cfg, identity = setup(p)
-        model = Partitioned(cfg) if p.profile == "partitioned" else TDFalcon(cfg)
-        state = dict(version=1, plan=asdict(p), identity=identity, episode=0, turns=0,
+        model = TDFalcon(cfg)
+        state = dict(version=2, plan=asdict(p), identity=identity, episode=0, turns=0,
                      sha=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
         if source:
             old, weights = read(source, importing=True)
             if old["identity"]["schema"] != identity["schema"] or old["plan"]["scale"] != p.scale:
                 raise ValueError("incompatible import")
-            model = weights.fine_tune(cfg) if isinstance(weights, Partitioned) else fine_tune(weights, cfg)
+            model = fine_tune(weights, cfg)
             state["import_hash"] = old["model_hash"]
             state["import_updates"] = model.get_metrics()["updates"]
         root.mkdir(parents=True)
@@ -308,10 +301,6 @@ def run(action, root, config=None, until=None, source=None, seconds=None, actor_
             return state
         p = Plan(**state["plan"])
         cfg, identity = setup(p)
-        if "backend" not in state["plan"]:
-            # Batch B predates selectable execution. Only scalar Python was available.
-            state["identity"]["contract"]["config"].update(backend="python", device=None)
-            state["plan"] = asdict(p)
         if (identity != state["identity"] or cfg != model.config
                 or state["counters"] != model.get_metrics()):
             raise ValueError("experiment contract changed")
@@ -367,7 +356,7 @@ if __name__ == "__main__":
             cmd.add_argument("--actor-timeout", type=int, default=30)
         if action in ("train", "fine-tune"):
             cmd.add_argument("--config", type=Path)
-            cmd.add_argument("--backend", choices=("python", "cpu", "cuda", "auto"))
+            cmd.add_argument("--backend", choices=("cpu", "cuda"))
             cmd.add_argument("--device")
         if action in ("train", "fine-tune", "resume"):
             cmd.add_argument("--seconds", type=int)

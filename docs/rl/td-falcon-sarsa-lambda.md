@@ -1,5 +1,7 @@
 # Sequential TD-FALCON z SARSA(λ)
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 W B.5B oba profile wybrały lepszy priorytet w **12 z 12** prób walidacyjnych.
 Dawny TURN_RETURN osiągnął 4/12. W osobnej próbie z dobrowolnymi decyzjami
 w każdej turze błąd z dziesiątej tury zmienił Q pierwszej decyzji.

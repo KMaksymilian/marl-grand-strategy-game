@@ -75,8 +75,8 @@ def _budget(obs, actions, kind, items):
     return gold, stock
 
 
-def training_domains(profile, bins):
-    space = PolicySpace(version="economic-v2", single_offer=False, storage=False) if profile == "economic_v2" else None
+def training_domains(bins=16):
+    space = PolicySpace(version="economic-v2", single_offer=False, storage=False)
     return DomainConfig(bins, space=space)
 
 
@@ -350,7 +350,7 @@ class PolicyPacket:
             if kind == "construct" and name == "site":
                 from .sites import rank
                 return CandidateStage(name, rank(self.obs, pending["building_type"], domain, self.space.top_k,
-                                                 self.raw._construction_sites()))
+                                                 self.raw.construction_sites()))
         if kind == "construct" and name == "site" and self.space.top_k is not None:
             return CandidateStage(name, rank_sites(self.obs, pending["building_type"], domain, self.space.top_k))
         if kind in TRADE and self._restrict_trade:

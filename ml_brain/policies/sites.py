@@ -1,6 +1,5 @@
 """Local site descriptors. Only the V3 cursor defines legal construction sites."""
 from collections import Counter
-import json
 
 from .encoding.dynamic import _bits, _code
 from .numeric import _scale
@@ -102,16 +101,10 @@ _EMPTY = dict.fromkeys(describe(
 
 def extend(obs, state, view):
     data = {}
-    groups = {}
-    if view["parameter"] in ("site", "building_type"):
-        claimed = [json.loads(c)["position"] for c in state.commands if json.loads(c)["type"] == "construct"]
-        for group in json.loads(state.candidates).get("construct", ()):
-            groups[group["building_type"]] = tuple(
-                i for i in group["sites"] if obs["territory"][i].get("position") not in claimed)
-        if view["parameter"] == "site":
-            kind = view["pending"]["building_type"]
-            legal = groups.get(kind, state.head.stage.options)
-            data = describe(obs, kind, legal, groups)
+    groups = dict(state.construction_sites)
+    if view["parameter"] == "site":
+        kind = view["pending"]["building_type"]
+        data = describe(obs, kind, groups[kind], groups)
     for c in view["candidates"]:
         features = c["features"]
         features.update(("site."+key, v) for key, v in data.get(c["value"], _EMPTY).items())

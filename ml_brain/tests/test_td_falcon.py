@@ -8,7 +8,6 @@ import unittest
 from ml_brain.algorithms.td_falcon import Config, Mode, Scale, TDFalcon, bounded_q
 from ml_brain.algorithms.td_falcon.art import choice, complement, fuzzy_and, match, update
 from ml_brain.contracts import DecisionContext
-from ml_brain.episodes.transitions import CreditAssignment, Kind, Transition, training_batch
 from ml_brain.policies.sequential import initial_state
 
 S = (0.0,)
@@ -125,30 +124,6 @@ class FalconTest(unittest.TestCase):
             scale.encode(-5.)
         with self.assertRaises(ValueError):
             scale.decode(1.1)
-
-    def test_raw_bootstrap_and_terminal(self):
-        scale = Scale(4.)
-        context = DecisionContext(2, 7, "nation", ("subsidize",), 0, float("inf"),
-                                  candidates={"subsidize": {"settlement_ids": [3], "gold_max": 5}})
-        state = initial_state({"turn": 2, "nation_id": 7, "treasury": 5}, context, 3)
-        first = Transition("e", 2, "nation", 7, 0, state, None, state, Kind.COMMAND, 0., 1.)
-        last = replace(first, decision_index=1, kind=Kind.TERMINAL,
-                       reward=-1., discount=0., next_state=None)
-        for strategy in (CreditAssignment.TURN_RETURN, CreditAssignment.ONE_STEP_TD):
-            model = TDFalcon(Config(1, 1, initial_q=.75))
-
-            def bootstrap(_):
-                return scale.decode(model.predict_q(S, A))
-
-            batch = training_batch((first, last), bootstrap, strategy)
-            expected = -1. if strategy == CreditAssignment.TURN_RETURN else 2.
-            self.assertEqual([edge.target for edge in batch], [expected, -1.])
-            for edge in batch:
-                model.learn(S, (float(edge.decision_index),), scale.encode(edge.target))
-            self.assertLess(model.predict_q(S, B), .75)
-            self.assertEqual((last.reward, last.target), (-1., None))
-        turn = replace(first, kind=Kind.TURN, reward=-1., discount=.5)
-        self.assertEqual(training_batch((turn,), lambda _: scale.decode(.75))[0].target, 0.)
 
     def test_numeric_boundaries(self):
         from ml_brain.algorithms.td_falcon.art import normalize, l1

@@ -4,7 +4,7 @@ import json
 from math import fsum, isclose
 
 from .rewards import SettlementReward, _utilities
-from ..scripts.td_falcon_online import Diagnostics
+from .training import Diagnostics
 
 
 def economy(obs):

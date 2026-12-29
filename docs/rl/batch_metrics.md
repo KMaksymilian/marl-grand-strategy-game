@@ -1,5 +1,7 @@
 # Metryki i kolizje Sequential TD-FALCON
 
+> Eksperyment historyczny na rewizji `d75fd18`. Aktualny trening opisuje [instrukcja batch](batch.md).
+
 Polecenie `python -m ml_brain.scripts.batch_report target/b0` czyta
 `episodes.jsonl` i zapisuje lokalny `curves.html` z 12 wykresami SVG.
 Po najechaniu na punkt widać dokładną wartość. Kolejne argumenty to katalogi

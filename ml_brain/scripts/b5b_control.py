@@ -11,7 +11,7 @@ from ..episodes.sequential import Controller, DemoAgent, Mode, run_episode
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 from ..policies.sequential import DomainConfig
 from ..policies.td_online import TDFalconLearner
-from .batch import Plan, derive, encoder_for, environment, read
+from .batch import Plan, training_domains, derive, encoder_for, environment, read
 
 
 class Control(DemoAgent):
@@ -73,7 +73,7 @@ def control(policy, index, turns, model=None, *, projected=True):
                               else ReferenceSettlementAgent())
 
         report = run_episode(env, seed=seed, policy_seed=bots, resolve=resolve, max_turns=turns,
-                             domains=DomainConfig(p.bins) if projected else None,
+                             domains=training_domains(p.bins) if model is not None else DomainConfig(p.bins) if projected else None,
                              retain_trajectories=False,
                              reward=reward, emit=emit)
     if report.failure or len(rows) != turns or any(row["fallbacks"] for row in rows):
@@ -112,15 +112,15 @@ def export(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--checkpoint", type=Path, help="Batch B.5A directory ending at cp-50")
+    parser.add_argument("--checkpoint", type=Path, help="Batch directory ending at cp-50")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     policies = ["stop", "random", "reference", "manual"]
     model = None
     if args.checkpoint:
         state, model = read(args.checkpoint)
-        if state["episode"] != 50 or state["plan"]["profile"] != "compact":
-            raise ValueError("expected legacy compact cp-50")
+        if state["episode"] != 50:
+            raise ValueError("expected cp-50")
         model.mode = Mode.EVAL
         initial = model.get_metrics()
         policies.append("cp50")

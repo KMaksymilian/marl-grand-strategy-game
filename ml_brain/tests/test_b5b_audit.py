@@ -11,8 +11,7 @@ from unittest.mock import patch
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
 from ml_brain.algorithms.td_falcon.art import Category, complement, search
 from ml_brain.algorithms.td_falcon.checkpoint import _digest, read_weights
-from ml_brain.scripts.td_falcon_online import Diagnostics, fine_tune
-from ml_brain.tests import test_td_online
+from ml_brain.episodes.training import Diagnostics, fine_tune
 
 try:
     import torch
@@ -78,21 +77,3 @@ class Audit(unittest.TestCase):
             self.assertEqual(target.predict_q([.2], [.7]), model.predict_q([.2], [.7]))
             self.assertEqual(target._choices, 0)
             self.assertEqual(target._updates, 1)
-
-    def test_emission_included(self):
-        fixture = test_td_online.OnlineMath()
-        fixture.setUp()
-        now = 0
-
-        class Sink(Diagnostics):
-            def __call__(self, row):
-                nonlocal now
-                super().__call__(row)
-                now += 1000
-
-        sink = Sink(StringIO(), fixture.model, ("nation", 1), False)
-        fixture.learner.emit = sink
-        with patch("ml_brain.policies.td_online.perf_counter_ns", side_effect=lambda: now):
-            fixture.learner.select_action(fixture.state)
-        self.assertEqual(sink.series["select_ns"], [1000])
-        self.assertEqual(sink.series["search_ns"], [0])

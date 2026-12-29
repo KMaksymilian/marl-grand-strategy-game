@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict
 
 from ..environment import DualRoleEnvironment
-from ..episodes.sequential import CreditAssignment, Mode, run_episode
+from ..episodes.sequential import Mode, run_episode
 
 
 def main():
@@ -15,18 +15,14 @@ def main():
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--mode", choices=[m.value for m in Mode], default="train")
     parser.add_argument("--max-turns", type=int)
-    parser.add_argument("--credit-assignment", choices=["turn_return", "one_step_td"],
-                        default=CreditAssignment.TURN_RETURN.value)
     args = parser.parse_args()
     with DualRoleEnvironment(args.bridge, args.scenario, command_limit=10) as env:
-        report = run_episode(env, seed=args.seed, mode=Mode(args.mode), max_turns=args.max_turns,
-                             credit_assignment=CreditAssignment(args.credit_assignment))
+        report = run_episode(env, seed=args.seed, mode=Mode(args.mode), max_turns=args.max_turns)
     if report.failure:
         raise SystemExit(report.failure)
     for row in report.metrics:
         print(json.dumps(asdict(row)))
     print(json.dumps(dict(turns=report.turns, reason=report.reason, seed=args.seed, mode=args.mode,
-                          credit_assignment=args.credit_assignment,
                           **{k: sum(getattr(m, k) for m in report.metrics)
                              for k in ("commands", "decisions", "forced", "stops", "fallbacks", "transitions")})))
     actor = next((key for key in report.trajectories if key[0] == "settlement"), None)

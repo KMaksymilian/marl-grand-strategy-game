@@ -16,7 +16,7 @@ from ml_brain.tests.test_online_runner import BRIDGE, ROOT, Passive
 class ClosureTests(unittest.TestCase):
     def play(self, forced, limit=1, transfer=None):
         with DualRoleEnvironment(BRIDGE, ROOT / "scenarios/ml-brains-evaluation.toml",
-                                 command_limit=1) as env:
+                                 command_limit=1, economic_context=True) as env:
             domains = DomainConfig()
             sample = env.reset(7)
             agents, logs = {}, {}

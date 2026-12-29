@@ -6,7 +6,7 @@ from math import fsum
 from pathlib import Path
 from random import Random
 
-from .art import Category, Config, Input, Vector, complement, number, search, unit, update, vector, winners
+from .art import Category, Config, Input, Vector, complement, number, unit, vector
 
 
 class Mode(str, Enum):
@@ -46,10 +46,8 @@ def bounded_q(predicted_q: float, target: float, alpha_td: float) -> float:
 class TDFalcon:
     def __init__(self, config: Config, mode: Mode = Mode.TRAIN):
         self.config = config
-        self._memory = None
-        if config.backend != "python":
-            from .tensor import Memory
-            self._memory = Memory(config)
+        from .tensor import Memory
+        self._memory = Memory(config)
         self.mode = mode
         self._rng = Random(config.seed)
         self._nodes: list[Category] = []
@@ -76,10 +74,7 @@ class TDFalcon:
         c = self.config
         s = complement(vector(state, c.state_dim))
         a = complement(vector(action, c.action_dim))
-        if self._memory is None:
-            i, rejected = search(self._nodes, s, a, c)
-        else:
-            i, rejected = self._memory.query(self._nodes, s, (a,), rank=True)[0]
+        i, rejected = self._memory.query(self._nodes, s, (a,), rank=True)[0]
         q = c.initial_q if i is None else self._nodes[i].value[0]
         return s, a, i, rejected, q
 
@@ -110,8 +105,7 @@ class TDFalcon:
         c = self.config
         s = complement(vector(state, c.state_dim))
         actions = tuple(complement(vector(a, c.action_dim)) for a in legal_actions)
-        indices = (winners(self._nodes, s, actions, c) if self._memory is None else
-                   (i for i, _ in self._memory.query(self._nodes, s, actions)))
+        indices = (i for i, _ in self._memory.query(self._nodes, s, actions))
         return tuple(c.initial_q if i is None else self._nodes[i].value[0]
                      for i in indices)
 
@@ -144,15 +138,10 @@ class TDFalcon:
         if i is None:
             # Fast commitment of the implicit all-ones node.
             self._nodes.append(Category(s, a, value))
-        elif self._memory is not None:
-            self._nodes[i] = self._memory.adapt(i, s, a, value)
         else:
-            old = self._nodes[i]
-            self._nodes[i] = Category(update(s, old.state, self.config.state_beta),
-                                      update(a, old.action, self.config.action_beta), value)
-        if self._memory is not None:
-            row = len(self._nodes)-1 if i is None else i
-            self._memory.write(row, [self._nodes[row]])
+            self._nodes[i] = self._memory.adapt(i, s, a, value)
+        row = len(self._nodes)-1 if i is None else i
+        self._memory.write(row, [self._nodes[row]])
         self._updates += 1
         self._rejected += rejected
         if target is not None:
@@ -163,7 +152,7 @@ class TDFalcon:
         for i, value in values.items():
             node = self._nodes[i]
             self._nodes[i] = Category(node.state, node.action, value)
-        if self._memory is not None and values:
+        if values:
             self._memory.write_values(values)
 
     def correct_traces(self, pairs: Sequence[tuple[Input, Input, float]], delta_encoded: float,
@@ -191,7 +180,7 @@ class TDFalcon:
 
         history = pairs[:-1] if adapt else pairs
         c = self.config
-        if (len(history) > 1 and self._memory is not None and self._memory.size
+        if (len(history) > 1 and self._memory.size
                 and self._memory.device.type == "cuda" and not c.tracking):
             coded = [(complement(vector(s, c.state_dim)), complement(vector(a, c.action_dim)))
                      for s, a, _ in history]

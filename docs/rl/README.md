@@ -2,7 +2,7 @@
 
 [P1 — decyzje gospodarcze](p1-economic-decision-context.md) · [Eksperymenty A–F](p1-evaluation-report.md)
 
-[B.5B — wyniki treningu osady](b5b.md)
+[B.5A i B.5B — koszt decyzji i wyniki treningu](b5-results.md)
 
 [Batch B.5A — wektorowy TD-FALCON na CPU i CUDA](b5.md)
 

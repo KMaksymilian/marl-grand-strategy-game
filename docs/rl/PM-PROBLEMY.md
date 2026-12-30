@@ -8,7 +8,7 @@ Punkt odniesienia to lokalny commit `fd88d10`. [Przekazanie projektu](PM-HANDOFF
 
 ## 1. Na czym opieramy diagnozę
 
-[Plan](batch.json) używa reference-trade, osady 0, botów referencyjnych, głównego seeda 42, Compact, 16 reprezentantów, limitu trzech poleceń, obu progów 0,999, TURN_RETURN, α TD = 0,5 i Scale(100). Epsilon maleje od 0,2 do 0,02 w ciągu 1000 wyborów. Most działał w trybie debug. [Raport](batch_results.md) opisuje 50 epizodów po 25 tur i ocenę przed treningiem oraz co 10 epizodów na tych samych trzech seedach. Łącznie 1250 tur TRAIN i 450 tur EVAL.
+[Plan](https://github.com/KMaksymilian/marl-grand-strategy-game/blob/d75fd18/docs/rl/batch.json) używa reference-trade, osady 0, botów referencyjnych, głównego seeda 42, Compact, 16 reprezentantów, limitu trzech poleceń, obu progów 0,999, TURN_RETURN, α TD = 0,5 i Scale(100). Epsilon maleje od 0,2 do 0,02 w ciągu 1000 wyborów. Most działał w trybie debug. [Raport](batch_results.md) opisuje 50 epizodów po 25 tur i ocenę przed treningiem oraz co 10 epizodów na tych samych trzech seedach. Łącznie 1250 tur TRAIN i 450 tur EVAL.
 
 Z dziennika `target/b0/episodes.jsonl` odtworzono poniższe wyniki. Średnia wyboru jest ważona liczbą wyborów. Nie obejmuje całego czasu diagnostyki.
 

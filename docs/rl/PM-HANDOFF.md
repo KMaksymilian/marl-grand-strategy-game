@@ -67,7 +67,7 @@ python -m unittest discover -s ml_brain/tests -p "test_*.py"
 python -m ml_brain.scripts.batch_verify target/pm-verify-new --episodes 20 --turns 3
 ~~~
 
-Do nowej próby wybierz wolny katalog. [Instrukcja CLI](batch.md) i [konfiguracja pilota](batch.json) opisują pozostałe operacje. Jeden proces zapisujący na katalog. Parametr --until wskazuje epizod docelowy, a --seconds to miękki limit. Resume obcina niezatwierdzone logi. Replay zapisuje do osobnego katalogu. Fine-tune resetuje eksplorację.
+Do nowej próby wybierz wolny katalog. [Instrukcja CLI](batch.md) i [konfiguracja pilota](https://github.com/KMaksymilian/marl-grand-strategy-game/blob/d75fd18/docs/rl/batch.json) opisują pozostałe operacje. Jeden proces zapisujący na katalog. Parametr --until wskazuje epizod docelowy, a --seconds to miękki limit. Resume obcina niezatwierdzone logi. Replay zapisuje do osobnego katalogu. Fine-tune resetuje eksplorację.
 
 Lokalny `target/b0` jest ignorowany przez Git. Zachowaj `episodes.jsonl`, `cp-50/model.json`, manifest, konfigurację i `curves.html`. Nie uruchamiaj prób w tym samym katalogu. Na innym komputerze mogą być dostępne tylko [wyniki zapisane w repozytorium](batch_results.md). Wtedy zacznij od małej próby i wyraźnie oznacz brak oryginalnego modelu.
 

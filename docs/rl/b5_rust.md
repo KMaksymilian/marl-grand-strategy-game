@@ -1,5 +1,7 @@
 # Batch B.5A — trening z symulacją Rust
 
+Polecenia odtwarzają historyczny eksperyment na rewizji `d75fd18`. Bieżący trening opisuje [instrukcja batch](batch.md).
+
 Polecenia w PowerShell z katalogu worktree, po instalacji PyTorch. Każdy świeży
 trening wymaga nowego katalogu. Ścieżka `.local/gpu` dotyczy lokalnej instalacji
 przez pip z opcją `--target`. Przy instalacji w środowisku pomiń PYTHONPATH.
@@ -29,7 +31,7 @@ w procesie, szczyt jest liczony od startu procesu. RSS odczytano na końcu epizo
 ## Testy i pomiary
 
 Użyto release, reference-trade, jednej uczącej się osady, seeda 42
-i parametrów z [planu Batch B](batch.json). Bez końcowego TEST.
+i parametrów z [planu Batch B](https://github.com/KMaksymilian/marl-grand-strategy-game/blob/d75fd18/docs/rl/batch.json). Bez końcowego TEST.
 W próbie 2 × 3 tury, walidacja co epizod z jednym seedem, oba backendy
 po pierwszym epizodzie zakończyły proces i wznowiły z cp-1. CPU zużył
 0,218 s TRAIN i 0,215 s EVAL, CUDA 0,440 s i 0,193 s. Mała próba obejmuje

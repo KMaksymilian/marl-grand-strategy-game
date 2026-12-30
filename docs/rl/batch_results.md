@@ -1,8 +1,10 @@
 # Batch B. Wyniki pilotażu i odbiór
 
+Polecenia odtwarzają historyczny eksperyment na rewizji `d75fd18`. Bieżący trening opisuje [instrukcja batch](batch.md).
+
 ## Protokół
 
-Użyto [planu](batch.json), simulation_bridge w trybie debug, osady 0
+Użyto [planu](https://github.com/KMaksymilian/marl-grand-strategy-game/blob/d75fd18/docs/rl/batch.json), simulation_bridge w trybie debug, osady 0
 i polityk referencyjnych. Jeden trening z seedem głównym 42 obejmował
 50 epizodów po 25 tur. Walidacja wykorzystywała 1124355416, 1110450253
 i 1440012434. Nie wykorzystano TEST. Uruchomienie z katalogu worktree

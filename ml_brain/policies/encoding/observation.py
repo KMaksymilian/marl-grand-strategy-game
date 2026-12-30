@@ -1,4 +1,4 @@
-"""Actor-local economic projections. Field inventory in docs/rl/semantic_observations.md."""
+"""Actor-local economic projections. See docs/rl/03-decyzje-gospodarcze.md for the decision context."""
 
 from math import fsum, isfinite
 

@@ -71,7 +71,7 @@ nadmiernej agregacji.
 
 ## Przesiew C na CUDA
 
-[Pełne wyniki](b5b-results/matches.csv) zawierają 178 wierszy. Sumy poniżej łączą zapytania trzech modeli na progu. Są miarą aktywności ważoną liczbą zapytań. Długie sekwencje magazynowania mają duży udział w kolumnie EVAL.
+Pełne wyniki (`b5b-results/matches.csv`) zawierają 178 wierszy. Sumy poniżej łączą zapytania trzech modeli na progu. Są miarą aktywności ważoną liczbą zapytań. Długie sekwencje magazynowania mają duży udział w kolumnie EVAL.
 
 | ρ stanu | Wybrane w EVAL, trafienia / próby | Otwarcie, trafienia / próby | Wspólny zwycięzca / pary z dwoma trafieniami |
 |---:|---:|---:|---:|
@@ -84,4 +84,4 @@ nadmiernej agregacji.
 
 W każdym zestawie 111 par zamiana utraconego chleba na kamień zmieniła wektor we wszystkich parach. Gdy oba warianty znajdowały kategorię, zawsze była ona wspólna. Koder zachował różnicę, ale próg i wcześniejsze doświadczenia nie wystarczyły, żeby przełożyć ją na inny wybór kategorii. To syntetyczny kontrast, bez oceny optymalnej akcji. Rzeczywisty wpływ kolejności na konsumpcję badano oddzielnie w [kontroli magazynu](b5b-storage.md).
 
-Dla seeda treningowego 43 przy progach 0,900 i 0,850 polityka w 25 turach EVAL wybierała 38 ulepszeń i 37 anulowań projektu. Po 25 turach miała 131 zamiast 450 złota. [Powtórka 0,900](b5b-results/loop.csv) potwierdziła zastosowanie wszystkich 75 poleceń, a pominięcie każdego z nich osobno zmieniało lokalną obserwację po danej turze. Tylko dla jednego pominięcia zmienił się natychmiastowy dobrobyt. Nie przypisujemy pętli przyczynowo samej abstrakcji strat.
+Dla seeda treningowego 43 przy progach 0,900 i 0,850 polityka w 25 turach EVAL wybierała 38 ulepszeń i 37 anulowań projektu. Po 25 turach miała 131 zamiast 450 złota. Powtórka 0,900 (`b5b-results/loop.csv`) potwierdziła zastosowanie wszystkich 75 poleceń, a pominięcie każdego z nich osobno zmieniało lokalną obserwację po danej turze. Tylko dla jednego pominięcia zmienił się natychmiastowy dobrobyt. Nie przypisujemy pętli przyczynowo samej abstrakcji strat.

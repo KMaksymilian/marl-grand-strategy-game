@@ -83,3 +83,5 @@ __pypackages__/
 ### 6. SYSTEM FILES ###
 .DS_Store
 Thumbs.db
+
+/docs/rl/b5b-results/

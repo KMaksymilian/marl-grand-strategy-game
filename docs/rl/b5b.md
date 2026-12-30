@@ -1,6 +1,6 @@
 # B.5B · Wspólny kontekst decyzji
 
-[Raport PM](b5b-pm.md) · [Wykresy lokalne](b5b-results/index.html) · [Sterowanie eksperymentem](b5b-run.md)
+[Raport PM](b5b-pm.md) · Wykresy lokalne (`b5b-results/index.html`) · [Sterowanie eksperymentem](b5b-run.md)
 
 ## Co wie aktor
 

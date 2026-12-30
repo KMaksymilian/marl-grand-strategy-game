@@ -1,6 +1,6 @@
 # B.5B · Raport dla PM
 
-[Architektura, przepływ i mapa cech](b5b.md) · [Odtworzenie](b5b-run.md) · [Wykresy HTML](b5b-results/index.html) · [Statystyki](b5b-results/summary.csv) · [Modele i seedy](b5b-results/runs.csv) · [Epizody](b5b-results/episodes.csv)
+[Architektura, przepływ i mapa cech](b5b.md) · [Odtworzenie](b5b-run.md) · Wykresy HTML (`b5b-results/index.html`) · Statystyki (`b5b-results/summary.csv`) · Modele i seedy (`b5b-results/runs.csv`) · Epizody (`b5b-results/episodes.csv`)
 
 ## Odpowiedź na pytanie badawcze
 
@@ -101,7 +101,7 @@ M5 miał o 16,57 punktu procentowego większy udział użycia wcześniejszych ka
 
 Czasy treningu i walidacji obejmują epizody bez zapisu checkpointów. Wskaźnik decyzji na sekundę obejmuje całą pętlę treningu. RSS to największa próbka końca epizodu procesu Pythona. VRAM mierzy szczyt alokacji PyTorch. Część pomiarów pokrywała się z testami i diagnostyką, więc wyniki czasowe mają charakter orientacyjny.
 
-[Przydział kategorii](b5b-results/contexts.csv) sumowany dla trzech modeli na wariant przedstawia kontekst utworzenia. Dla M0 kategorie należą do jednej wspólnej pamięci.
+Przydział kategorii (`b5b-results/contexts.csv`) sumowany dla trzech modeli na wariant przedstawia kontekst utworzenia. Dla M0 kategorie należą do jednej wspólnej pamięci.
 
 | Model | Komenda | Magazyn | Praca | Receptura | Budowa | Lokalizacja | Handel | Inne |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -122,13 +122,13 @@ Każdy z dziewięciu nowych treningów miał trzy walidacje przed i trzy po. We 
 | M4 0,999 | 12 722 | 4956 | 393 | 60,70% | 37,27% | −0,0966668 | 83,2 / 13,7 |
 | M5 0,990 | 16 057 | 6090 | 372 | 62,76% | 38,38% | −0,0966668 | 120,2 / 30,6 |
 
-[Odtworzenia z pominięciem poleceń](b5b-results/effects.csv) dla pierwszej walidacji każdego modelu pokazują inny rozkład aktywności. M0 wysłał 401 poleceń, 304 zastosowano, 204 zmieniły obserwację. Dla M4 odpowiednio 444, 444 i 201. Dla M5 odpowiednio 307, 207 i 204. M5 dla seeda 43 wysłał 297 poleceń, a dla 42 i 44 po pięć. Na poziomie modeli rozrzut zachowań jest duży mimo identycznego końcowego dobrobytu.
+Odtworzenia z pominięciem poleceń (`b5b-results/effects.csv`) dla pierwszej walidacji każdego modelu pokazują inny rozkład aktywności. M0 wysłał 401 poleceń, 304 zastosowano, 204 zmieniły obserwację. Dla M4 odpowiednio 444, 444 i 201. Dla M5 odpowiednio 307, 207 i 204. M5 dla seeda 43 wysłał 297 poleceń, a dla 42 i 44 po pięć. Na poziomie modeli rozrzut zachowań jest duży mimo identycznego końcowego dobrobytu.
 
 ### F · Obciążenie
 
-[Trzy scenariusze Rust](b5b-results/live.json) miały po jednym uczącym się M4 na CUDA i polityki referencyjne pozostałych aktorów. W każdym wykonano 2 × 5 tur treningu oraz EVAL przed i po. Na mapie odniesienia były 2 osady i 2 państwa. Kolejne scenariusze miały 3 osady i 2 państwa oraz 20 osad i 5 państw. Uzyskano odpowiednio 25, 25 i 263 aktualizacje w 0,41, 0,35 i 2,52 s TRAIN. Dla pierwszej osady i badanego typu budynku liczba legalnych i ocenionych pól wynosiła 5, 47 i 42. Osobne ograniczenie top_k do ośmiu dało 5, 8 i 8.
+Trzy scenariusze Rust (`b5b-results/live.json`) miały po jednym uczącym się M4 na CUDA i polityki referencyjne pozostałych aktorów. W każdym wykonano 2 × 5 tur treningu oraz EVAL przed i po. Na mapie odniesienia były 2 osady i 2 państwa. Kolejne scenariusze miały 3 osady i 2 państwa oraz 20 osad i 5 państw. Uzyskano odpowiednio 25, 25 i 263 aktualizacje w 0,41, 0,35 i 2,52 s TRAIN. Dla pierwszej osady i badanego typu budynku liczba legalnych i ocenionych pól wynosiła 5, 47 i 42. Osobne ograniczenie top_k do ośmiu dało 5, 8 i 8.
 
-[Pomiar kopii zamrożonych](b5b-results/scale.json) używa 25 głowic z dwóch resetów continental-training. Każda zawiera 40–50 legalnych lokalizacji, średnio 44 przed i po standardowej projekcji, osobno 8 przy top_k. Dziesięć powtórzeń po rozgrzaniu, szeregowo, na tych samych wejściach z pamięcią podręczną dało 220, 346 i 221 decyzji/s dla 1, 5 i 25 kopii oraz 8,5, 23,8 i 99,2 MiB szczytu alokacji z modelem źródłowym. Pomiar izoluje odczyt na powtarzanych głowicach. Nie mierzy równoległego uczenia 25 polityk ani pełnego kosztu odświeżenia obserwacji.
+Pomiar kopii zamrożonych (`b5b-results/scale.json`) używa 25 głowic z dwóch resetów continental-training. Każda zawiera 40–50 legalnych lokalizacji, średnio 44 przed i po standardowej projekcji, osobno 8 przy top_k. Dziesięć powtórzeń po rozgrzaniu, szeregowo, na tych samych wejściach z pamięcią podręczną dało 220, 346 i 221 decyzji/s dla 1, 5 i 25 kopii oraz 8,5, 23,8 i 99,2 MiB szczytu alokacji z modelem źródłowym. Pomiar izoluje odczyt na powtarzanych głowicach. Nie mierzy równoległego uczenia 25 polityk ani pełnego kosztu odświeżenia obserwacji.
 
 ## Interpretacja i rekomendacja
 

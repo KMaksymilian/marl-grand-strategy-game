@@ -3,7 +3,7 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from ml_brain.policies.observations import compact, compress_state, economy, table
+from ml_brain.encoding.observations import compact, compress_state, economy, table
 
 
 def _view(view, obs=None):

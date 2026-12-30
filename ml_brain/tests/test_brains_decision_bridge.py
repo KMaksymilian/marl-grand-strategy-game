@@ -9,13 +9,13 @@ import unittest
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
 from ml_brain.backends.base import ModelReply
-from ml_brain.contracts import DecisionContext, NationDecision, SettlementDecision, TurnRequest
-from ml_brain.environment import StepRejected
-from ml_brain.episodes.journal import EpisodeJournal
-from ml_brain.episodes.replay import EpisodeReplay
+from ml_brain.connection.contracts import DecisionContext, NationDecision, SettlementDecision, TurnRequest
+from ml_brain.connection.environment import StepRejected
+from ml_brain.evaluation.journal import EpisodeJournal
+from ml_brain.evaluation.replay import EpisodeReplay
 from ml_brain.policies.agents import NationModelAgent, SettlementModelAgent
 from ml_brain.policies.candidates import COMPLETE_COMPOUND_FIELDS, SCALAR_ITEMS
-from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
+from ml_brain.encoding.language_models.codec import DecisionCodec, InvalidChoiceError
 from ml_brain.policies.rl import RLAgent
 
 

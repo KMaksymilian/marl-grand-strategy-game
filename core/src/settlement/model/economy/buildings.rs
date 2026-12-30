@@ -11,11 +11,12 @@ use crate::spatial::site::SiteEvaluation;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BuildingManager {
     buildings: Vec<Building>,
     productivity_calculator: Option<BuildingProductivityCalculator>,
-    production_modifier_strategies: Vec<Box<dyn ProductionModifierStrategy>>,
+    pub(in crate::settlement) production_modifier_strategies:
+        Vec<Arc<dyn ProductionModifierStrategy>>,
 }
 
 #[derive(Default)]
@@ -79,7 +80,7 @@ impl BuildingManager {
         &mut self,
         strategy: impl ProductionModifierStrategy + 'static,
     ) {
-        self.production_modifier_strategies.push(Box::new(strategy));
+        self.production_modifier_strategies.push(Arc::new(strategy));
     }
 
     fn productivity_at(

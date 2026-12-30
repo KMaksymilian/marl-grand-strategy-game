@@ -7,7 +7,7 @@ from unittest.mock import patch
 from ml_brain.backends.jev import JevBackend
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.candidates import CandidateStage
-from ml_brain.policies.observations import CatalogCache, details, economy, table
+from ml_brain.encoding.observations import CatalogCache, details, economy, table
 from ml_brain.tests.helpers.jev import SETTLEMENT, STAFFING, make_context, response
 
 

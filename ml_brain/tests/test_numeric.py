@@ -7,10 +7,10 @@ from pathlib import Path
 import unittest
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.candidates import CandidateStage, InvalidChoiceError
-from ml_brain.policies.codec import _ACTION_SCHEMAS
-from ml_brain.policies.numeric import ACTION_TYPES, Encoder, Head, batch, discretize
+from ml_brain.encoding.language_models.codec import _ACTION_SCHEMAS
+from ml_brain.encoding.rl.numeric import ACTION_TYPES, Encoder, Head, batch, discretize
 from ml_brain.policies.rl import MaskedAgent, RLAgent, replay_trace
 
 

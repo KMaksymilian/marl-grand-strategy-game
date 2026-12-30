@@ -14,8 +14,8 @@ from ml_brain import (
 from ml_brain.backends.base import CandidateModelBackend
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.assignment import AgentBinding
-from ml_brain.policies.codec import InvalidChoiceError, PROMPT_VERSION
-from ml_brain.contracts import DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, DecisionContract, TurnState
+from ml_brain.encoding.language_models.codec import InvalidChoiceError, PROMPT_VERSION
+from ml_brain.connection.contracts import DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, DecisionContract, TurnState
 
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -64,6 +64,7 @@ impl fmt::Display for SimulationError {
 impl std::error::Error for SimulationError {}
 
 pub struct Simulation {
+    economic_context: bool,
     world: World,
     finder: PathFinder,
     pending_decisions: BTreeMap<SettlementId, Vec<SettlementDecision>>,
@@ -77,6 +78,11 @@ pub struct Simulation {
 }
 
 impl Simulation {
+    /// Select the extended observation schema without affecting simulation rules.
+    pub fn set_economic_context(&mut self, enabled: bool) {
+        self.economic_context = enabled;
+    }
+
     /// The same ordered registry used by World and every global phase.
     pub fn settlement_registry(&self) -> &SettlementRegistry {
         self.world.settlement_registry()
@@ -148,6 +154,7 @@ impl Simulation {
         Ok(Self {
             world,
             finder,
+            economic_context: true,
             pending_decisions: BTreeMap::new(),
             pending_nation_decisions: BTreeMap::new(),
             last_reports: BTreeMap::new(),
@@ -239,6 +246,7 @@ impl Simulation {
             settlement_id,
             self.current_turn(),
             self.last_reports.get(&settlement_id),
+            self.economic_context,
         )
     }
 

@@ -134,7 +134,7 @@ impl TravelCostEfficiencyPolicy {
         self.zero_productivity_cost
     }
 
-    fn productivity(self, travel_cost: Option<u32>) -> LocationProductivity {
+    pub(crate) fn productivity(self, travel_cost: Option<u32>) -> LocationProductivity {
         let Some(cost) = travel_cost else {
             return LocationProductivity::UNREACHABLE;
         };

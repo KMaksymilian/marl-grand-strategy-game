@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from ml_brain import DualRoleEnvironment, jev_config
+from ml_brain import DualRoleEnvironment
+from ml_brain.backends import jev_config
 from ml_brain.backends.jev import JevBackend
 from ml_brain.scripts import jev_smoke
 from ml_brain.tests.helpers.jev import scripted_transport
@@ -66,7 +67,7 @@ class JevConfigTest(unittest.TestCase):
 
     def test_bridge_never_inherits_key(self):
         os.environ["TYPESAFE_API_KEY"] = "fake-process"
-        with patch("ml_brain.environment.subprocess.Popen") as launch:
+        with patch("ml_brain.connection.environment.subprocess.Popen") as launch:
             with DualRoleEnvironment("bridge", "scenario"):
                 self.assertNotIn("TYPESAFE_API_KEY", launch.call_args.kwargs["env"])
 

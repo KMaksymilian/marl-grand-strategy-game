@@ -10,7 +10,7 @@ use std::collections::HashMap;
 /// let wood = simulation_core::economy::ResourceCatalog::standard().resolve("wood").unwrap();
 /// inventory.resources.insert(wood, 100);
 /// ```
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ResourceInventory {
     resources: HashMap<ResourceType, u32>,
     max_capacity: u32,

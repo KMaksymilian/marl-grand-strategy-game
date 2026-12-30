@@ -28,11 +28,17 @@ pub(crate) fn observe_settlement(
     settlement_id: SettlementId,
     turn: u64,
     last_turn: Option<&TurnReport>,
+    economic_context: bool,
 ) -> Result<SettlementObservation, WorldError> {
-    ObservationQuery { world }.observe(settlement_id, turn, last_turn)
+    ObservationQuery {
+        world,
+        economic_context,
+    }
+    .observe(settlement_id, turn, last_turn)
 }
 
 struct ObservationQuery<'a> {
+    economic_context: bool,
     world: &'a World,
 }
 
@@ -56,6 +62,14 @@ impl ObservationQuery<'_> {
         let mut buildings: Vec<_> = settlement.buildings().map(building_observation).collect();
         buildings.sort_by_key(|building| building.building_id);
         Ok(SettlementObservation {
+            economic_forecast: if self.economic_context {
+                Some(
+                    super::forecast::forecast(self.world, settlement_id, &[], &[])?
+                        .economic_forecast,
+                )
+            } else {
+                None
+            },
             turn,
             settlement_id,
             province_id,
@@ -150,6 +164,18 @@ impl ObservationQuery<'_> {
     }
 
     fn own_tiles(&self, settlement_id: SettlementId) -> Result<Vec<TileObservation>, WorldError> {
+        let map = self.world.map();
+        let calculator = self
+            .world
+            .settlement(settlement_id)
+            .filter(|_| self.economic_context)
+            .and_then(Settlement::building_productivity_calculator);
+        let mut routes = calculator.map(|c| {
+            (
+                c,
+                crate::world::pathfinding::path_finder::PathFinder::new(map.width, map.height),
+            )
+        });
         Ok(self
             .world
             .controlled_positions(settlement_id)?
@@ -176,7 +202,20 @@ impl ObservationQuery<'_> {
                         TileState::Foreign
                     }
                 };
+                let travel_cost = routes.as_mut().and_then(|(c, finder)| {
+                    c.travel_cost_to(
+                        position,
+                        &mut crate::world::settlement_environment::AStarTravelCosts::new(
+                            map, finder,
+                        ),
+                    )
+                });
+                let access_efficiency = self.economic_context.then(|| {
+                    calculator.map_or(1.0, |c| c.policy().productivity(travel_cost).as_factor())
+                });
                 Some(TileObservation {
+                    travel_cost,
+                    access_efficiency,
                     position,
                     elevation: area.determine_elevation(),
                     moisture: area.determine_moisture(),

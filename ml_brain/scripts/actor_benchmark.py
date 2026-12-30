@@ -15,8 +15,8 @@ from ml_brain import (
     TurnRequest, serialize_step_request,
 )
 from ml_brain.backends.jev import JevBackend
-from ml_brain.contracts import DECISION_CONTRACT_VERSION, NationDecision, SettlementDecision
-from ml_brain.episodes.metrics import _percentile
+from ml_brain.connection.contracts import DECISION_CONTRACT_VERSION, NationDecision, SettlementDecision
+from ml_brain.evaluation.metrics import _percentile
 from ml_brain.scripts.decision_benchmark import OfflinePlanner, WORKLOADS, actors, stage_two_spaces
 from ml_brain.scripts.episode_usage import estimate
 

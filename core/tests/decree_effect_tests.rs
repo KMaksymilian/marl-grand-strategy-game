@@ -106,7 +106,22 @@ fn a_settlement_under_attack_produces_half() {
     enact(&mut simulation, "agricultural_decree");
     simulation.step().unwrap();
     simulation.set_settlement_under_attack(HOME, true).unwrap();
-    assert_eq!(grain(&simulation.step().unwrap()), 3_000);
+    let forecast = simulation_core::application::queries::forecast::forecast(
+        simulation.world(),
+        HOME,
+        &[],
+        &[],
+    )
+    .unwrap()
+    .economic_forecast;
+    let grain_output = grain(&simulation.step().unwrap());
+    assert_eq!(grain_output, 3_000);
+    let resource = material("grain");
+    assert_eq!(forecast.resources[&resource].feasible_output, grain_output);
+    assert_eq!(
+        forecast.buildings[&FARM].feasible_output[&resource],
+        grain_output
+    );
 }
 
 // ---------------------------------------------------------------- construction
@@ -195,11 +210,26 @@ fn food_rationing_lowers_the_food_the_people_need_and_eat() {
     // Active from this turn: −25% food; wood is no food and stays.
     assert_eq!(needs(&simulation)[&material("grain")], 7_500);
     assert_eq!(needs(&simulation)[&material("wood")], 10_000);
+    let projected = simulation_core::application::queries::forecast::forecast(
+        simulation.world(),
+        HOME,
+        &[],
+        &[],
+    )
+    .unwrap()
+    .economic_forecast;
     let report = simulation.step().unwrap();
     let inventory = &report.settlements[&HOME].inventory;
     assert!(inventory.is_balanced());
     assert_eq!(inventory.population_consumed[&material("grain")], 7_500);
     assert_eq!(inventory.population_consumed[&material("wood")], 10_000);
+    for resource in [material("grain"), material("wood")] {
+        assert_eq!(
+            projected.resources[&resource].expected_population_consumption,
+            inventory.population_consumed[&resource]
+        );
+        assert_eq!(projected.resources[&resource].expected_unmet_needs, 0);
+    }
 }
 
 #[test]
@@ -309,7 +339,22 @@ fn the_military_levy_taxes_unit_equipment_at_a_multiple_of_the_rate() {
 
     enact(&mut simulation, "military_levy");
     simulation.step().unwrap();
+    let projection = simulation_core::application::queries::forecast::forecast(
+        simulation.world(),
+        HOME,
+        &[],
+        &[],
+    )
+    .unwrap()
+    .economic_forecast;
     let levied = taxes(&simulation.step().unwrap());
+    for name in ["grain", "cattle"] {
+        let resource = material(name);
+        assert_eq!(
+            projection.resources[&resource].expected_production_tax,
+            levied.production_tax[&resource]
+        );
+    }
     assert!((levied.levy_rate.unwrap() - 0.2).abs() < 1e-6);
     assert_eq!(levied.nominal_rate, levied.effective_rate);
     assert_eq!(

@@ -3,9 +3,9 @@
 from dataclasses import replace
 import unittest
 
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.candidates import InvalidChoiceError
-from ml_brain.policies.numeric import ACTION_TYPES
+from ml_brain.encoding.rl.numeric import ACTION_TYPES
 from ml_brain.policies.rl import MaskedAgent, NumericActionSpace, RLAgent, replay_trace
 from ml_brain.policies.space import PolicySpace
 

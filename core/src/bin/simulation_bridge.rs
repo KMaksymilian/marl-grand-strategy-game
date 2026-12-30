@@ -11,8 +11,18 @@ use std::path::Path;
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
     Reset {
+        #[serde(default)]
+        economic_context: bool,
         seed: Option<u64>,
         decision_contract: Option<DecisionContractConfig>,
+    },
+    Forecast {
+        turn: u64,
+        settlement_id: simulation_core::ids::SettlementId,
+        #[serde(default)]
+        actions: Vec<simulation_core::application::simulation::SettlementAction>,
+        #[serde(default)]
+        variants: Vec<simulation_core::application::simulation::SettlementAction>,
     },
     Step {
         request: TurnRequest,
@@ -59,11 +69,13 @@ fn handle_request(
         .map(|session| session.scenario.simulation.current_turn());
     match serde_json::from_slice(line) {
         Ok(Request::Reset {
+            economic_context,
             seed,
             decision_contract,
         }) => {
             let result = Scenario::load_without_opening_decisions(path, seed)
-                .map(|loaded| {
+                .map(|mut loaded| {
+                    loaded.simulation.set_economic_context(economic_context);
                     let state = turn_contract::observe_with_contract(
                         &loaded.simulation,
                         loaded.turn_limit,
@@ -78,6 +90,35 @@ fn handle_request(
                 .map_err(|error| {
                     TurnError::new(TurnErrorCode::InvalidRequest, error.to_string(), turn)
                 });
+            write_envelope(output, result)
+        }
+        Ok(Request::Forecast {
+            turn: expected,
+            settlement_id,
+            actions,
+            variants,
+        }) => {
+            let result = match session {
+                None => Err(TurnError::new(
+                    TurnErrorCode::WrongSession,
+                    "reset is required before forecast",
+                    turn,
+                )),
+                Some(_) if turn != Some(expected) => Err(TurnError::new(
+                    TurnErrorCode::StaleTurn,
+                    "stale forecast",
+                    turn,
+                )),
+                Some(session) => simulation_core::application::queries::forecast::forecast(
+                    session.scenario.simulation.world(),
+                    settlement_id,
+                    &actions,
+                    &variants,
+                )
+                .map_err(|_| {
+                    TurnError::new(TurnErrorCode::InvalidRequest, "unknown settlement", turn)
+                }),
+            };
             write_envelope(output, result)
         }
         Ok(Request::Step { request }) => {
@@ -186,6 +227,31 @@ mod tests {
         assert_eq!(replies[8]["result"]["nation_decisions"], json!([]));
         assert_eq!(replies[8]["result"]["settlement_decisions"], json!([]));
         assert_eq!(replies[1], replies[9]);
+    }
+
+    #[test]
+    fn forecast_is_opt_in_atomic_and_turn_scoped() {
+        let replies = exchange(
+            "ml-brains-smoke.toml",
+            [
+                r#"{"op":"reset","seed":42,"economic_context":true}"#,
+                r#"{"op":"forecast","turn":0,"settlement_id":0,"variants":[{"type":"demolish","building_id":999}]}"#,
+                r#"{"op":"forecast","turn":1,"settlement_id":0}"#,
+                r#"{"op":"forecast","turn":0,"settlement_id":0}"#,
+                r#"{"op":"reset","seed":42}"#,
+            ],
+        );
+        let original = &replies[0]["result"]["settlement_observations"]["0"]["economic_forecast"];
+        assert_eq!(original["version"], 1);
+        assert_eq!(&replies[1]["result"]["economic_forecast"], original);
+        assert_eq!(replies[1]["result"]["variants"], json!([null]));
+        assert_eq!(replies[2]["error"]["code"], "stale_turn");
+        assert_eq!(&replies[3]["result"]["economic_forecast"], original);
+        assert!(
+            replies[4]["result"]["settlement_observations"]["0"]
+                .get("economic_forecast")
+                .is_none()
+        );
     }
 
     #[test]

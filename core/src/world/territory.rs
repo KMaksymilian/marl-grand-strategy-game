@@ -17,7 +17,7 @@ impl Tile {
 
 /// Sparse spatial registry: absent entries represent empty tiles, not map bounds.
 /// This registry validates occupancy only; project uniqueness belongs to settlements.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct TerritoryManager {
     tiles: HashMap<Position, Tile>,
 }

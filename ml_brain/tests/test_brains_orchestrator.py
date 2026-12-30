@@ -8,12 +8,12 @@ import unittest
 from ml_brain.policies.agents import NationModelAgent, SettlementModelAgent
 from ml_brain.policies.assignment import AssignmentPolicy
 from ml_brain.backends.base import BackendIdentity, ModelReply
-from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
-from ml_brain.contracts import (
+from ml_brain.encoding.language_models.codec import DecisionCodec, InvalidChoiceError
+from ml_brain.connection.contracts import (
     NationDecisionResult, SettlementDecisionResult, TurnResponse, _decode_state,
 )
-from ml_brain.environment import StepOutcomeUnknown, StepRejected
-from ml_brain.orchestrator import EpisodeOrchestrator
+from ml_brain.connection.environment import StepOutcomeUnknown, StepRejected
+from ml_brain.connection.orchestrator import EpisodeOrchestrator
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "brains" / "turn_contract.json"

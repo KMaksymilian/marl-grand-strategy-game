@@ -4,7 +4,7 @@ from threading import Barrier, Event
 import unittest
 
 from ml_brain.backends.base import CallMetrics, ModelReply
-from ml_brain.orchestrator import EpisodeOrchestrator
+from ml_brain.connection.orchestrator import EpisodeOrchestrator
 from ml_brain.policies.agents import NationModelAgent, SettlementModelAgent
 from ml_brain.policies.assignment import AssignmentPolicy
 from ml_brain.tests.test_brains_orchestrator import ABSTAIN, Agent, StubEnvironment, actions, opening_state

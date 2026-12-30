@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from struct import pack, unpack
 from typing import cast
 
-from ..contracts import (
+from ml_brain.connection.contracts import (
     Action, CandidateValue, DecisionContext, JsonObject, NationCandidates, NationChoice, NationObservation,
     ParameterRange, ParameterValues, SettlementCandidates, SettlementObservation,
 )
@@ -136,6 +136,7 @@ class CandidatePacket:
             or observation.get(f"{context.role}_id") != context.entity_id
         ):
             raise InvalidChoiceError("candidate packet requires its actor's opening observation")
+        self._nation = context.role == "nation"
         self._limit = context.command_limit
         self._stopped = False
         self._pending: dict[str, CandidateValue] = {}
@@ -178,6 +179,10 @@ class CandidatePacket:
             self._receiver_gold = {
                 row["settlement_id"]: row["gold"] for row in nation.get("settlements", ())
             }
+
+    def nation_budget(self) -> tuple[int | None, tuple[tuple[str, int], ...]]:
+        """Snapshot only reservations already accounted for by the cursor."""
+        return (self._gold, tuple(sorted(self._stock.items()))) if self._nation else (None, ())
 
     def _init_projects(self, settlement: SettlementObservation) -> None:
         self._next_project = settlement["next_project_id"]
@@ -273,7 +278,7 @@ class CandidatePacket:
             return None
         kind = cast(str | None, self._pending.get("type"))
         if kind == "construct":
-            sites = self._construction_sites()
+            sites = self.construction_sites()
             building_type = self._pending.get("building_type")
             if building_type is None:
                 return CandidateStage("building_type", tuple(sites))
@@ -293,7 +298,7 @@ class CandidatePacket:
         types = ["stop"]
         if self._subsidy is not None and self._gold:
             types.append("subsidize")
-        if self._construction_sites():
+        if self.construction_sites():
             types.append("construct")
         return CandidateStage("type", (*types, *(kind for kind in self._extra if self._available(kind))))
 
@@ -431,7 +436,7 @@ class CandidatePacket:
                     return CandidateStage(name, range(minimum, maximum + 1))
         return CandidateStage(name, _parameter_options(domains, excluded))
 
-    def _construction_sites(self) -> dict[str, tuple[int, ...]]:
+    def construction_sites(self) -> dict[str, tuple[int, ...]]:
         if self._complete and self._groups and self._next_project is None:
             return {}
         sites_by_type = {}

@@ -1,5 +1,5 @@
 /// A balance of whole gold.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GoldInventory {
     amount: u64,
 }

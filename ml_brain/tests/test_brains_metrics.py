@@ -7,12 +7,12 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain import DualRoleEnvironment, EpisodeOrchestrator, StepOutcomeUnknown, TurnRequest
-from ml_brain.contracts import (
+from ml_brain.connection.contracts import (
     NationDecisionResult, SettlementDecisionResult, TurnResponse, _decode_state,
 )
-from ml_brain.episodes.evaluation import MetricSelection, PairedExperimentRunner
-from ml_brain.episodes.metrics import METRIC_COLUMNS, TurnEvaluator
-from ml_brain.orchestrator import ActorChoice, EpisodeSummary, TurnIntent, TurnRecord
+from ml_brain.evaluation.comparisons import MetricSelection, PairedExperimentRunner
+from ml_brain.evaluation.metrics import METRIC_COLUMNS, TurnEvaluator
+from ml_brain.connection.orchestrator import ActorChoice, EpisodeSummary, TurnIntent, TurnRecord
 
 import test_brains_shared_opening as shared_opening
 

@@ -21,18 +21,10 @@ pub struct TaxCollection {
 }
 
 impl World {
-    /// Takes the owner's production tax from the settlement's gross output:
-    ///
-    /// 1. status and effective rate: nothing under attack, half while freshly
-    ///    conquered, otherwise the nation's rate;
-    /// 2. each produced material separately, rounded down, out of the output;
-    ///    with the Military Levy, unit equipment at the levy rate;
-    /// 3. into the national stock up to its shared capacity; the rest is lost.
-    pub(crate) fn collect_taxes(
-        &mut self,
+    pub(crate) fn settlement_tax_policy(
+        &self,
         settlement_id: SettlementId,
-        produced: &mut ProducedTurn,
-    ) -> Result<TaxCollection, WorldError> {
+    ) -> Result<(NationId, TaxStatus, f32), WorldError> {
         let ownership = *self
             .nations
             .ownership(settlement_id)
@@ -51,7 +43,17 @@ impl World {
             TaxStatus::Regular
         };
         let nominal_rate = nation.tax_rate();
-        let effective_rate = status.effective_rate(nominal_rate);
+        Ok((nation_id, status, nominal_rate))
+    }
+
+    pub(crate) fn production_tax_rates(
+        &self,
+        nation_id: NationId,
+        effective_rate: f32,
+    ) -> (
+        Option<f32>,
+        impl Fn(&crate::economy::ResourceType) -> f32 + use<>,
+    ) {
         // Military Levy (§7): unit equipment pays a multiple of the rate.
         let levy_multiplier = self
             .nation_decree_effects(nation_id)
@@ -62,12 +64,32 @@ impl World {
                 (effective_rate * levy_multiplier).clamp(0.0, 1.0),
             )
         });
+        (
+            levy.as_ref().map(|(_, rate)| *rate),
+            move |resource| match &levy {
+                Some((materials, rate)) if materials.contains(resource) => *rate,
+                _ => effective_rate,
+            },
+        )
+    }
 
+    /// Takes the owner's production tax from the settlement's gross output:
+    ///
+    /// 1. status and effective rate: nothing under attack, half while freshly
+    ///    conquered, otherwise the nation's rate;
+    /// 2. each produced material separately, rounded down, out of the output;
+    ///    with the Military Levy, unit equipment at the levy rate;
+    /// 3. into the national stock up to its shared capacity; the rest is lost.
+    pub(crate) fn collect_taxes(
+        &mut self,
+        settlement_id: SettlementId,
+        produced: &mut ProducedTurn,
+    ) -> Result<TaxCollection, WorldError> {
+        let (nation_id, status, nominal_rate) = self.settlement_tax_policy(settlement_id)?;
+        let effective_rate = status.effective_rate(nominal_rate);
+        let (levy_rate, rate_for) = self.production_tax_rates(nation_id, effective_rate);
         // 2. Settlement side: the tax leaves this turn's gross output.
-        let production_tax = produced.levy_production_tax(|resource| match &levy {
-            Some((materials, rate)) if materials.contains(resource) => *rate,
-            _ => effective_rate,
-        });
+        let production_tax = produced.levy_production_tax(rate_for);
         let nation = self.nation_mut(nation_id)?;
 
         // 3. Nation side: the stock accepts what fits its shared capacity.
@@ -77,7 +99,7 @@ impl World {
                 status,
                 nominal_rate,
                 effective_rate,
-                levy_rate: levy.as_ref().map(|(_, rate)| *rate),
+                levy_rate,
                 production_tax: production_tax.clone(),
                 gold_tax: 0,
             },

@@ -7,8 +7,8 @@ from time import monotonic
 import unittest
 from unittest.mock import patch
 
-from ml_brain.contracts import NationDecision, SettlementDecision, TurnRequest
-from ml_brain.environment import (
+from ml_brain.connection.contracts import NationDecision, SettlementDecision, TurnRequest
+from ml_brain.connection.environment import (
     BridgeError,
     DualRoleEnvironment,
     StepOutcomeUnknown,
@@ -108,7 +108,7 @@ class DualRoleEnvironmentTest(unittest.TestCase):
             )
             return self.process
 
-        with patch("ml_brain.environment.subprocess.Popen", side_effect=launch):
+        with patch("ml_brain.connection.environment.subprocess.Popen", side_effect=launch):
             environment = DualRoleEnvironment(sys.executable, FIXTURE, timeout_s=timeout_s)
         self.addCleanup(environment.close)
         return environment

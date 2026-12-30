@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 
 from ml_brain import DualRoleEnvironment
-from ml_brain.contracts import SettlementDecision, TurnRequest
+from ml_brain.connection.contracts import SettlementDecision, TurnRequest
 from ml_brain.policies.profiles import STORAGE_DESCRIPTIONS, rank_sites, storage_orders
 
 

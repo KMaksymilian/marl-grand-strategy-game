@@ -5,7 +5,7 @@ use crate::trade::offer::TradeOffer;
 use std::collections::HashMap;
 
 /// Persistent market templates. Earlier published entries have higher capacity priority.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(in crate::settlement) struct MarketOffers {
     offers: HashMap<ResourceType, TradeOffer>,
     priority: Vec<ResourceType>,

@@ -12,17 +12,17 @@ import tomllib
 
 from .policies.agents import NationModelAgent, SettlementModelAgent
 from .policies.assignment import AssignmentPolicy
-from .contracts import (
+from ml_brain.connection.contracts import (
     DECISION_CONTRACT_VERSION, DEFAULT_COMMAND_LIMIT, SUPPORTED_DECISION_CONTRACT_VERSIONS,
     JsonObject, _uint,
 )
-from .environment import BridgeError, DualRoleEnvironment
-from .episodes.evaluation import MetricSelection, PairedExperimentRunner
-from .episodes.journal import EpisodeJournal
-from .episodes.metrics import TurnEvaluator
-from .orchestrator import EpisodeOrchestrator
+from ml_brain.connection.environment import BridgeError, DualRoleEnvironment
+from ml_brain.evaluation.comparisons import MetricSelection, PairedExperimentRunner
+from ml_brain.evaluation.journal import EpisodeJournal
+from ml_brain.evaluation.metrics import TurnEvaluator
+from ml_brain.connection.orchestrator import EpisodeOrchestrator
 from .policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
-from .episodes.replay import EpisodeReplay
+from ml_brain.evaluation.replay import EpisodeReplay
 
 
 _ROLES = ("nation", "settlement")

@@ -42,7 +42,7 @@ impl CaravanOrder {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(in crate::settlement) struct TradeManager {
     pub(super) base_limits: Option<TradeLimitBonuses>,
     /// Copied into the market book and funded at the start of every turn.

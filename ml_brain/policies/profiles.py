@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Iterable
 from itertools import zip_longest
 
-from ..contracts import SettlementObservation
+from ml_brain.connection.contracts import SettlementObservation
 
 
 # Append only. The order defines the storage head even when two orders coincide.

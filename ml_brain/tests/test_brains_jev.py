@@ -11,7 +11,7 @@ from unittest.mock import patch
 from ml_brain import NationModelAgent, SettlementModelAgent
 from ml_brain.backends.jev import DEFAULT_JEV_MODEL, JevBackend
 from ml_brain.policies.agents import BackendError
-from ml_brain.policies.codec import DecisionCodec
+from ml_brain.encoding.language_models.codec import DecisionCodec
 from ml_brain.tests.helpers.jev import NATION, SETTLEMENT, STAFFING, make_context, response
 
 

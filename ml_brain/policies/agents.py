@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from ..backends.base import CandidateModelBackend, ModelBackend, ModelReply
-from .codec import DecisionCodec
-from ..contracts import DecisionContext, NationChoice, NationObservation, SettlementChoice, SettlementObservation
+from ml_brain.encoding.language_models.codec import DecisionCodec
+from ml_brain.connection.contracts import DecisionContext, NationChoice, NationObservation, SettlementChoice, SettlementObservation
 
 
 class NationAgent(Protocol):

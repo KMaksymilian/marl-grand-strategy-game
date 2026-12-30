@@ -5,6 +5,7 @@ system overview to functional areas and implementation references.
 
 | Directory | Contents |
 | --- | --- |
+| [rl/](rl/README.md) | Sequential decisions, transition collection and the Rust bridge demo |
 | `architecture/overview/` | System scope, components, aggregate ownership and global turn lifecycle |
 | `architecture/systems/` | Rules, classes and lifecycle diagrams for one functional area |
 | `architecture/implementation/` | Source map, API contracts, formulas and configuration |

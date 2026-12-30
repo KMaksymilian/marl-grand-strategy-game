@@ -6,7 +6,7 @@ import unittest
 
 from ml_brain import DecisionContext, ModelBackend, ModelRequest, NationModelAgent, SettlementModelAgent
 from ml_brain.backends.falcon import FALCON_MODEL, FALCON_REVISION, FalconBackend, FalconMeasurement
-from ml_brain.policies.codec import InvalidChoiceError
+from ml_brain.encoding.language_models.codec import InvalidChoiceError
 
 
 FAKE_WORKER = r'''

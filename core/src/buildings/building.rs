@@ -22,7 +22,7 @@ pub struct ProductionResult {
 ///     building.instance_id = simulation_core::ids::BuildingId(10);
 /// }
 /// ```
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Building {
     instance_id: BuildingId,
     position: Position,

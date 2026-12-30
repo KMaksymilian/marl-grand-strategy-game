@@ -13,7 +13,7 @@ from ml_brain import (
     NumericActionSpace,
     RLAgent,
 )
-from ml_brain.policies.codec import InvalidChoiceError
+from ml_brain.encoding.language_models.codec import InvalidChoiceError
 from ml_brain.tests.test_brains_orchestrator import StubEnvironment
 
 

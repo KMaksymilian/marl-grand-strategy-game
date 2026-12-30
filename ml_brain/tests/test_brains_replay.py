@@ -11,9 +11,9 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain import AssignmentPolicy, DualRoleEnvironment, EpisodeOrchestrator
-from ml_brain.environment import _decode_step
-from ml_brain.episodes.journal import EpisodeJournal, _scenario_inputs
-from ml_brain.episodes.replay import EpisodeReplay, ReplayMismatch
+from ml_brain.connection.environment import _decode_step
+from ml_brain.evaluation.journal import EpisodeJournal, _scenario_inputs
+from ml_brain.evaluation.replay import EpisodeReplay, ReplayMismatch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -201,8 +201,8 @@ class EpisodeReplayTest(unittest.TestCase):
                 trace.append("result synced")
 
             with (
-                patch("ml_brain.episodes.journal.os.fsync", side_effect=sync),
-                patch("ml_brain.environment._decode_step", side_effect=decode),
+                patch("ml_brain.evaluation.journal.os.fsync", side_effect=sync),
+                patch("ml_brain.connection.environment._decode_step", side_effect=decode),
                 patch.object(environment, "_exchange", side_effect=send),
                 patch.object(self.journal, "append_intent", side_effect=write_intent),
                 patch.object(self.journal, "append_result", side_effect=write_result),

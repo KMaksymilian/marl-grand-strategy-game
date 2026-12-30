@@ -1,9 +1,11 @@
 """Actor-local V3 policy domains. Only CandidatePacket emits commands."""
 
 from copy import deepcopy
+from dataclasses import dataclass
 from struct import pack, unpack
 
 from .candidates import CandidatePacket, CandidateStage, InvalidChoiceError
+from ml_brain.encoding.rl.numeric import discretize
 from .profiles import STORAGE_DESCRIPTIONS, rank_sites, storage_orders
 from .space import PolicySpace
 
@@ -73,6 +75,11 @@ def _budget(obs, actions, kind, items):
     return gold, stock
 
 
+def training_domains(bins=16):
+    space = PolicySpace(version="economic-v2", single_offer=False, storage=False)
+    return DomainConfig(bins, space=space)
+
+
 def policy_packet(observation, context, space=None, bins=None):
     packet = CandidatePacket(observation, context)
     if space is None:
@@ -80,6 +87,51 @@ def policy_packet(observation, context, space=None, bins=None):
     if bins is not None or not isinstance(space, PolicySpace) or context.decision_contract_version != 3:
         raise ValueError("PolicySpace requires V3 without bins")
     return PolicyPacket(packet, observation, context.candidates.get("actions", {}), space)
+
+
+@dataclass(frozen=True)
+class DomainConfig:
+    bins: int = 16
+    strategy: str = "context"
+    space: PolicySpace | None = None
+
+    def __post_init__(self):
+        if type(self.bins) is not int or not 2 <= self.bins <= 65536:
+            raise ValueError("bins must be an integer between 2 and 65536")
+        if self.strategy not in ("uniform", "log", "context"):
+            raise ValueError("unknown discretization strategy")
+
+    def project(self, packet, observation):
+        return self.project_stage(packet.stage, packet, observation)
+
+    def project_stage(self, stage, packet, observation):
+        raw = getattr(packet, "raw", packet)
+        anchors = ()
+        if self.strategy == "context":
+            funds = observation.get("gold", observation.get("treasury", 0))
+            if stage.parameter == "price_per_unit":
+                units = raw.pending.get("units", 1)
+                anchors = (*TRADE_PRICE_LEVELS, funds // max(units, 1))
+            elif stage.parameter in ("units", "amount"):
+                key = raw.pending.get("resource")
+                stock = observation.get("inventory", {}).get("stored", {}).get(key, 0)
+                remaining, materials = raw.nation_budget()
+                if remaining is not None:
+                    stock = dict(materials).get(key, 0)
+                need = observation.get("needs_per_turn", {}).get(key, 0)
+                anchors = (stock, need, max(0, need - stock))
+            elif stage.parameter == "gold":
+                remaining, _ = raw.nation_budget()
+                if remaining is not None:
+                    funds = remaining
+                anchors = (funds, funds // 2, funds // 10)
+            elif stage.parameter == "workers":
+                anchors = (observation.get("workforce", {}).get("available", 0),)
+        projected = discretize(stage, self.bins, strategy=self.strategy, anchors=anchors)
+        if stage.slots and not projected.slots:
+            slots = tuple(stage.slots[stage.options.index(value)] for value in projected.options)
+            return CandidateStage(stage.parameter, projected.options, slots, stage.levels)
+        return projected
 
 
 class PolicyPacket:
@@ -99,6 +151,15 @@ class PolicyPacket:
         branch._orders = self._orders
         branch._stage = self._stage
         return branch
+
+    def refresh_plan(self, context, forecast):
+        if (self.space.version == "economic-v2" and forecast and context.role == "settlement"
+                and self.raw.stage and self.raw.stage.parameter == "type"):
+            result = forecast(context.turn, context.entity_id, self.choice()["actions"], [])
+            self.obs = dict(self.obs, economic_forecast=result["economic_forecast"])
+            self._stage = None
+            return result
+        return None
 
     def trade_child(self, value):
         """Look ahead one field without copying the province or the whole catalog."""
@@ -163,6 +224,16 @@ class PolicyPacket:
         items = self.raw.items if pending else ()
         used = {item["resource"] for item in items}
         gold, stock = _budget(self.obs, self.choice().get("actions", ()), kind, items)
+        economic = self.space.version == "economic-v2"
+        if economic:
+            from .trade import quotes, snapshots
+            markets = snapshots(self.obs)
+            levels = TRADE_PRICE_LEVELS
+            if parameter == "price_per_unit":
+                observed = quotes(markets, pending["resource"], pending["side"])
+                levels = tuple(sorted(set(levels).union(p for p in observed if p > 0)))
+        else:
+            levels = TRADE_PRICE_LEVELS
         remaining = self.raw.remaining_trade_units(kind)
         valid = set()
         for row in self.rows[kind]:
@@ -173,7 +244,7 @@ class PolicyPacket:
                 continue
             prices = fields["price_per_unit"]
             if self.space.prices:
-                prices = tuple(p for p in TRADE_PRICE_LEVELS if p in prices)
+                prices = tuple(p for p in levels if p in prices)
             if not prices:
                 continue
             for resource in fields["resource"]:
@@ -205,8 +276,18 @@ class PolicyPacket:
                             return CandidateStage(parameter, tuple(p for p in raw if floor <= p <= limit))
                     elif parameter == "units":
                         if self.space.quantities:
-                            return quantity(CandidateStage(parameter, domain), maximum)
+                            grid = quantity(CandidateStage(parameter, domain), maximum)
+                            if economic:
+                                row = (self.obs.get("economic_forecast") or {}).get("resources", {}).get(resource, {})
+                                anchors = {row.get(k, 0) for k in ("expected_shortage", "expected_surplus")}
+                                anchors.update(m["offers"][resource]["units"] for m in markets.values()
+                                               if resource in m["offers"] and m["offers"][resource]["side"] != side)
+                                return CandidateStage(parameter, tuple(sorted(set(grid.options).union(
+                                    v for v in anchors if v in domain and v <= maximum))))
+                            return grid
                         return CandidateStage(parameter, domain[:maximum - domain[0] + 1])
+                    elif parameter == "opportunity":
+                        valid.update((receiver, resource, side) for receiver in fields["receiver_id"])
                     elif parameter == "receiver_id":
                         valid.update(fields["receiver_id"])
                     elif parameter in ("resource", "side"):
@@ -214,10 +295,17 @@ class PolicyPacket:
                     else:
                         return True
         if parameter == "price_per_unit":
-            return _grid(parameter, TRADE_PRICE_LEVELS, TRADE_PRICE_LEVELS, valid)
+            return _grid(parameter, levels, levels, valid)
         return valid
 
+    def _opportunities(self):
+        from .trade import opportunities
+        legal = self._trade("order_caravan", {}, "opportunity")
+        return opportunities(self.obs, legal, self.space.trade_limit)
+
     def _available(self, kind):
+        if self.space.version == "economic-v2" and kind == "order_caravan":
+            return bool(self._opportunities())
         if kind in TRADE and self._restrict_trade:
             return bool(self._trade(kind, {}, "type"))
         if kind == "set_tax_rate":
@@ -256,6 +344,13 @@ class PolicyPacket:
                 unique.setdefault(order, strategy)
             ids = tuple(STORAGE_DESCRIPTIONS)
             return _grid("storage_strategy", ids, ids, unique.values())
+        if self.space.version == "economic-v2":
+            if name == "receiver_id" and kind == "order_caravan":
+                return CandidateStage("opportunity", self._opportunities())
+            if kind == "construct" and name == "site":
+                from .sites import rank
+                return CandidateStage(name, rank(self.obs, pending["building_type"], domain, self.space.top_k,
+                                                 self.raw.construction_sites()))
         if kind == "construct" and name == "site" and self.space.top_k is not None:
             return CandidateStage(name, rank_sites(self.obs, pending["building_type"], domain, self.space.top_k))
         if kind in TRADE and self._restrict_trade:
@@ -284,6 +379,12 @@ class PolicyPacket:
         if stage is None or value not in stage.options:
             raise InvalidChoiceError("masked policy selection")
         self._stage = None
+        if stage.parameter == "opportunity":
+            import json
+            receiver, resource, side = json.loads(value)
+            for field in (receiver, "add", resource, side):
+                self.raw.choose(field)
+            return
         if stage.parameter == "storage_strategy":
             for resource in self._orders[value]:
                 self.raw.choose("add")

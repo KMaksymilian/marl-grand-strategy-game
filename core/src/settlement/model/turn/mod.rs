@@ -40,7 +40,7 @@ impl PreparedTurn {
 pub(crate) struct AllocatedTurn {
     trade: TradeTurnReport,
     projects: Vec<ProjectOutcome>,
-    allocations: AllocationResult,
+    pub(crate) allocations: AllocationResult,
     sites: HashMap<BuildingId, SiteEvaluation>,
     retained_stock_limit: Option<u32>,
     inventory: InventoryTurnReport,

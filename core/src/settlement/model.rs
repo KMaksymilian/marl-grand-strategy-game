@@ -60,7 +60,7 @@ pub enum BuildingCommandError {
 /// let mut settlement = Settlement::new(simulation_core::ids::SettlementId(1), 10, 1, std::sync::Arc::default());
 /// settlement.project_manager.active_projects.clear();
 /// ```
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Settlement {
     id: SettlementId,
     capital: Option<Position>,
@@ -75,6 +75,12 @@ pub struct Settlement {
 }
 
 impl Settlement {
+    pub(crate) fn production_strategies(
+        &self,
+    ) -> &[Arc<dyn crate::buildings::productivity::ProductionModifierStrategy>] {
+        &self.building_manager.production_modifier_strategies
+    }
+
     pub fn new(
         id: SettlementId,
         initial_capacity: u32,

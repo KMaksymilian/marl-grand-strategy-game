@@ -1,0 +1,68 @@
+# Three settlements and two nations. Only settlement 0 learns.
+seed = 2026
+turn_limit = 100
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]
+]
+elevation = 0.5
+moisture = 0.45
+
+[[settlements]]
+province = 0
+capital = { x = 4, y = 3 }
+gold = 5000
+
+
+[settlements.start]
+population = 80
+warehouse_capacity = 500
+materials = { wood = 100, grain = 100 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 1, y = 1 }
+workers = 25
+
+[[settlements]]
+province = 1
+capital = { x = 12, y = 3 }
+gold = 5000
+
+
+[settlements.start]
+population = 80
+warehouse_capacity = 500
+materials = { wood = 100, grain = 100 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 9, y = 1 }
+workers = 25
+
+[[settlements]]
+province = 2
+capital = { x = 20, y = 3 }
+gold = 5000
+join_nation_of_settlement = 0
+
+[settlements.start]
+population = 80
+warehouse_capacity = 500
+materials = { wood = 100, grain = 100 }
+
+[[settlements.buildings]]
+id = 1
+blueprint = "plantation"
+position = { x = 17, y = 1 }
+workers = 25

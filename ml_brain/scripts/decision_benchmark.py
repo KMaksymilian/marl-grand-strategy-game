@@ -17,9 +17,9 @@ from unittest.mock import patch
 
 from .. import DecisionContext, DualRoleEnvironment, TurnRequest
 from ..backends.jev import JevBackend
-from ..contracts import _decode_state
-from ..environment import _result_or_rejection
-from ..policies.observations import compact
+from ml_brain.connection.contracts import _decode_state
+from ml_brain.connection.environment import _result_or_rejection
+from ml_brain.encoding.observations import compact
 from ..policies.space import PolicySpace
 
 SCENARIOS = {"ml-brains-evaluation": (0, 3), "continental-training": (0, 25, 75)}

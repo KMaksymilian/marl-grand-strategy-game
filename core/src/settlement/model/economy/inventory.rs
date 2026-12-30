@@ -9,7 +9,7 @@ use crate::settlement::turn_report::{InventoryLoss, InventoryLossStage};
 use crate::trade::{TradeBook, allocation::TradeAllocationEngine};
 use std::collections::HashMap;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SettlementInventoryManager {
     main: ResourceInventory,
     pending_production: ResourceInventory,

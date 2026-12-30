@@ -4,7 +4,7 @@ from .policies.agents import NationAgent, NationModelAgent, SettlementAgent, Set
 from .policies.assignment import AssignmentPolicy
 from .policies.rl import MaskedAgent, NumericActionSpace, RLAgent, replay_trace
 from .backends.base import BackendIdentity, ModelBackend, ModelReply, ModelRequest
-from .contracts import (
+from ml_brain.connection.contracts import (
     DecisionContext,
     NationChoice,
     NationObservation,
@@ -14,10 +14,10 @@ from .contracts import (
     TurnResponse,
     TurnState,
 )
-from .environment import (
+from ml_brain.connection.environment import (
     BridgeError, BridgeStartupError, DualRoleEnvironment, StepOutcomeUnknown, StepRejected, serialize_step_request,
 )
-from .orchestrator import EpisodeOrchestrator, EpisodeSummary
+from ml_brain.connection.orchestrator import EpisodeOrchestrator, EpisodeSummary
 
 __all__ = [
     "AssignmentPolicy",

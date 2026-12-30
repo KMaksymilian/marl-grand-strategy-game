@@ -121,7 +121,7 @@ impl<'a> MapSettlementEnvironment<'a> {
         }
     }
 
-    pub(super) fn with_province(mut self, province: usize) -> Self {
+    pub(crate) fn with_province(mut self, province: usize) -> Self {
         self.space.province = Some(province);
         self
     }

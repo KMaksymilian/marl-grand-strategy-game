@@ -28,7 +28,7 @@ fn validate_offers(offers: &[OfferSpec]) -> Result<(), ActionError> {
     TradeCommandError::validate_offer_shapes(&resolve_offers(offers)?).map_err(trade_error)
 }
 
-pub(super) fn resolve_offers(
+pub(crate) fn resolve_offers(
     offers: &[OfferSpec],
 ) -> Result<HashMap<ResourceType, TradeOffer>, ActionError> {
     let mut resolved = HashMap::with_capacity(offers.len());

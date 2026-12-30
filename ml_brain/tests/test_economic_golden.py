@@ -8,10 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from ml_brain.contracts import DecisionContext, SettlementDecision, TurnRequest
+from ml_brain.connection.contracts import DecisionContext, SettlementDecision, TurnRequest
 from ml_brain.policies.sequential import build_packet
-from ml_brain.scripts.batch import Plan, encoder_for, environment, training_domains
-from ml_brain.policies.numeric import _scale
+from ml_brain.training.batch import Plan, encoder_for, environment, training_domains
+from ml_brain.encoding.rl.numeric import _scale
 from ml_brain.tests.test_online_runner import BRIDGE
 
 

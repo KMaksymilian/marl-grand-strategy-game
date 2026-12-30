@@ -5,13 +5,13 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-from ..episodes.batch_metrics import economy, welfare
-from ..episodes.rewards import SettlementReward
-from ..episodes.sequential import Controller, DemoAgent, Mode, run_episode
+from ml_brain.training.batch_metrics import economy, welfare
+from ml_brain.training.rewards import SettlementReward
+from ml_brain.training.episode import Controller, DemoAgent, Mode, run_episode
 from ..policies.reference import ReferenceNationAgent, ReferenceSettlementAgent
 from ..policies.sequential import DomainConfig
-from ..policies.td_online import TDFalconLearner
-from .batch import Plan, training_domains, derive, encoder_for, environment, read
+from ml_brain.training.td_online import TDFalconLearner
+from ml_brain.training.batch import Plan, training_domains, derive, encoder_for, environment, read
 
 
 class Control(DemoAgent):

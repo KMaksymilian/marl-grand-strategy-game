@@ -3,9 +3,9 @@ import json
 import unittest
 from dataclasses import replace
 
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.sequential import build_packet
-from ml_brain.scripts.batch import Plan, environment, encoder_for, training_domains
+from ml_brain.training.batch import Plan, environment, encoder_for, training_domains
 from ml_brain.tests.test_online_runner import BRIDGE
 
 
@@ -58,7 +58,7 @@ class EconomicContext(unittest.TestCase):
 
     def test_resource_deltas_survive_equal_aggregate_loss(self):
         from copy import deepcopy
-        from ml_brain.policies.encoding.economic import totals
+        from ml_brain.encoding.rl.economic_v2.economic import totals
 
         plan = self.obs["economic_forecast"]
         alternative = deepcopy(plan)

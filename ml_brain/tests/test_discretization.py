@@ -3,10 +3,10 @@
 from struct import pack, unpack
 from unittest import TestCase
 
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.candidates import InvalidChoiceError
 from ml_brain.policies.discretization import policy_packet
-from ml_brain.policies.numeric import Head
+from ml_brain.encoding.rl.numeric import Head
 from ml_brain.policies.space import PolicySpace
 
 

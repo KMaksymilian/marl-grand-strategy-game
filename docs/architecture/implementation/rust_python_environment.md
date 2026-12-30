@@ -32,11 +32,14 @@ The Python implementation is in the top-level
 | --- | --- |
 | [`__init__.py`](../../../ml_brain/__init__.py) | Public Python imports |
 | [`__main__.py`](../../../ml_brain/__main__.py) | `python -m ml_brain` commands `run`, `compare` and `replay` |
-| [`orchestrator.py`](../../../ml_brain/orchestrator.py) | Episode lifecycle and collection of both roles' decisions before each step |
-| [`environment.py`](../../../ml_brain/environment.py) and [`contracts.py`](../../../ml_brain/contracts.py) | Subprocess exchange and Python types for observations, decisions and results |
-| [`policies/`](../../../ml_brain/policies) | Agent interfaces, assignment, decision encoding and reference agents for both roles |
-| [`backends/`](../../../ml_brain/backends) | Model inference through Falcon or OpenAI Responses |
-| [`episodes/`](../../../ml_brain/episodes) | Comparison, metrics, journal and replay |
+| [`orchestrator.py`](../../../ml_brain/connection/orchestrator.py) | Episode lifecycle and collection of both roles' decisions before each step |
+| [`environment.py`](../../../ml_brain/connection/environment.py) and [`contracts.py`](../../../ml_brain/connection/contracts.py) | Subprocess exchange and Python types for observations, decisions and results |
+| [`policies/`](../../../ml_brain/policies) | Agent interfaces, assignment, legal choices and reference agents for both roles |
+| [`backends/`](../../../ml_brain/backends) | Model providers, inference and provider-specific connections |
+| [`encoding/`](../../../ml_brain/encoding) | Shared actor context, language model prompts and structured replies, and numeric RL features |
+| [`strategies/`](../../../ml_brain/strategies) | Sequential candidate selection for model-backed agents |
+| [`evaluation/`](../../../ml_brain/evaluation) | Paired comparisons, turn metrics, journal and replay |
+| [`training/`](../../../ml_brain/training) | RL episodes, rewards, learner ownership, diagnostics and training runs |
 
 Build the binary and run the reference smoke test from the repository root.
 

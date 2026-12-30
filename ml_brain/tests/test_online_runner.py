@@ -6,8 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from ml_brain.environment import DualRoleEnvironment
-from ml_brain.episodes.sequential import Controller, DemoAgent, Mode, run_episode
+from ml_brain.connection.environment import DualRoleEnvironment
+from ml_brain.training.episode import Controller, DemoAgent, Mode, run_episode
 
 
 ROOT = Path(__file__).resolve().parents[2]

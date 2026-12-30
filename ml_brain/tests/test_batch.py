@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from ml_brain.scripts import batch
+from ml_brain.training import batch
 
 
 class PlanTest(unittest.TestCase):

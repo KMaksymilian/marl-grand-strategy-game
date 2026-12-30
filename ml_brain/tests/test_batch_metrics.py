@@ -5,8 +5,8 @@ import tempfile
 import unittest
 
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
-from ml_brain.episodes.batch_metrics import BatchMetrics
-from ml_brain.episodes.rewards import RewardContext
+from ml_brain.training.batch_metrics import BatchMetrics
+from ml_brain.training.rewards import RewardContext
 from ml_brain.scripts.batch_report import PANELS, points, render
 
 

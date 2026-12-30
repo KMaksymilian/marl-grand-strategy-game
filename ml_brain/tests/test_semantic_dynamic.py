@@ -3,10 +3,10 @@
 from dataclasses import replace
 import unittest
 
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.candidates import CandidateStage
-from ml_brain.policies.encoding.dynamic import action, features
-from ml_brain.policies.numeric import Head, Selection, ACTION_TYPES
+from ml_brain.encoding.dynamic import action, features
+from ml_brain.encoding.rl.numeric import Head, Selection, ACTION_TYPES
 from ml_brain.policies.sequential import initial_state, build_packet
 
 

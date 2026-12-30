@@ -5,16 +5,16 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain import SettlementModelAgent
-from ml_brain.backends.contextual import ContextualOpenAI, request_bytes
+from ml_brain.strategies.contextual import ContextualOpenAI, request_bytes
 from ml_brain.backends.jev import JevBackend, JevChoiceError
 from ml_brain.backends.openai import _response
 from ml_brain.policies.agents import BackendError
 from ml_brain.policies.candidates import InvalidChoiceError
-from ml_brain.policies.context import provide
+from ml_brain.encoding.context import provide
 from ml_brain.policies.sequential import DomainConfig, build_packet
 from ml_brain.tests.helpers.jev import SETTLEMENT, STAFFING, make_context, response
 from ml_brain.tests.test_brains_openai import completion
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 
 
 def context(turn):
@@ -107,8 +107,8 @@ class ContextualText(unittest.TestCase):
     def test_confirmed_rust_workers(self):
         from dataclasses import replace
         from time import monotonic
-        from ml_brain.contracts import SettlementDecision, TurnRequest
-        from ml_brain.scripts.batch import Plan, derive, environment
+        from ml_brain.connection.contracts import SettlementDecision, TurnRequest
+        from ml_brain.training.batch import Plan, derive, environment
 
         def position(view):
             if view["parameter"] == "type":

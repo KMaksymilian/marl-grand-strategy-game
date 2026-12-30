@@ -5,11 +5,11 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain.algorithms.td_falcon import Config, Mode
-from ml_brain.episodes.model_registry import ModelRegistry
-from ml_brain.episodes.sequential import _PacketAgent, UnsafeDecisionError
-from ml_brain.orchestrator import EpisodeOrchestrator
+from ml_brain.training.model_registry import ModelRegistry
+from ml_brain.training.episode import _PacketAgent, UnsafeDecisionError
+from ml_brain.connection.orchestrator import EpisodeOrchestrator
 from ml_brain.policies.assignment import AssignmentPolicy
-from ml_brain.policies.td_online import TDFalconLearner
+from ml_brain.training.td_online import TDFalconLearner
 
 
 class RegistryTests(unittest.TestCase):
@@ -84,7 +84,7 @@ class RegistryTests(unittest.TestCase):
             clock.return_value = 10
             raise TimeoutError
 
-        with patch("ml_brain.orchestrator.monotonic", return_value=0) as clock, \
+        with patch("ml_brain.connection.orchestrator.monotonic", return_value=0) as clock, \
                 patch.object(Future, "result", side_effect=expire), \
                 patch.object(packet, "_choose", side_effect=lambda *_: packet.learner.select_action(None)):
             try:

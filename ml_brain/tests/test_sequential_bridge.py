@@ -7,8 +7,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from ml_brain.environment import DualRoleEnvironment, StepOutcomeUnknown
-from ml_brain.episodes.sequential import DemoAgent, Mode, run_episode
+from ml_brain.connection.environment import DualRoleEnvironment, StepOutcomeUnknown
+from ml_brain.training.episode import DemoAgent, Mode, run_episode
 
 
 ROOT = Path(__file__).resolve().parents[2]

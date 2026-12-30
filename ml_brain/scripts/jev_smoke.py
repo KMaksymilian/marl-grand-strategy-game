@@ -9,7 +9,7 @@ import sys
 from uuid import uuid4
 
 from ..__main__ import main as brains
-from ..jev_config import require_api_key
+from ml_brain.backends.jev_config import require_api_key
 from . import episode_usage, ml_brains_provider_probe
 
 

@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from ml_brain.episodes.rewards import (
+from ml_brain.training.rewards import (
     POPULATION_CAP, HybridReward, PopulationReward, Reward, RewardContext, SettlementReward, ZeroReward,
 )
 

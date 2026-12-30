@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from ..contracts import Role, TurnState
+from ml_brain.connection.contracts import Role, TurnState
 
 
 @dataclass(frozen=True)

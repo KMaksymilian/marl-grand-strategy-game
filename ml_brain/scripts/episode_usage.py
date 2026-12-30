@@ -6,9 +6,9 @@ import json
 from math import isfinite
 from pathlib import Path
 
-from ..environment import _load_json
-from ..episodes.journal import _file_sha256
-from ..episodes.replay import _records
+from ml_brain.connection.environment import _load_json
+from ml_brain.evaluation.journal import _file_sha256
+from ml_brain.evaluation.replay import _records
 
 
 def _decision(counts, choice):

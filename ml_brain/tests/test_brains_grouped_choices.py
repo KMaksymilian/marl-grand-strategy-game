@@ -5,8 +5,8 @@ from dataclasses import asdict
 from pathlib import Path
 import unittest
 
-from ml_brain.contracts import DecisionContext, _decode_state
-from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
+from ml_brain.connection.contracts import DecisionContext, _decode_state
+from ml_brain.encoding.language_models.codec import DecisionCodec, InvalidChoiceError
 from ml_brain.policies.rl import RLAgent
 
 

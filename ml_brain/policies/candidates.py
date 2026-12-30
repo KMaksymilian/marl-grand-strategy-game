@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from struct import pack, unpack
 from typing import cast
 
-from ..contracts import (
+from ml_brain.connection.contracts import (
     Action, CandidateValue, DecisionContext, JsonObject, NationCandidates, NationChoice, NationObservation,
     ParameterRange, ParameterValues, SettlementCandidates, SettlementObservation,
 )

@@ -15,7 +15,7 @@ python -m ml_brain.scripts.batch resume target/pilot
 python -m ml_brain.scripts.batch eval target/pilot
 ~~~
 
-Podaj nowy katalog eksperymentu. `--until 1` zatrzymuje domyślny plan po pierwszym epizodzie, a `resume` go kontynuuje. Aby zaplanować dokładnie jeden epizod, przekaż plik JSON z `{"episodes": 1}` przez `--config`. Parametry definiuje [klasa Plan](../../ml_brain/scripts/batch.py).
+Podaj nowy katalog eksperymentu. `--until 1` zatrzymuje domyślny plan po pierwszym epizodzie, a `resume` go kontynuuje. Aby zaplanować dokładnie jeden epizod, przekaż plik JSON z `{"episodes": 1}` przez `--config`. Parametry definiuje [klasa Plan](../../ml_brain/training/batch.py).
 
 ## Odczyt wyniku
 

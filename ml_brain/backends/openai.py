@@ -10,9 +10,9 @@ from math import isfinite
 from threading import Lock, Thread
 from time import monotonic
 
-from ..policies.codec import MAX_REPLY_BYTES
-from ..contracts import JsonObject
-from ..environment import _load_json
+from ml_brain.encoding.language_models.codec import MAX_REPLY_BYTES
+from ml_brain.connection.contracts import JsonObject
+from ml_brain.connection.environment import _load_json
 from .base import BackendIdentity, CallMetrics, ModelReply, ModelRequest
 
 _HOST = "api.openai.com"

@@ -4,9 +4,9 @@ from dataclasses import replace
 import json
 import unittest
 
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.candidates import InvalidChoiceError
-from ml_brain.policies.numeric import ACTION_TYPES
+from ml_brain.encoding.rl.numeric import ACTION_TYPES
 from ml_brain.policies.rl import replay_trace
 from ml_brain.policies.sequential import build_packet, initial_state
 

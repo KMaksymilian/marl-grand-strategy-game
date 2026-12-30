@@ -8,11 +8,11 @@ from numbers import Integral
 from operator import index
 from typing import Generic, SupportsFloat, SupportsIndex, TypeVar, cast
 
-from ..contracts import Action, DecisionContext, NationChoice, NationObservation, SettlementObservation
+from ml_brain.connection.contracts import Action, DecisionContext, NationChoice, NationObservation, SettlementObservation
 from .candidates import CandidateStage
-from .codec import DecisionCodec, InvalidChoiceError
+from ml_brain.encoding.language_models.codec import DecisionCodec, InvalidChoiceError
 from .discretization import DomainConfig, policy_packet
-from .numeric import EncodedObservation, Encoder, Head, Selection, discretize
+from ml_brain.encoding.rl.numeric import EncodedObservation, Encoder, Head, Selection, discretize
 from .space import PolicySpace
 
 _Observation = TypeVar("_Observation", bound=NationObservation | SettlementObservation)

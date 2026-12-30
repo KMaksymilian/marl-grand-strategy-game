@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from unittest import TestCase
 
-from ml_brain.policies.encoding.observation import features, quantizable
+from ml_brain.encoding.economic_features import features, quantizable
 
 
 class ObservationTests(TestCase):

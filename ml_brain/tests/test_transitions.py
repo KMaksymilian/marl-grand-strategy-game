@@ -3,12 +3,12 @@
 from dataclasses import replace
 import unittest
 
-from ml_brain.contracts import DecisionContext
-from ml_brain.episodes.rewards import Reward
-from ml_brain.episodes.transitions import (
+from ml_brain.connection.contracts import DecisionContext
+from ml_brain.training.rewards import Reward
+from ml_brain.training.transitions import (
     Discount, Kind, learning_steps, settle,
 )
-from ml_brain.policies.numeric import ACTION_TYPES
+from ml_brain.encoding.rl.numeric import ACTION_TYPES
 from ml_brain.policies.sequential import build_packet, initial_state
 
 

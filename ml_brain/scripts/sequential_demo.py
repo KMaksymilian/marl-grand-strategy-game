@@ -4,8 +4,8 @@ import argparse
 import json
 from dataclasses import asdict
 
-from ..environment import DualRoleEnvironment
-from ..episodes.sequential import Mode, run_episode
+from ml_brain.connection.environment import DualRoleEnvironment
+from ml_brain.training.episode import Mode, run_episode
 
 
 def main():

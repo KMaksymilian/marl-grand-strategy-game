@@ -5,10 +5,10 @@ from time import perf_counter_ns
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from ..contracts import CandidateValue, DecisionContext, NationChoice, NationObservation, Role, SettlementObservation
+from ml_brain.connection.contracts import CandidateValue, DecisionContext, NationChoice, NationObservation, Role, SettlementObservation
 from .candidates import InvalidChoiceError
 from .discretization import DomainConfig, policy_packet
-from .numeric import Head, Selection
+from ml_brain.encoding.rl.numeric import Head, Selection
 from .rl import NumericActionSpace
 
 
@@ -142,7 +142,7 @@ def build_packet(
         if economic and forecast:
             variants = _variants(packet, state.head)
             if variants:
-                from .encoding.economic import totals
+                from ml_brain.encoding.rl.economic_v2.economic import totals
                 started = perf_counter_ns()
                 result = forecast(context.turn, context.entity_id, packet.choice().get("actions", []), variants)
                 # Retain only aggregates in the eligibility window, never whole candidate worlds.

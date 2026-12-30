@@ -4,11 +4,11 @@ from dataclasses import asdict
 from hashlib import sha256
 import unittest
 
-from ml_brain.contracts import (
+from ml_brain.connection.contracts import (
     DecisionContract, NationDecisionResult, SettlementDecisionResult, TurnResponse, TurnState,
 )
-from ml_brain.environment import _json_line, _load_json
-from ml_brain.episodes.journal import _result_payload
+from ml_brain.connection.environment import _json_line, _load_json
+from ml_brain.evaluation.journal import _result_payload
 
 
 def response(contract):

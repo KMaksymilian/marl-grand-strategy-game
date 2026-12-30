@@ -11,7 +11,7 @@ from unittest.mock import patch
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
 from ml_brain.algorithms.td_falcon.art import Category, complement, search
 from ml_brain.algorithms.td_falcon.checkpoint import _digest, read_weights
-from ml_brain.episodes.training import Diagnostics, fine_tune
+from ml_brain.training.diagnostics import Diagnostics, fine_tune
 
 try:
     import torch

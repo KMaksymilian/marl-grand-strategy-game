@@ -4,11 +4,11 @@ from pathlib import Path
 from unittest import TestCase
 import os
 
-from ml_brain.contracts import DecisionContext
-from ml_brain.environment import DualRoleEnvironment
-from ml_brain.episodes.sequential import Mode, run_episode
+from ml_brain.connection.contracts import DecisionContext
+from ml_brain.connection.environment import DualRoleEnvironment
+from ml_brain.training.episode import Mode, run_episode
 from ml_brain.policies.candidates import CandidateStage, InvalidChoiceError
-from ml_brain.policies.numeric import ACTION_TYPES, discretize
+from ml_brain.encoding.rl.numeric import ACTION_TYPES, discretize
 from ml_brain.policies.rl import replay_trace
 from ml_brain.policies.sequential import DomainConfig, build_packet, initial_state
 from ml_brain.policies.space import PolicySpace

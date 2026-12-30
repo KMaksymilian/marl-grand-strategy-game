@@ -1,8 +1,8 @@
 """Local site descriptors. Only the V3 cursor defines legal construction sites."""
 from collections import Counter
 
-from .encoding.dynamic import _bits, _code
-from .numeric import _scale
+from ml_brain.encoding.dynamic import _bits, _code
+from ml_brain.encoding.rl.numeric import _scale
 from .profiles import _BIOMES
 
 _BIOME_NAMES = tuple(sorted({b for row in _BIOMES.values() for b in row.values()}))

@@ -16,14 +16,14 @@ from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
-from ..contracts import DecisionContext, TurnRequest, _decode_state
-from ..environment import DualRoleEnvironment, _load_json, _result_or_rejection, serialize_step_request
-from ..episodes.journal import EpisodeJournal
-from ..orchestrator import TurnIntent
+from ml_brain.connection.contracts import DecisionContext, TurnRequest, _decode_state
+from ml_brain.connection.environment import DualRoleEnvironment, _load_json, _result_or_rejection, serialize_step_request
+from ml_brain.evaluation.journal import EpisodeJournal
+from ml_brain.connection.orchestrator import TurnIntent
 from ..policies.candidates import CandidatePacket
-from ..policies.codec import DecisionCodec
-from ..policies.numeric import Encoder
-from ..policies.observations import CatalogCache, compact, overview
+from ml_brain.encoding.language_models.codec import DecisionCodec
+from ml_brain.encoding.rl.numeric import Encoder
+from ml_brain.encoding.observations import CatalogCache, compact, overview
 
 
 class _Probe(DualRoleEnvironment):

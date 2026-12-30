@@ -79,8 +79,8 @@ class OpportunityTest(TestCase):
 
     def test_new_item_clears_previous_price_and_retains_partner(self):
         from ml_brain.policies.candidates import CandidateStage
-        from ml_brain.policies.encoding.dynamic import _pending
-        from ml_brain.policies.numeric import Head, Selection
+        from ml_brain.encoding.dynamic import _pending
+        from ml_brain.encoding.rl.numeric import Head, Selection
         from ml_brain.policies.sequential import DecisionState
 
         def head(name, option):

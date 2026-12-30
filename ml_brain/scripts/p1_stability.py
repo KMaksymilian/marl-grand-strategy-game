@@ -6,11 +6,11 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
-from ml_brain.episodes.rewards import Reward
-from ml_brain.episodes.transitions import Discount, settle
-from ml_brain.policies.numeric import Selection
+from ml_brain.training.rewards import Reward
+from ml_brain.training.transitions import Discount, settle
+from ml_brain.encoding.rl.numeric import Selection
 from ml_brain.policies.sequential import Decision
-from ml_brain.policies.td_online import TDFalconLearner
+from ml_brain.training.td_online import TDFalconLearner
 from ml_brain.scripts.sarsa_continuous import ORDERS, ProbeEncoder, opening
 
 

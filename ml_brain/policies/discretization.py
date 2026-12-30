@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from struct import pack, unpack
 
 from .candidates import CandidatePacket, CandidateStage, InvalidChoiceError
-from .numeric import discretize
+from ml_brain.encoding.rl.numeric import discretize
 from .profiles import STORAGE_DESCRIPTIONS, rank_sites, storage_orders
 from .space import PolicySpace
 

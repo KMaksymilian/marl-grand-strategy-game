@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import mean
 from time import perf_counter
 
-from .batch import Plan, run
+from ml_brain.training.batch import Plan, run
 from .batch_report import render
 
 

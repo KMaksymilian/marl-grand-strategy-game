@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from ..contracts import DecisionContext, NationChoice, NationObservation, SettlementObservation
+from ml_brain.connection.contracts import DecisionContext, NationChoice, NationObservation, SettlementObservation
 
 
 @dataclass(frozen=True)

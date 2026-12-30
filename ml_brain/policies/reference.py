@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from fractions import Fraction
-from ..contracts import (
+from ml_brain.connection.contracts import (
     Action, DecisionContext, JsonObject, NationChoice, NationObservation, SettlementChoice,
     SettlementObservation,
 )

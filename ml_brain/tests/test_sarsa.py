@@ -4,12 +4,12 @@ from dataclasses import replace
 import unittest
 
 from ml_brain.algorithms.td_falcon import Config, Mode, TDFalcon
-from ml_brain.episodes.rewards import Reward
-from ml_brain.episodes.transitions import Discount, settle
+from ml_brain.training.rewards import Reward
+from ml_brain.training.transitions import Discount, settle
 from ml_brain.policies.candidates import CandidateStage
-from ml_brain.policies.numeric import Head, Selection
+from ml_brain.encoding.rl.numeric import Head, Selection
 from ml_brain.policies.sequential import Decision, DecisionState
-from ml_brain.policies.td_online import TDFalconLearner
+from ml_brain.training.td_online import TDFalconLearner
 
 
 class ExactEncoder:

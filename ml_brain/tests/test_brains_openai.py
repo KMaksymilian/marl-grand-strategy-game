@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from ml_brain import DecisionContext, NationModelAgent, SettlementModelAgent
 from ml_brain.policies.agents import BackendError
 from ml_brain.backends.openai import OpenAIBackend
-from ml_brain.policies.codec import DecisionCodec, InvalidChoiceError
+from ml_brain.encoding.language_models.codec import DecisionCodec, InvalidChoiceError
 
 
 _KEY = "sk-test-authorization-sentinel"

@@ -1,8 +1,8 @@
 """Observable, direction-aware quote comparisons for economic-v2."""
 import json
 
-from .encoding import dynamic
-from .numeric import _scale
+from ml_brain.encoding import dynamic
+from ml_brain.encoding.rl.numeric import _scale
 
 
 def snapshots(obs):

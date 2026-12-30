@@ -7,7 +7,7 @@ import unittest
 
 from ml_brain.algorithms.td_falcon import Config, Mode, Scale, TDFalcon, bounded_q
 from ml_brain.algorithms.td_falcon.art import choice, complement, fuzzy_and, match, update
-from ml_brain.contracts import DecisionContext
+from ml_brain.connection.contracts import DecisionContext
 from ml_brain.policies.sequential import initial_state
 
 S = (0.0,)

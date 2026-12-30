@@ -4,11 +4,11 @@ import unittest
 from unittest.mock import patch
 
 from ml_brain.algorithms.td_falcon import Config, TDFalcon
-from ml_brain.environment import DualRoleEnvironment
-from ml_brain.episodes.sequential import Controller, _start, run_episode
-from ml_brain.policies.encoding import Encoder
+from ml_brain.connection.environment import DualRoleEnvironment
+from ml_brain.training.episode import Controller, _start, run_episode
+from ml_brain.encoding.rl.economic_v2 import Encoder
 from ml_brain.policies.sequential import DomainConfig
-from ml_brain.policies.td_online import TDFalconLearner
+from ml_brain.training.td_online import TDFalconLearner
 from ml_brain.tests.test_online_runner import BRIDGE, ROOT, Passive
 
 

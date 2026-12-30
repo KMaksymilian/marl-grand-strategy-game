@@ -15,9 +15,27 @@ betrayal_window_turns = 5
 treaty_break_reputation = 1
 betrayal_reputation = 1
 
-# Customs duty on trade between two nations (§9), as a fraction of the value.
-# Data for the customs system; a truce trades as in neutrality.
+# Customs duty on trade between two nations (§9): the share of the traded
+# units withheld from the buyer. Half goes to each nation's stock, multiplied
+# by that nation's decree `tariff_multiplier` (Protectionism ×2, Free Trade
+# ×0.5); trade within one nation pays nothing. A truce trades as in neutrality.
 [tariffs]
 neutral = 0.2
 trade_agreement = 0.05
 alliance = 0.0
+
+# War weariness (§8.5), from 0 to 100; it lowers the happiness of every
+# settlement of the nation. At the end of every turn it changes by
+#   per_war_turn for every war (× aggressor_multiplier for a war it started)
+# + per_lost_battle for every battle its side lost
+# + per_lost_settlement for every settlement it lost
+# + casualty_points per percent of its soldiers (armies and garrisons) fallen
+# − peace_recovery in a turn without any war,
+# rounded to a whole number.
+[war_weariness]
+per_war_turn = 1.0
+aggressor_multiplier = 1.5
+per_lost_battle = 3.0
+per_lost_settlement = 10.0
+casualty_points = 0.2
+peace_recovery = 3.0

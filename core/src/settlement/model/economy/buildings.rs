@@ -174,6 +174,7 @@ impl BuildingManager {
         &mut self,
         allocations: &AllocationResult,
         sites: &HashMap<BuildingId, SiteEvaluation>,
+        output_factors: &crate::buildings::productivity::OutputFactors,
     ) -> (HashMap<ResourceType, u64>, HashMap<ResourceType, u64>) {
         let mut all_produced = HashMap::new();
         let mut all_returned = HashMap::new();
@@ -185,6 +186,7 @@ impl BuildingManager {
                 grants,
                 sites.get(&id).copied().unwrap_or_default(),
                 &self.production_modifier_strategies,
+                output_factors,
             );
 
             for (res, amount) in update_result.produced {
@@ -457,7 +459,8 @@ mod tests {
         allocations.insert(AllocationRecipient::Building(BuildingId(2)), b2_grants);
 
         // Act
-        let (produced, returned) = manager.process_allocations(&allocations, &HashMap::new());
+        let (produced, returned) =
+            manager.process_allocations(&allocations, &HashMap::new(), &HashMap::new());
 
         // Assert
         // Both buildings worked at 100% capacity (10 labour, enough wood).

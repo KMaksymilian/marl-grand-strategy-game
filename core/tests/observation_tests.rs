@@ -208,6 +208,8 @@ fn observation_describes_the_local_economy() {
             // A settlement registered alone founds its own nation: 0 for ME, 1 here.
             nation_id: NationId(1),
             trade_allowed: true,
+            // Neutral nations: the whole 20% tariff, 10% for each.
+            tariff_rate: 0.2,
         }]
     );
     assert_eq!(

@@ -4,6 +4,7 @@ mod plan;
 use self::plan::Plan;
 use super::observation::{ResourceAmounts, ResourceTotals};
 use crate::application::commands::settlement::SettlementAction;
+use crate::buildings::productivity::OutputFactors;
 use crate::economy::{ResourceType, allocation::AllocationRecipient};
 use crate::ids::{BuildingId, SettlementId};
 use crate::settlement::{AllocatedTurn, Settlement, turn_report::InventoryLossStage};
@@ -98,7 +99,8 @@ pub fn forecast(
     let province = world
         .settlement_province(id)
         .ok_or(WorldError::MissingSettlement(id))?;
-    let (_, status, rate) = world.settlement_tax_policy(id)?;
+    let (nation_id, status, rate) = world.settlement_tax_policy(id)?;
+    let (_, rate_for) = world.production_tax_rates(nation_id, status.effective_rate(rate));
     let mut plan = Plan::new(world, source);
     let rejected = actions
         .iter()
@@ -112,7 +114,7 @@ pub fn forecast(
             source,
             candidate,
             province,
-            status.effective_rate(rate),
+            &rate_for,
             &mut finder,
         )
     };
@@ -137,6 +139,7 @@ fn building_forecasts(
     actor: &Settlement,
     allocated: &AllocatedTurn,
     env: &impl ConstructionSpace,
+    output_factors: &OutputFactors,
 ) -> BTreeMap<BuildingId, BuildingForecast> {
     actor
         .buildings()
@@ -162,10 +165,15 @@ fn building_forecasts(
                 let Some(site) = site else {
                     return ResourceTotals::new();
                 };
-                b.produce_from_grants(Some(materials), site, actor.production_strategies())
-                    .produced
-                    .into_iter()
-                    .collect()
+                b.produce_from_grants(
+                    Some(materials),
+                    site,
+                    actor.production_strategies(),
+                    output_factors,
+                )
+                .produced
+                .into_iter()
+                .collect()
             };
             let mut full = building.clone();
             full.set_target_load(1.0).expect("valid load");
@@ -206,7 +214,7 @@ fn evaluate(
     source: &Settlement,
     plan: Plan,
     province: usize,
-    rate: f32,
+    rate_for: &impl Fn(&ResourceType) -> f32,
     finder: &mut PathFinder,
 ) -> EconomicForecast {
     let Plan {
@@ -216,6 +224,7 @@ fn evaluate(
     } = plan;
     let capacity = actor.inventory().capacity();
     let opening = actor.inventory().resources().clone();
+    actor.set_food_ration(world.food_ration(actor.id()));
     let needs = actor.needs_per_turn();
     let workforce = actor.population();
     let mut env =
@@ -225,6 +234,7 @@ fn evaluate(
         &mut [],
         world.completed_turn().saturating_add(1),
         province,
+        &Default::default(),
     );
     let gold = actor.gold();
     let available = actor.inventory().resources().clone();
@@ -235,7 +245,8 @@ fn evaluate(
         }
     }
     let allocated = actor.allocate_turn(prepared);
-    let buildings = building_forecasts(source, &actor, &allocated, &env);
+    let output_factors = world.output_factors(actor.id());
+    let buildings = building_forecasts(source, &actor, &allocated, &env, &output_factors);
     let planned_workers = buildings
         .values()
         .map(|b| u64::from(b.planned_workers))
@@ -248,8 +259,8 @@ fn evaluate(
         .sum();
     let consumed = actor.consume_turn(allocated);
     actor.progress_construction(&consumed);
-    let mut produced = actor.produce_turn(consumed);
-    produced.levy_production_tax(rate);
+    let mut produced = actor.produce_turn(consumed, &output_factors);
+    produced.levy_production_tax(rate_for);
     let report = actor.finish_turn(produced, &mut env);
     let inventory = &report.inventory;
     let resources = world

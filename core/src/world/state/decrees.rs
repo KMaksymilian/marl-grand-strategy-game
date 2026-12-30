@@ -3,6 +3,9 @@
 //! World supplies the catalogue, settlement count and happiness-derived slots.
 //! Nation owns the active decrees and their treasury payments.
 use super::{NationOperationError, World, WorldError};
+use crate::buildings::definition::BuildingDefinition;
+use crate::economy::cost::ProjectCost;
+use crate::economy::rate::{RATE_SCALE, change_factor_millionths};
 use crate::ids::{NationId, SettlementId};
 use crate::nation::DecreeOperationError;
 use crate::nation::decree::{DecreeEffects, DecreeId, DecreeUpkeepReport};
@@ -11,6 +14,33 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 impl World {
+    /// The materials a settlement pays for the building now (§9): each
+    /// amount × `max(0, 1 + construction_cost + wall_cost)`, rounded up, where
+    /// `wall_cost` counts only for fortifications. The turns stay. A project
+    /// keeps the cost of the turn it was ordered in.
+    pub fn effective_construction_cost(
+        &self,
+        settlement_id: SettlementId,
+        definition: &BuildingDefinition,
+    ) -> ProjectCost {
+        let effects = self.decree_effects(settlement_id);
+        let mut change = effects.construction_cost;
+        if definition.is_fortification() {
+            change += effects.wall_cost;
+        }
+        let mut cost = definition.construction_cost().clone();
+        if change == 0.0 {
+            return cost;
+        }
+        let factor = change_factor_millionths(change);
+        for amount in cost.needed_resources.values_mut() {
+            let scaled = (u128::from(*amount) * factor).div_ceil(RATE_SCALE);
+            *amount = u32::try_from(scaled).unwrap_or(u32::MAX);
+        }
+        cost.normalize();
+        cost
+    }
+
     /// Decrees nations may enact and their common rules.
     pub fn decree_catalog(&self) -> &DecreeCatalog {
         &self.decree_catalog
@@ -32,10 +62,8 @@ impl World {
     }
 
     /// Combined effects of the active decrees of the settlement's owner; no
-    /// effects for an unknown settlement.
-    // ECONOMY (production, construction, trade, happiness, population): the
-    // systems that a decree changes call this for a settlement and apply the
-    // fields they own (see `DecreeEffects`).
+    /// effects for an unknown settlement. Production, construction, trade,
+    /// taxation, happiness and population read the fields they own.
     pub fn decree_effects(&self, settlement_id: SettlementId) -> DecreeEffects {
         self.settlement_owner(settlement_id)
             .and_then(|nation_id| self.nation_decree_effects(nation_id).ok())

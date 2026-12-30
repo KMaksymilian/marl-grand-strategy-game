@@ -37,6 +37,10 @@ strength_variance = 0.1
 garrison_unit = "levy"
 garrison_share = 0.05
 
+# Siege (§11.2): a settlement with an enemy army in its province produces
+# this share of its normal output (on top of decree production changes).
+siege_production_multiplier = 0.5
+
 [[units]]
 id = "levy"
 name = "Levy"
@@ -89,3 +93,50 @@ movement = 1
 wall_bonus_reduction = 0.25
 gold_upkeep = 2
 food_upkeep = 1
+
+# Terrain of battles (§11.3). A battle is fought on the most common land biome
+# of the province. `defense` multiplies the whole defending side's strength;
+# `unit_modifiers` multiply one unit type's strength on both sides and
+# `defender_unit_modifiers` additionally when that type defends. A biome
+# without an entry changes nothing (every multiplier 1.0).
+
+[[terrain]]
+biome = "grassland"
+defense = 1.0
+unit_modifiers = { cavalry = 1.2 }
+
+[[terrain]]
+biome = "desert"
+defense = 1.0
+unit_modifiers = { cavalry = 1.1, archers = 1.1 }
+
+[[terrain]]
+biome = "forest"
+defense = 1.15
+unit_modifiers = { cavalry = 0.75, archers = 0.85 }
+
+[[terrain]]
+biome = "rainforest"
+defense = 1.15
+unit_modifiers = { cavalry = 0.75, archers = 0.85 }
+
+[[terrain]]
+biome = "taiga"
+defense = 1.15
+unit_modifiers = { cavalry = 0.8 }
+
+[[terrain]]
+biome = "hills"
+defense = 1.2
+unit_modifiers = { cavalry = 0.85 }
+defender_unit_modifiers = { archers = 1.1 }
+
+[[terrain]]
+biome = "tundra"
+defense = 1.1
+unit_modifiers = { cavalry = 0.9 }
+
+[[terrain]]
+biome = "snow"
+defense = 1.3
+unit_modifiers = { cavalry = 0.6, siege_engines = 0.7 }

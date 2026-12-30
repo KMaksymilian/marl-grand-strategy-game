@@ -324,14 +324,19 @@ fn caravan_moves_on_the_world_map_and_trades_only_on_arrival() {
             .amount(material("wood")),
         0
     );
+    // The two settlements belong to neutral nations: the buyer gives up the
+    // 20% customs duty, one unit to each nation's stock (§8.3).
     assert_eq!(
         simulation
             .settlement(SECOND)
             .unwrap()
             .inventory()
             .amount(material("wood")),
-        10
+        8
     );
+    for nation in simulation.world().nations().iter() {
+        assert_eq!(nation.stock().amount(material("wood")), 1);
+    }
     assert_eq!(simulation.settlement(FIRST).unwrap().gold(), 0);
     assert_eq!(simulation.world().caravans()[0].book().gold(), 50);
 

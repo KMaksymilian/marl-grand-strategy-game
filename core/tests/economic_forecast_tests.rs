@@ -11,11 +11,14 @@ use simulation_core::buildings::{
 };
 use simulation_core::economy::ResourceCatalog;
 use simulation_core::ids::{BuildingId, BuildingTypeId, SettlementId};
+use simulation_core::nation::decree::DecreeId;
 use simulation_core::settlement::{
     NeedRegistry, NeedTier, Settlement,
     decision::{OfferSide, OfferSpec},
 };
-use simulation_core::simulation::{SettlementAction as Action, SettlementDecision, Simulation};
+use simulation_core::simulation::{
+    NationAction, NationDecision, SettlementAction as Action, SettlementDecision, Simulation,
+};
 use simulation_core::world::{
     Map, Position, Province, World, pathfinding::path_finder::PathFinder,
     settlement_environment::AStarTravelCosts, terrain::area::Area,
@@ -279,6 +282,50 @@ fn caravan_commitments_and_market_reservations_compete_with_production() {
     assert_eq!(f.resources[&grain].available_stock, 0);
     assert_eq!(f.resources[&grain].expected_production_consumption, 0);
     assert_eq!(f.resources[&grain].expected_end_stock, 2);
+}
+
+#[test]
+fn forecast_prices_construction_and_upgrades_with_the_active_decree() {
+    let blueprint = BLUEPRINT
+        .replace("id=\"mill\"", "id=\"large_mill\"")
+        .replace("build_turns=2", "build_turns=1")
+        .replace("grain=4}", "grain=100}");
+    for action in [
+        Action::Construct {
+            building_type: BuildingTypeId::new("large_mill"),
+            position: pos(3),
+        },
+        Action::Upgrade {
+            building_type: BuildingTypeId::new("large_mill"),
+            building_id: BuildingId(0),
+        },
+    ] {
+        let mut world = scenario(100, 200, 1).into_world();
+        world.set_building_catalog(
+            BuildingCatalog::from_toml(
+                &format!("{BLUEPRINT}{blueprint}"),
+                ResourceCatalog::standard(),
+            )
+            .unwrap(),
+        );
+        let nation = world.settlement_owner(ME).unwrap();
+        world.deposit_nation_gold(nation, 10_000).unwrap();
+        let mut sim = Simulation::new(world).unwrap();
+        sim.queue_nation_decision(NationDecision::new(
+            nation,
+            vec![NationAction::EnactDecree {
+                decree: DecreeId::new("great_construction").unwrap(),
+            }],
+        ))
+        .unwrap();
+        sim.step().unwrap();
+        sim.step().unwrap();
+        let projected = compare(sim, vec![action]);
+        assert_eq!(
+            projected.resources[&material("grain")].expected_project_consumption,
+            80
+        );
+    }
 }
 
 #[test]

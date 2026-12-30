@@ -62,6 +62,9 @@ class GoldenPackets(unittest.TestCase):
         for command, actual in capture().items():
             with self.subTest(command=command):
                 reference = expected["packets"][command]
+                # The reference predates the public trade-partner tariff field.
+                for partner in reference["observation"]["trade_partners"]:
+                    partner["tariff_rate"] = 0.2
                 if command == "construct":
                     # The baseline counted the already occupied plantation tile.
                     for row in reference["rows"]:

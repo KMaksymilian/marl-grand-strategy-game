@@ -2,12 +2,17 @@
 use super::World;
 use crate::buildings::passive::TradeLimitBonuses;
 use crate::economy::ResourceType;
+use crate::economy::rate::{RATE_SCALE, change_factor_millionths, rate_millionths};
+use crate::ids::NationId;
 use crate::ids::SettlementId;
+use crate::nation::taxation::MaterialTotals;
 use crate::settlement::turn_report::{CaravanDepartureRoute, DispatchedCaravan};
 use crate::settlement::{CaravanUsage, TradeCommandError, offer_units};
 use crate::trade::caravan::{Caravan, CaravanOutcome, CaravanReturn, CaravanRoute, CaravanState};
 use crate::trade::offer::TradeOffer;
+use crate::trade::tariff::TariffTerms;
 use crate::world::{Point, pathfinding::path_finder::PathFinder};
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 impl World {
@@ -22,6 +27,19 @@ impl World {
                 .expect("registered settlement")
                 .set_base_trade_limits(limits);
         }
+    }
+
+    /// Sets the tiles a caravan moves per turn before decrees (at least 1).
+    pub fn set_caravan_speed(&mut self, speed: usize) {
+        self.caravan_speed = speed.max(1);
+    }
+
+    /// Tiles the settlement's caravans move this turn: the base speed ×
+    /// `(1 + caravan_speed)` of its owner's decrees, rounded down, at least 1.
+    pub fn caravan_speed(&self, sender_id: SettlementId) -> usize {
+        let factor = change_factor_millionths(self.decree_effects(sender_id).caravan_speed);
+        let speed = self.caravan_speed as u128 * factor / RATE_SCALE;
+        usize::try_from(speed).unwrap_or(usize::MAX).max(1)
     }
 
     pub(crate) fn active_caravan_usage(&self, id: SettlementId) -> CaravanUsage {
@@ -72,6 +90,67 @@ impl World {
             .order_caravan_with_usage(receiver_id, offers, usage)
     }
 
+    /// Customs duties of trades between a caravan of `sender` and the market
+    /// of `market` (§8.3); None within one nation or when trade is blocked.
+    pub fn tariff_terms(&self, market: SettlementId, sender: SettlementId) -> Option<TariffTerms> {
+        let market_nation = self.settlement_owner(market)?;
+        let visitor_nation = self.settlement_owner(sender)?;
+        if market_nation == visitor_nation {
+            return None;
+        }
+        let total = self
+            .diplomacy
+            .rules()
+            .tariff(self.diplomacy.relation(market_nation, visitor_nation))?;
+        let half = |nation| {
+            let multiplier = self
+                .nation_decree_effects(nation)
+                .map_or(1.0, |effects| effects.tariff_multiplier);
+            rate_millionths((total * 0.5 * multiplier).max(0.0))
+        };
+        Some(TariffTerms {
+            market_nation,
+            market_rate_millionths: half(market_nation),
+            visitor_nation,
+            visitor_rate_millionths: half(visitor_nation),
+        })
+    }
+
+    /// The whole duty rate a trade between the two settlements pays (0.0
+    /// within one nation or when trade is blocked).
+    pub fn tariff_rate(&self, a: SettlementId, b: SettlementId) -> f32 {
+        self.tariff_terms(a, b)
+            .map_or(0.0, |terms| terms.total_rate())
+    }
+
+    /// Stores the customs duties of one market in the national stocks, up to
+    /// their capacity; per nation the duties received and lost.
+    pub(crate) fn collect_duties(
+        &mut self,
+        duties: &BTreeMap<NationId, MaterialTotals>,
+    ) -> BTreeMap<NationId, (MaterialTotals, MaterialTotals)> {
+        let mut collected = BTreeMap::new();
+        for (&nation_id, materials) in duties {
+            let Ok(nation) = self.nation_mut(nation_id) else {
+                continue;
+            };
+            let (received, lost): &mut (MaterialTotals, MaterialTotals) =
+                collected.entry(nation_id).or_default();
+            for (resource, &amount) in materials {
+                let offered = u32::try_from(amount).unwrap_or(u32::MAX);
+                let accepted =
+                    u64::from(nation.deposit_resource(resource.clone(), offered).accepted);
+                if accepted > 0 {
+                    *received.entry(resource.clone()).or_default() += accepted;
+                }
+                if amount > accepted {
+                    *lost.entry(resource.clone()).or_default() += amount - accepted;
+                }
+            }
+        }
+        collected
+    }
+
     pub(crate) fn prepare_settlement_turn(
         &mut self,
         id: SettlementId,
@@ -81,6 +160,14 @@ impl World {
         let province_id = self
             .settlement_province(id)
             .expect("registered settlement province");
+        let tariffs: HashMap<SettlementId, TariffTerms> = self
+            .caravans()
+            .iter()
+            .filter(|caravan| caravan.state() == CaravanState::Trading && caravan.receiver_id == id)
+            .filter_map(|caravan| {
+                Some((caravan.sender_id, self.tariff_terms(id, caravan.sender_id)?))
+            })
+            .collect();
         let mut visitors: Vec<_> = self
             .caravans
             .caravans_mut()
@@ -101,6 +188,7 @@ impl World {
                 &mut visitors,
                 turn,
                 province_id,
+                &tariffs,
             )
     }
 
@@ -118,7 +206,13 @@ impl World {
             .collect()
     }
     pub(crate) fn begin_trade_turn(&mut self) {
-        self.caravans.advance();
+        let speeds: HashMap<SettlementId, usize> = self
+            .caravans()
+            .iter()
+            .map(|caravan| (caravan.sender_id, self.caravan_speed(caravan.sender_id)))
+            .collect();
+        self.caravans
+            .advance(|sender| speeds.get(&sender).copied().unwrap_or(self.caravan_speed));
         for caravan in self.caravans.take_returned() {
             if let Ok(sender) = self.settlement_mut(caravan.sender_id) {
                 sender.receive_caravan(caravan.try_into_return().expect("caravan back home"));

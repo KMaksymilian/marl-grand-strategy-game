@@ -90,7 +90,7 @@ fn execute(
                 .building_catalog()
                 .get_blueprint(building_type.as_str())
                 .ok_or_else(failed)?;
-            let cost = def.construction_cost().clone();
+            let cost = world.effective_construction_cost(id, &def);
             actor
                 .queue_construction(project_id, *position, def, cost, &mut space)
                 .map_err(|_| failed())?;
@@ -115,7 +115,7 @@ fn execute(
             world
                 .validate_settlement_position(id, target.position())
                 .map_err(|_| failed())?;
-            let cost = def.construction_cost().clone();
+            let cost = world.effective_construction_cost(id, &def);
             actor
                 .queue_upgrade_with_space(project_id, *building_id, def, cost, &space)
                 .map_err(|_| failed())?;

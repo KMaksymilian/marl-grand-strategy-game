@@ -69,8 +69,10 @@ sequenceDiagram
         W->>S: prepare_turn(environment, arrived visitors)
         S->>M: reserve published offers
         S->>M: trade_with_visitors(visitor books)
+        S->>M: withhold customs duties from the buyers
         S->>C: record mirrored executions
         S->>C: start return state
+        W->>W: store the duties in the national stocks
     end
     Sim->>S: global allocation, consumption, construction, production
     Sim->>S: finish_turn(state, environment)
@@ -100,6 +102,21 @@ then attempts bilateral trades in visitor order. This is deterministic sharing,
 not an auction or a guarantee of equal final value. Settlements follow registry
 order and caravan orders follow queue order. A caravan trades with one receiver.
 
+## Customs duties
+
+A trade between a caravan and a market of different nations pays the
+relation's tariff from `diplomacy.toml` (neutral and truce 20%, trade
+agreement 5%, alliance 0%) in kind. Half of it belongs to each nation, times
+that nation's decree `tariff_multiplier` (Protectionism ×2, Free Trade ×0.5),
+rounded down per nation. The buyer, whether the market or the caravan, pays
+the full price but receives the traded units less the duties; the duties go
+to the two national stocks (`World::collect_duties`, above capacity lost).
+Trade within one nation pays nothing. The market's report shows `duty` for
+every trade and `duties` per nation; the nation's tax report shows
+`tariffs_received` and `tariffs_lost`; every trade partner in the settlement
+observation shows `tariff_rate`. The rules live in
+[trade/tariff.rs](../../../core/src/trade/tariff.rs).
+
 ## Caravan states and routes
 
 ```mermaid
@@ -118,8 +135,11 @@ World prepares an A* route between the recorded capitals of the sender and
 receiver. The caravan receives its validated route and funded cargo together.
 An unreachable capital produces `NoRoute` and the cargo is returned.
 
-Movement advances up to 10 stored path indices per turn. A* terrain costs influence
-route selection, not a movement budget.
+Movement advances `speed` stored path indices per turn: `economy.caravan_speed`
+of `configuration.toml` (10), × `(1 + caravan_speed)` of the sender owner's
+decrees (Free Trade: 12), rounded down, at least 1, recomputed every turn
+(`World::caravan_speed`). A* terrain costs influence route selection, not a
+movement budget.
 
 ## Reports and conservation
 
@@ -139,8 +159,11 @@ opening stock + produced + trade received
       + production inputs consumed + trade reserved + taxed + losses
 ```
 
-Stock snapshots cover the warehouse, production buffer, and funded orders
-awaiting departure. Active caravans carry their own cargo and funds between turns.
+`trade received` is what the settlement actually got: customs duties never
+enter the buyer's stock, so they leave the balance unchanged. `produced`
+already includes decree production changes and the siege penalty, and
+`population consumed` the Food Rationing ration. Stock snapshots cover the
+warehouse, production buffer, and funded orders awaiting departure. Active caravans carry their own cargo and funds between turns.
 
 ## Entry points and current limits
 

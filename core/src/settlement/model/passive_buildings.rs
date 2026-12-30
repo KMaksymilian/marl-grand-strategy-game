@@ -84,6 +84,21 @@ impl Settlement {
         .map_err(ProjectError::BuildingRule)
     }
 
+    /// Turns a completed building into another type in place (a wall that
+    /// loses a level); its upgrades in progress are cancelled.
+    pub(crate) fn downgrade_building(
+        &mut self,
+        id: BuildingId,
+        definition: std::sync::Arc<BuildingDefinition>,
+    ) -> Result<(), BuildingCommandError> {
+        if !self.building_manager.upgrade_building(id, definition) {
+            return Err(BuildingCommandError::MissingBuilding(id));
+        }
+        self.project_manager.discard_upgrades_for(id);
+        self.refresh_warehouse_capacity();
+        Ok(())
+    }
+
     pub(crate) fn remove_demolished_building(
         &mut self,
         id: BuildingId,

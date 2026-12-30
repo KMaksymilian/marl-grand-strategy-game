@@ -75,11 +75,11 @@ cargo build --locked --bin simulation_bridge
 $env:SIMULATION_BRIDGE = (Resolve-Path target/debug/simulation_bridge.exe).Path
 python -m unittest ml_brain.tests.test_encoder ml_brain.tests.test_td_falcon
 python -m unittest discover -s ml_brain/tests -v
-python -m ml_brain.scripts.benchmark_encoder --bridge target/debug/simulation_bridge.exe > docs/rl/encoder_results.json
+python -m ml_brain.scripts.benchmark_encoder --bridge target/debug/simulation_bridge.exe > target/encoder_results.json
 ```
 
-[Skrypt](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/benchmark_encoder.py) i [wyniki](encoder_results.json)
-dotyczą scenariusza ml-brains-evaluation, tury otwarcia, seedów 7 i 42,
+[Skrypt](https://github.com/KMaksymilian/marl-grand-strategy/blob/d75fd18830f80b3d0bd0d6c06ac7d307f36a87ae/ml_brain/scripts/benchmark_encoder.py)
+dotyczy scenariusza ml-brains-evaluation, tury otwarcia, seedów 7 i 42,
 odpowiednio osad 0 i 1. Państwo miało 4 opcje typu, osady po 6. Dla każdej
 z 26 pozycji zasobu przy publikacji ofert odtwarzamy wybór strony. Etykieta
 kontrolna nakazuje kupno dla parzystej pozycji i sprzedaż dla nieparzystej.

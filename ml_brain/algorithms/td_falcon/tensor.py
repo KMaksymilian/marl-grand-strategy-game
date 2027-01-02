@@ -18,13 +18,17 @@ class Memory:
             raise RuntimeError("CUDA unavailable: install CUDA-enabled PyTorch and check driver")
         self.cfg = cfg
         self.size = self.capacity = 0
-        self._reserve(64)
+        self._reserve(min(64, cfg.max_categories or 64))
 
     def _reserve(self, count):
         if count <= self.capacity:
             return
         c = self.cfg
         capacity = max(count, 2*self.capacity)
+        if c.max_categories is not None:
+            if count > c.max_categories:
+                raise ValueError('category limit exceeded')
+            capacity = min(capacity, c.max_categories)
         rows = torch.empty((capacity, 2*(c.state_dim+c.action_dim)+4),
                            dtype=torch.float64, device=self.device)
         if self.size:
@@ -45,10 +49,17 @@ class Memory:
             torch.cuda.current_stream(self.device).synchronize()
 
     @torch.no_grad()
-    def write_values(self, values):
-        """Update only the reward channel for a group of distinct winners."""
-        indices = torch.tensor(list(values), dtype=torch.long, device=self.device)
-        self.value.index_copy_(0, indices, self.rows.new_tensor(list(values.values())))
+    def correct_values(self, winners, strengths, delta):
+        """Correct distinct trace winners on-device and return their checkpoint values."""
+        indices = torch.tensor(winners, dtype=torch.long, device=self.device)
+        q = self.value.index_select(0, indices)[:, 0]
+        single = self.rows.new_tensor(delta).abs() * self.cfg.alpha_td
+        fraction = torch.minimum(single * self.rows.new_tensor(strengths), single.clamp(.5, 1.))
+        distance = 1. - q if delta >= 0. else -q
+        new = (q + fraction * distance).clamp(0., 1.)
+        values = torch.stack((new, 1. - new), dim=1)
+        self.value.index_copy_(0, indices, values)
+        return values.tolist()
 
     @torch.no_grad()
     def adapt(self, index, state, action, value):

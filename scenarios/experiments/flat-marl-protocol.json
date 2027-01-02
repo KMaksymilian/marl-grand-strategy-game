@@ -1,0 +1,18 @@
+{
+  "version": "flat-marl-1",
+  "variants": "scenarios/experiments/continental-variants.json",
+  "pilot_learner_counts": [2, 5],
+  "pilot_episodes_per_count": 1,
+  "pilot_scenario": "train-0",
+  "target_learner_count": 20,
+  "target_training_sequence": ["train-0", "train-5"],
+  "world_turns_per_episode": 100,
+  "candidate_episodes": [1, 2],
+  "validation": ["validation-0", "validation-4"],
+  "test": ["test-1", "test-2", "test-3"],
+  "selection_order": ["highest mean paired welfare difference across all 40 physical settlement-starts", "highest minimum paired welfare difference", "latest episode"],
+  "seeds": "derive(42, split, variant index), derive(42, split + '-bots', variant index)",
+  "test_arms": ["reference", "single", "mixed_even", "mixed_odd", "all", "duel_even", "duel_odd", "single_source"],
+  "assignments": "Physical IDs 0..19 remain assigned across ownership changes. Single arms use settlement 0. Mixed and duel use indicated parity for selected model, complement uses reference or previous model. Nations always reference.",
+  "budget_comparison": "Report both world turns and actual voluntary policy decisions. Future HRL comparisons must disclose and match counted budgets or report separate matched-budget runs."
+}

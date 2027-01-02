@@ -66,6 +66,11 @@ class BatchMetrics(Diagnostics):
             self.legal_duplicates[key] += len(options) - len(set(options))
         if self.trace and event in ("decision", "actor_turn", "update", "bootstrap"):
             logical = {k: v for k, v in row.items() if not k.endswith("_ns")}
+            if event == "actor_turn":
+                # Preserve the existing single-settlement replay digest. These
+                # lifecycle flags are already covered by its transition events.
+                for key in ("owner_changed", "terminated", "truncated"):
+                    logical.pop(key, None)
             self.digest.update(json.dumps(logical, sort_keys=True).encode())
         super().__call__(row)
 

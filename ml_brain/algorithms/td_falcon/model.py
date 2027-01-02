@@ -53,6 +53,7 @@ class TDFalcon:
         self._nodes: list[Category] = []
         self._updates = self._rejected = self._choices = self._explored = 0
         self._error = 0.
+        self._capacity_rejections = 0
 
     @property
     def mode(self) -> Mode:
@@ -134,6 +135,11 @@ class TDFalcon:
         if self.mode != Mode.TRAIN:
             raise RuntimeError("evaluation is read-only")
         s, a, i, rejected, q = self._lookup(state, action)
+        if i is None and len(self._nodes) == self.config.max_categories:
+            # Keep established prototypes and their trace identities stable.
+            self._capacity_rejections += 1
+            self._rejected += rejected
+            return None, q, q
         value = complement((q if target is None else bounded_q(q, target, self.config.alpha_td),))
         if i is None:
             # Fast commitment of the implicit all-ones node.
@@ -147,13 +153,6 @@ class TDFalcon:
         if target is not None:
             self._error += abs(target-q)
         return i, q, value[0]
-
-    def _write_values(self, values):
-        for i, value in values.items():
-            node = self._nodes[i]
-            self._nodes[i] = Category(node.state, node.action, value)
-        if values:
-            self._memory.write_values(values)
 
     def correct_traces(self, pairs: Sequence[tuple[Input, Input, float]], delta_encoded: float,
                        *, adapt: bool = True) -> list[tuple[int | None, float, float]]:
@@ -172,11 +171,13 @@ class TDFalcon:
         created = False
         if adapt:
             state, action, _ = pairs[-1]
+            count = len(self._nodes)
             winner, _, _ = self._learn_details(state, action, None)
-            created = winner is None
+            created = len(self._nodes) > count
             current = len(self._nodes)-1 if created else winner
             # The legacy checkpoint counter assumes unit-bounded errors.
-            self._error += min(1., abs(delta))
+            if current is not None:
+                self._error += min(1., abs(delta))
 
         history = pairs[:-1] if adapt else pairs
         c = self.config
@@ -195,14 +196,12 @@ class TDFalcon:
                 weights.setdefault(i, []).append(strength)
 
         changes = {None: (self.config.initial_q, self.config.initial_q)}
-        values = {}
-        for i, strengths in weights.items():
-            q = self._nodes[i].value[0]
-            new = _bounded_step(q, delta, self.config.alpha_td, fsum(strengths))
-            changes[i] = q, new
-            if new != q:
-                values[i] = complement((new,))
-        self._write_values(values)
+        if weights:
+            values = self._memory.correct_values(list(weights), [fsum(w) for w in weights.values()], delta)
+            for i, value in zip(weights, values, strict=True):
+                node = self._nodes[i]
+                changes[i] = node.value[0], value[0]
+                self._nodes[i] = Category(node.state, node.action, tuple(value))
         return [(None if created and j == len(visits)-1 else i, *changes[i])
                 for j, i in enumerate(visits)]
 
@@ -210,7 +209,7 @@ class TDFalcon:
         values = [node.value[0] for node in self._nodes]
         n = len(values)
         hits = self._updates - n
-        return dict(categories=n, created=n, activations=hits, updates=self._updates,
+        return dict(categories=n, created=n, replacements=0, capacity_rejections=self._capacity_rejections, activations=hits, updates=self._updates,
                     resonance_rate=hits/max(1, self._updates), rejected=self._rejected,
                     mean_abs_td=self._error/max(1, self._updates),
                     min_q=min(values, default=self.config.initial_q),

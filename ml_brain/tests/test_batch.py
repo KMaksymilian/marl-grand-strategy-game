@@ -1,5 +1,6 @@
 import json
 import os
+import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,13 +10,28 @@ from ml_brain.training import batch
 
 
 class PlanTest(unittest.TestCase):
+    def test_continental_training_preset(self):
+        root = Path(__file__).resolve().parents[2]
+        config = root / "scenarios/experiments/td-falcon-continental.json"
+        plan = batch.Plan(**json.loads(config.read_text()))
+        with (root / plan.scenario).open("rb") as stream:
+            scenario = tomllib.load(stream)
+        self.assertEqual(plan.turns, scenario["turn_limit"])
+        self.assertEqual(plan.turn_budget, 0)
+        self.assertLess(plan.actor, len(scenario["settlements"]))
+        self.assertEqual(plan.max_categories, 8192)
+        self.assertEqual(plan.backend, "cuda")
+        with TemporaryDirectory() as temp, self.assertRaisesRegex(ValueError, "requires a CUDA"):
+            batch.run("train", Path(temp) / "run", config, until=1, backend="cpu")
+
     def test_sarsa_plan(self):
         plan = batch.Plan(gamma_turn=.75, lambda_environment=0, lambda_internal=.8)
         self.assertEqual(plan.backend, "cpu")
         self.assertEqual(batch.trace_options(plan),
                          dict(lambda_environment=0, lambda_internal=.8, trace_horizon_turns=10))
         for invalid in (dict(bins=8), dict(command_limit=4), dict(lambda_environment=-.1), dict(lambda_internal=1.1),
-                        dict(trace_horizon_turns=0), dict(trace_horizon_turns=True)):
+                        dict(trace_horizon_turns=0), dict(trace_horizon_turns=True),
+                        dict(max_categories=0), dict(max_categories=True)):
             with self.assertRaises(ValueError):
                 batch.Plan(**invalid)
 
@@ -37,7 +53,7 @@ class RecoveryTest(unittest.TestCase):
         self.root = Path(temp.name) / "experiment"
         self.cfg = self.root.with_suffix(".json")
         self.cfg.write_text(json.dumps(dict(episodes=3, turns=2, eval_every=0, turn_budget=3,
-                                            epsilon_start=.1, epsilon_end=.1, validation=1)))
+                                            epsilon_start=.1, epsilon_end=.1, validation=1, max_categories=2)))
         batch.run("train", self.root, self.cfg, until=1)
 
     def test_failure_retry_and_budget(self):
@@ -56,6 +72,8 @@ class RecoveryTest(unittest.TestCase):
         state, model = batch.read(self.root)
         self.assertEqual((state["turns"], state["next_episode"]), (3, 3))
         self.assertAlmostEqual(model.epsilon, .1)
+        self.assertEqual(state["counters"]["categories"], 2)
+        self.assertGreater(state["counters"]["capacity_rejections"], 0)
         rows = list(map(json.loads, log.read_text().splitlines()))
         self.assertEqual([r["episode"] for r in rows], [1, 2])
         self.assertEqual(rows[0]["final"], rows[1]["initial"])

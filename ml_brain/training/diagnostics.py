@@ -141,6 +141,9 @@ def fine_tune(model, config):
     if (model.config.state_dim, model.config.action_dim) != (config.state_dim, config.action_dim):
         raise ValueError("incompatible dimensions")
     result = TDFalcon(config)
+    if config.max_categories is not None and len(model._nodes) > config.max_categories:
+        raise ValueError("source exceeds category limit")
+    result._capacity_rejections = model._capacity_rejections
     result._nodes = deepcopy(model._nodes)
     if result._nodes:
         result._memory.write(0, result._nodes)

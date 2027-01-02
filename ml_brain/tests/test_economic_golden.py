@@ -89,6 +89,7 @@ class GoldenPackets(unittest.TestCase):
                             root, "--config", config], check=True, env=os.environ.copy())
             for row, expected in zip(map(json.loads, (root / "episodes.jsonl").read_text().splitlines()),
                                      reference["episodes"], strict=True):
+                expected["final"].update(capacity_rejections=0, replacements=0)
                 self.assertEqual({key: row[key] for key in expected}, expected)
             for n, expected_updates in enumerate(reference["updates"], 1):
                 events = (root / f"train-{n}.jsonl").read_text().splitlines()
@@ -102,5 +103,7 @@ class GoldenPackets(unittest.TestCase):
                 self.assertEqual(action[column], _scale(count))
                 action[column] = _scale(count - 1)
                 action[column + len(action) // 2] = 1 - action[column]
+            expected["config"]["max_categories"] = None
+            expected["capacity_rejections"] = 0
             del actual["digest"], expected["digest"]
             self.assertEqual(actual, expected)

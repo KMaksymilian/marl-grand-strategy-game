@@ -1,0 +1,13 @@
+{
+  "base": "scenarios/continental-training.toml",
+  "seed": 42,
+  "variants": {
+    "train-0": {"split": "train", "swap_with": 0, "wood": 16000, "population": 100},
+    "train-5": {"split": "train", "swap_with": 5, "wood": 13000, "population": 90},
+    "validation-0": {"split": "validation", "swap_with": 0, "wood": 14000, "population": 100},
+    "validation-4": {"split": "validation", "swap_with": 4, "wood": 16000, "population": 100},
+    "test-1": {"split": "test", "swap_with": 1, "wood": 12000, "population": 100},
+    "test-2": {"split": "test", "swap_with": 2, "wood": 16000, "population": 110},
+    "test-3": {"split": "test", "swap_with": 3, "wood": 14000, "population": 95}
+  }
+}

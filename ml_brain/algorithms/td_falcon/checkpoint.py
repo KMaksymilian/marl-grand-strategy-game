@@ -18,6 +18,7 @@ def save(model: TDFalcon, path: Path) -> None:
                 nodes=[asdict(n) for n in model._nodes], rng=model._rng.getstate(),
                 updates=model._updates, rejected=model._rejected, choices=model._choices,
                 explored=model._explored, error=model._error)
+    data["capacity_rejections"] = model._capacity_rejections
     data["numeric"] = dict(dtype="float64", representation=1,
                            backend=model._memory.device.type)
     data["digest"] = _digest(data)
@@ -46,6 +47,9 @@ def _restore(path: Path, *, importing: bool) -> tuple[Config, TDFalcon]:
             raise ValueError("invalid digest or version")
         if data.get("layout") is not None:
             raise ValueError("incompatible memory layout")
+        if "max_categories" not in data["config"] and "capacity_rejections" not in data:
+            data["config"]["max_categories"] = None
+            data["capacity_rejections"] = 0
         if set(data["config"]) != {f.name for f in fields(Config)}:
             raise ValueError("incomplete config")
         c = Config(**data["config"])
@@ -58,6 +62,8 @@ def _restore(path: Path, *, importing: bool) -> tuple[Config, TDFalcon]:
         model = TDFalcon(target, data["mode"])
         if not importing and backend != (model._memory.device.type):
             raise ValueError("incompatible numeric backend")
+        if c.max_categories is not None and len(data["nodes"]) > c.max_categories:
+            raise ValueError("category limit exceeded")
         for row in data["nodes"]:
             s = vector(row["state"], 2*c.state_dim)
             a = vector(row["action"], 2*c.action_dim)
@@ -72,10 +78,11 @@ def _restore(path: Path, *, importing: bool) -> tuple[Config, TDFalcon]:
         if version != 3 or gaussian is not None:
             raise ValueError("invalid random state")
         model._rng.setstate((version, tuple(state), gaussian))
-        for key in ("updates", "rejected", "choices", "explored"):
+        for key in ("updates", "rejected", "choices", "explored", "capacity_rejections"):
             if type(data[key]) is not int or data[key] < 0:
                 raise ValueError("invalid counter")
         model._updates, model._rejected = data["updates"], data["rejected"]
+        model._capacity_rejections = data["capacity_rejections"]
         model._choices, model._explored = data["choices"], data["explored"]
         model._error = number(data["error"])
         if (model._updates < len(model._nodes) or bool(model._updates) != bool(model._nodes)

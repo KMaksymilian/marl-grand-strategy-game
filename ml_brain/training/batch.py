@@ -44,6 +44,7 @@ class Plan:
     validation: int = 3
     trace: bool = False
     backend: str = "cpu"
+    require_cuda: bool = False
     device: str | None = None
     validation_seed: int = 0
     bins: int = 16
@@ -61,9 +62,13 @@ class Plan:
     epsilon_end: float = .02
     epsilon_steps: int = 1000
 
+    max_categories: int | None = None
+
     def __post_init__(self):
         for key, v in vars(self).items():
             default = getattr(Plan, key)
+            if key == "max_categories" and (v is None or type(v) is int and v > 0):
+                continue
             if key == "device" and (v is None or isinstance(v, str) and v):
                 continue
             if type(default) is int:
@@ -78,6 +83,8 @@ class Plan:
             raise ValueError("economic_v2 requires 16 bins and a three-command limit")
         if self.backend not in ("cpu", "cuda"):
             raise ValueError("unknown backend")
+        if self.require_cuda and self.backend != "cuda":
+            raise ValueError("this training plan requires a CUDA backend")
         Discount(self.gamma_internal, self.gamma_turn)
         if not (0 <= self.lambda_environment <= 1 and 0 <= self.lambda_internal <= 1):
             raise ValueError("lambda must be in [0,1]")
@@ -109,7 +116,8 @@ def setup(p):
     config = Config(encoder.state_dim, encoder.action_dim, seed=derive(model_seed, "exploration"),
                     state_vigilance=p.state_vigilance, action_vigilance=p.action_vigilance,
                     alpha_td=p.alpha_td, epsilon_start=p.epsilon_start, epsilon_end=p.epsilon_end,
-                    epsilon_steps=p.epsilon_steps, backend=p.backend, device=p.device)
+                    epsilon_steps=p.epsilon_steps, backend=p.backend, device=p.device,
+                    max_categories=p.max_categories)
     contract = learning_contract(encoder, config, scale=p.scale, gamma_turn=p.gamma_turn,
                                  gamma_internal=p.gamma_internal,
                                  command_limit=p.command_limit, **trace_options(p))
@@ -222,8 +230,8 @@ def checkpoint(root, state, model):
     pointer.replace(root / "latest")
 
 
-def read(root, *, importing=False):
-    n = int((root / "latest").read_text())
+def read(root, *, importing=False, checkpoint=None):
+    n = int((root / "latest").read_text()) if checkpoint is None else checkpoint
     folder = root / f"cp-{n}"
     state = json.loads((folder / "manifest.json").read_text())
     if state.get("version") == 1:
@@ -234,6 +242,11 @@ def read(root, *, importing=False):
         raise ValueError("invalid experiment checkpoint")
     if metrics_digest(root / "episodes.jsonl", state["metrics_offset"]) != state["metrics_hash"]:
         raise ValueError("inconsistent metrics")
+    if "max_categories" not in state["plan"]:
+        # Version-2 manifests before bounded memory used unlimited admission.
+        state["plan"]["max_categories"] = None
+        state["identity"]["contract"]["config"]["max_categories"] = None
+        state["counters"].update(replacements=0, capacity_rejections=0)
     path = folder / "model.json"
     return state, read_weights(path)[1] if importing else TDFalcon.load(path)
 

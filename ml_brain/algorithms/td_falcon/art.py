@@ -86,7 +86,11 @@ class Config:
     backend: str = "cpu"
     device: str | None = None
 
+    max_categories: int | None = None
+
     def __post_init__(self):
+        if self.max_categories is not None and (type(self.max_categories) is not int or self.max_categories < 1):
+            raise ValueError('max_categories must be positive')
         if self.backend not in ("cpu", "cuda", "auto"):
             raise ValueError("unknown ART backend")
         for n in self.state_dim, self.action_dim, self.epsilon_steps:

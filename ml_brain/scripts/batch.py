@@ -5,4 +5,9 @@ from ..training.batch import (
 )
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:2] == ["marl"]:
+        from ml_brain.training.shared_marl import main as marl_main
+        marl_main(sys.argv[2:])
+    else:
+        main()

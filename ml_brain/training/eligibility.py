@@ -119,12 +119,13 @@ class Eligibility:
         encoded = delta / (2 * scale.bound)
         adapt = entries[-1] is current
         pairs = [(item.state, item.action, item.strength) for item in entries]
+        count_before = len(model._nodes)
         results = model.correct_traces(pairs, encoded, adapt=adapt)
         if learner.emit is None:
             return
         category, before, after = results[-1]
         count = len(model._nodes)
-        created = adapt and category is None
+        created = count > count_before
         if created:
             key = family(current.edge.state)
             learner.created[key] = learner.created.get(key, 0) + 1

@@ -1,0 +1,28 @@
+seed = 42
+turn_limit = 8
+rules_directory = ".."
+
+[map]
+kind = "authored"
+province_rows = [[0, 0, 1, 1]]
+elevation = 0.5
+moisture = 0.45
+
+[[settlements]]
+province = 0
+capital = { x = 0, y = 0 }
+nation_starting_gold = 100000
+
+[settlements.start]
+population = 5000
+warehouse_capacity = 100000
+materials = { wood = 10000, grain = 50000, bread = 10000 }
+
+[[settlements]]
+province = 1
+capital = { x = 3, y = 0 }
+
+[settlements.start]
+population = 100
+warehouse_capacity = 1000
+materials = { wood = 100, bread = 100 }

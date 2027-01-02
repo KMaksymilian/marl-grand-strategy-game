@@ -263,7 +263,9 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
         outcomes.update({("settlement", row.settlement_id): row.results for row in result.settlement_decisions})
         updates = []
         actual_boundary = []
-        for choice in record.intent.choices:
+        # Credit and shared-weight writes use a stable role and physical actor order,
+        # independent of the order in which the packet collector returns its choices.
+        for choice in sorted(record.intent.choices, key=lambda row: (row.role, row.entity_id)):
             actor = choice.role, choice.entity_id
             after = _observation(closing, actor)
             transfer = choice.role == "settlement" and choice.entity_id in changed
@@ -314,6 +316,7 @@ def run_episode(env: EpisodeEnvironment, factory: Callable[[], Learner] = DemoAg
                 emit(dict(
                     event="actor_turn", closure=extending, role=choice.role, actor_id=choice.entity_id,
                     turn=state.turn, period=periods[actor], status=choice.status,
+                    owner_changed=transfer, terminated=terminal, truncated=truncated and not terminal,
                     credit_assignment="sarsa_lambda",
                     commands=row.commands, decisions=row.decisions, forced=row.forced,
                     voluntary=row.decisions - row.forced, stops=row.stops, fallbacks=row.fallbacks,

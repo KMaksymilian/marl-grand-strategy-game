@@ -1,0 +1,12 @@
+{
+  "name": "td-falcon-continental",
+  "scenario": "scenarios/continental-training.toml",
+  "model_id": "continental_settlement_0",
+  "actor": 0,
+  "turns": 100,
+  "eval_every": 0,
+  "checkpoint_every": 1,
+  "max_categories": 8192,
+  "backend": "cuda",
+  "require_cuda": true
+}
